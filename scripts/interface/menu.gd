@@ -10,7 +10,7 @@ var _tempo := 0.0
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var caixa := $Interface/Caixa as VBoxContainer
-	for item: Array in [["Pista de teste", _jogar], ["Tela cheia", _tela], ["Sair", func() -> void: get_tree().quit()]]:
+	for item: Array in [["Pista de teste", _jogar], ["Tela cheia", _tela], ["Sair", Controles.sair]]:
 		caixa.add_child(BotaoMenu.criar(item[0], item[1]))
 	(caixa.get_child(0) as Button).grab_focus()
 	_camera.make_current()

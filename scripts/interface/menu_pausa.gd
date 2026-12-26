@@ -24,7 +24,7 @@ func _ready() -> void:
 	titulo.add_theme_color_override("font_color", Color("eadfc2"))
 	caixa.add_child(titulo)
 	for item: Array in [["Continuar", fechar], ["Voltar ao último ponto", _voltar], ["Menu inicial", _menu],
-			["Sair do jogo", func() -> void: get_tree().quit()]]:
+			["Sair do jogo", Controles.sair]]:
 		caixa.add_child(BotaoMenu.criar(item[0], item[1]))
 
 

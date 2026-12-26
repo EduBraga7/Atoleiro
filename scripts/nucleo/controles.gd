@@ -60,6 +60,12 @@ const EIXOS := {
 
 ## Verdadeiro se o último comando veio do controle: a direção analógica pede tratamento próprio.
 var usando_controle := false
+var _saindo := false
+
+
+func _ready() -> void:
+	# O X da janela também passa por sair().
+	get_tree().auto_accept_quit = false
 
 
 func _enter_tree() -> void:
@@ -95,3 +101,26 @@ func _input(evento: InputEvent) -> void:
 func _garantir(acao: String) -> void:
 	if not InputMap.has_action(acao):
 		InputMap.add_action(acao, 0.12)
+
+
+func _notification(aviso: int) -> void:
+	# Adiado: o aviso chega no meio de um percurso da árvore, quando remover nó derruba o jogo.
+	if aviso == NOTIFICATION_WM_CLOSE_REQUEST:
+		sair.call_deferred()
+
+
+## Desmonta a cena e dá tempo ao thread de áudio de soltar os sons em laço; fechar com eles
+## tocando faz o motor acusar recurso preso no console.
+func sair() -> void:
+	if _saindo:
+		return
+	_saindo = true
+	var arvore := get_tree()
+	arvore.paused = false
+	if arvore.current_scene != null:
+		arvore.unload_current_scene()
+	# Relógio de verdade, não o do jogo: o áudio não segue o tempo simulado.
+	var limite := Time.get_ticks_msec() + 200
+	while Time.get_ticks_msec() < limite:
+		await arvore.process_frame
+	arvore.quit()
