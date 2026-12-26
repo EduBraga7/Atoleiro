@@ -4,7 +4,8 @@ extends Node
 
 var _casos := ["parado", "arrancada", "frenagem", "curva", "ladeira", "lama_rasa_4x2", "lama_funda_4x2",
 	"lama_funda_4x4", "lama_funda_afobado", "pedras", "subida", "paredao_4x2", "paredao_4x4", "vau_fundo",
-	"tombar", "volta", "sulco"]
+	"tombar", "volta", "sulco",
+	"guincho_atolado", "guincho_paredao", "guincho_limites", "carga_peso", "carga_toras", "carga_gerador", "carga_estrada", "carga_lama"]
 var _falhas := 0
 var _mundo: Node3D
 var _terreno: Terreno
@@ -32,6 +33,12 @@ func _rodar() -> void:
 		_c = (load("res://cenas/caminhao.tscn") as PackedScene).instantiate()
 		_c.jogador = false
 		_mundo.add_child(_c)
+		var ancoras := Ancoragens.new()
+		_mundo.add_child(ancoras)
+		ancoras.criar(_dados["ancoras"])
+		_c.guincho.adicionar_pontos(ancoras.pontos, Ancoragens.RAIO, false)
+		_c.guincho.adicionar_pontos(Arvores.pontos_guincho(_dados["arvores"]), Arvores.RAIO_TRONCO, true)
+		_c.avisou.connect(func(t: String) -> void: print("       aviso: " + t))
 		await get_tree().physics_frame
 		await call("_t_" + caso)
 		_mundo.queue_free()
@@ -272,8 +279,28 @@ func _t_vau_fundo() -> void:
 
 
 func _t_tombar() -> void:
-	# Mesa inclinável: gira a gravidade devagar até o caminhão sair do lugar. Aderência alta para
-	# medir o ponto de tombar, não o de escorregar.
+	var a := await _inclinar()
+	_conferir(a > 30.0 and a < 50.0, "tomba com %.0f° de inclinação lateral" % a)
+	# Assim que ele deita, volta a gravidade e zera o embalo: a mesa inclinada o faria descer o
+	# pasto derrapando e capotar de volta, e aqui só interessa se ele fica deitado.
+	for i in 600:
+		await get_tree().physics_frame
+		if absf(_c.global_basis.x.y) > 0.9:
+			break
+	PhysicsServer3D.area_set_param(_c.get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY_VECTOR, Vector3.DOWN)
+	_c.linear_velocity = Vector3.ZERO
+	_c.angular_velocity = Vector3.ZERO
+	Config.recarregar()
+	await _esperar(2.0)
+	_conferir(_c.global_basis.y.y < 0.5, "tombado fica tombado (%.2f)" % _c.global_basis.y.y)
+	_c.desvirar()
+	await _esperar(2.0)
+	_conferir(_c.global_basis.y.dot(_terreno.normal(_c.global_position.x, _c.global_position.z)) > 0.9, "desvirar põe de pé (%.2f em %s)" % [_c.global_basis.y.y, _c.global_position])
+
+
+## Mesa inclinável: gira a gravidade devagar até o caminhão sair do lugar e devolve o ângulo.
+## Aderência alta para medir o ponto de tombar, não o de escorregar.
+func _inclinar() -> float:
 	Config.definir("roda", "aderencia", 3.0)
 	_ir(0)
 	_c.cmd_freio_mao = true
@@ -284,25 +311,15 @@ func _t_tombar() -> void:
 	var a := 0.0
 	while a < 70.0 and absf(_c.global_basis.get_euler().z - rolagem) < deg_to_rad(28.0):
 		a += 5.0 / 120.0
-		var g := Vector3.DOWN * cos(deg_to_rad(a)) + lado * sin(deg_to_rad(a))
-		PhysicsServer3D.area_set_param(espaco, PhysicsServer3D.AREA_PARAM_GRAVITY_VECTOR, g)
+		PhysicsServer3D.area_set_param(espaco, PhysicsServer3D.AREA_PARAM_GRAVITY_VECTOR,
+			Vector3.DOWN * cos(deg_to_rad(a)) + lado * sin(deg_to_rad(a)))
 		await get_tree().physics_frame
-	_conferir(a > 30.0 and a < 50.0, "tomba com %.0f° de inclinação lateral" % a)
-	# Assim que ele deita, volta a gravidade e zera o embalo: a mesa inclinada o faria descer o
-	# pasto derrapando e capotar de volta, e aqui só interessa se ele fica deitado.
-	for i in 600:
-		await get_tree().physics_frame
-		if absf(_c.global_basis.x.y) > 0.9:
-			break
-	PhysicsServer3D.area_set_param(espaco, PhysicsServer3D.AREA_PARAM_GRAVITY_VECTOR, Vector3.DOWN)
-	_c.linear_velocity = Vector3.ZERO
-	_c.angular_velocity = Vector3.ZERO
+	return a
+
+
+func _normalizar() -> void:
+	PhysicsServer3D.area_set_param(_c.get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY_VECTOR, Vector3.DOWN)
 	Config.recarregar()
-	await _esperar(2.0)
-	_conferir(_c.global_basis.y.y < 0.5, "tombado fica tombado (%.2f)" % _c.global_basis.y.y)
-	_c.desvirar()
-	await _esperar(2.0)
-	_conferir(_c.global_basis.y.dot(_terreno.normal(_c.global_position.x, _c.global_position.z)) > 0.9, "desvirar põe de pé (%.2f em %s)" % [_c.global_basis.y.y, _c.global_position])
 
 
 func _t_volta() -> void:
@@ -340,6 +357,188 @@ func _t_sulco() -> void:
 	_conferir(fundos[2] > fundos[0] * 1.1, "cada passagem piora: %s cm" % [fundos.map(func(f: float) -> String: return "%.0f" % (f * 100))])
 	_terreno.sulcos.alisar()
 	_conferir(_terreno.sulcos.fundo(102, 16) == 0.0, "alisar limpa o chão")
+
+
+func _ancora(x: float, z: float) -> int:
+	for i in (_dados["ancoras"] as Array).size():
+		var a: Array = _dados["ancoras"][i]
+		if Vector2(a[0] - x, a[2] - z).length() < 2.0:
+			return i
+	return -1
+
+
+func _puxar(segundos: float, perto: float) -> float:
+	var t := 0.0
+	var g := _c.guincho
+	g.comando = 1.0
+	while t < segundos and g.preso and g.distancia > perto:
+		await get_tree().physics_frame
+		t += 1.0 / 120.0
+		if _rastro and fmod(t, 1.0) < 1.0 / 120.0:
+			print("       %3.0fs dist %.1f cabo %.1f tensão %.0f kN vel %.2f m/s fundo %.0f cm" % [t, g.distancia, g.comprimento, g.tensao / 1000, _c.velocidade, _fundo() * 100])
+	g.comando = 0.0
+	return t
+
+
+func _t_guincho_atolado() -> void:
+	# Atola em 4x2 no meio do atoleiro; sem ajuda das rodas, só o cabo tem que tirar.
+	_ir(2)
+	_config(false, false, false)
+	await _esperar(1.0)
+	await _seguir(FUNDA, 60, 14)
+	_c.cmd_acelerar = 1.0
+	await _esperar(4.0)
+	_c.cmd_acelerar = 0.0
+	_c.cmd_volante = 0.0
+	await _esperar(1.0)
+	var fundo := _fundo()
+	var g := _c.guincho
+	var i := _ancora(55.2, -53.3)
+	_conferir(g.prender(i), "atolado a %.0f cm, cabo prende a %.1f m" % [fundo * 100, g.distancia])
+	var p := _c.global_position
+	var t := await _puxar(60.0, 3.5)
+	_conferir(p.distance_to(_c.global_position) > 4.0, "guincho tira do atoleiro (%.1f m em %.0f s)" % [p.distance_to(_c.global_position), t])
+	g.soltar()
+
+
+func _t_guincho_paredao() -> void:
+	# O paredão não sobe em 4x2. Com o cabo na ancoragem do alto, sobe.
+	_ir(8)
+	_config(false, false, true)
+	await _esperar(1.0)
+	await _seguir([Vector2(-14, -18), Vector2(-24.5, -29)], 14, 6)
+	var g := _c.guincho
+	var alto := _ancora(-28.3, -38.7)
+	_conferir(g.prender(alto), "alcança a ancoragem do alto (%.1f m)" % g.distancia)
+	var y := _c.global_position.y
+	var t := await _puxar(90.0, 6.0)
+	_conferir(_c.global_position.y > y + 3.0, "sobe %.1f m puxado pelo cabo em %.0f s" % [_c.global_position.y - y, t])
+	# Parado no cabo, o freio do tambor segura o caminhão pendurado.
+	var p := _c.global_position
+	await _esperar(3.0)
+	_conferir(p.distance_to(_c.global_position) < 0.6, "tambor segura na rampa (%.2f m)" % p.distance_to(_c.global_position))
+
+
+func _t_guincho_limites() -> void:
+	_ir(2)
+	await _esperar(1.0)
+	var g := _c.guincho
+	var i := _ancora(78.0, -50.4)
+	_conferir(g.prender(i), "prende (%.1f m)" % g.distancia)
+	# Freio de mão contra o cabo: a força para no limite, sem explodir.
+	Config.definir("roda", "aderencia", 6.0)
+	_c.cmd_freio_mao = true
+	var maior := 0.0
+	g.comando = 1.0
+	for k in 1200:
+		await get_tree().physics_frame
+		maior = maxf(maior, g.tensao)
+	_conferir(maior > 30000.0 and maior <= g.forca_max() * 1.31, "força do cabo respeita o limite (%.0f kN)" % (maior / 1000))
+	Config.recarregar()
+	g.comando = 0.0
+	_c.cmd_freio_mao = false
+	# Acelerar contra o cabo esticado: segura.
+	await _esperar(1.0)
+	_c.cmd_frear = 1.0
+	await _esperar(5.0)
+	_conferir(g.distancia < g.comprimento + 0.6, "ré com cabo preso não passa do comprimento (%.1f de %.1f m)" % [g.distancia, g.comprimento])
+	_c.cmd_frear = 0.0
+	_ir(0)
+	await _esperar(0.1)
+	_conferir(not g.preso, "reposicionar solta o cabo")
+
+
+func _t_carga_peso() -> void:
+	_ir(0)
+	await _esperar(1.0)
+	var vazio := _c.center_of_mass
+	var b := _c.carroceria
+	for tipo: String in Carroceria.TIPOS:
+		b.carregar(tipo)
+		await _esperar(3.0)
+		var soma := 0.0
+		for r in _c.rodas:
+			soma += r.carga
+		_conferir(absf(soma - _c.mass * 9.81) < 2500.0 and _c.center_of_mass.y > vazio.y,
+			"%s: %.1f t, CG sobe %.0f cm e recua %.0f cm, molas %s" % [b.nome, _c.mass / 1000, (_c.center_of_mass.y - vazio.y) * 100,
+			(_c.center_of_mass.z - vazio.z) * 100, _c.rodas.map(func(r: Roda) -> String: return "%.2f" % r.compressao)])
+	b.carregar("")
+	_conferir(absf(_c.mass - 6200.0) < 1.0, "esvaziar devolve o peso")
+
+
+func _t_carga_toras() -> void:
+	# Inclina até tombar: tomba antes que vazio, a cinta cede e as toras vão para o chão.
+	_c.carroceria.carregar("toras")
+	var a := await _inclinar()
+	_conferir(a > 30.0 and a < 46.5, "com toras tomba antes: %.0f°" % a)
+	await _esperar(1.5)
+	_normalizar()
+	await _esperar(3.0)
+	var b := _c.carroceria
+	_conferir(b.presos() == 0, "tombado, a cinta arrebenta")
+	_conferir(b.a_bordo() < b.total(), "carga cai: %d de %d a bordo" % [b.a_bordo(), b.total()])
+	_c.desvirar()
+	await _esperar(3.0)
+	b.acionar()
+	await _esperar(1.0)
+	_conferir(b.presos() > 0, "recolhe %d de %d" % [b.presos(), b.total()])
+
+
+func _t_carga_gerador() -> void:
+	_c.carroceria.carregar("gerador")
+	var a := await _inclinar()
+	_normalizar()
+	_conferir(a < 40.0, "gerador alto e pesado: tomba com %.0f°" % a)
+
+
+func _t_carga_estrada() -> void:
+	# Guiando com cuidado a cinta aguenta; solta, a carga anda e pesa por contato.
+	_ir(0)
+	var b := _c.carroceria
+	b.carregar("sacas")
+	await _esperar(1.0)
+	var t := await _seguir([Vector2(62, 96), Vector2(92, 84), Vector2(104, 58), Vector2(103, 32)], 60, 25)
+	_conferir(t > 0.0 and b.presos() == 6, "asfalto e lama rasa a 25 km/h: cintas em %.0f%%" % (b.aperto * 100))
+	_c.cmd_acelerar = 0.0
+	_ir(0)
+	b.soltar_cintas()
+	await _esperar(2.0)
+	var soma := 0.0
+	for r in _c.rodas:
+		soma += r.carga
+	_conferir(b.a_bordo() == 6 and absf(soma - (_c.mass + 1440.0) * 9.81) < 3500.0,
+		"soltas e paradas ficam a bordo e pesam (%.1f kN)" % (soma / 1000))
+	var p := _c.global_position
+	await _esperar(2.0)
+	_conferir(p.distance_to(_c.global_position) < 0.05, "carga solta não empurra o caminhão parado")
+	b.apertar()
+	_conferir(b.presos() == 6, "apertar amarra de novo onde está")
+	# Curva no limite com carga solta: conta quantas escapam, só informativo.
+	b.soltar_cintas()
+	_c.cmd_acelerar = 1.0
+	await _esperar(4.5)
+	_c.cmd_volante = 1.0
+	await _esperar(3.0)
+	print("       curva forte sem cinta: %d de 6 a bordo" % b.a_bordo())
+
+
+func _t_carga_lama() -> void:
+	# Com 3 t a lama funda cobra mais do que vazio: tem que afundar mais.
+	_c.carroceria.carregar("telhas")
+	_ir(2)
+	_config(true, true, true)
+	await _esperar(1.0)
+	var maior := 0.0
+	var t := 0.0
+	_c.cmd_acelerar = 0.6
+	while t < 25.0 and _c.global_position.distance_to(Vector3(69, 0, -50)) > 5.0:
+		var p := _c.global_transform.affine_inverse() * Vector3(69, 0, -50)
+		_c.cmd_volante = clampf(atan2(p.x, -p.z) * 2.0, -1, 1)
+		_c.cmd_acelerar = clampf((8.0 - _c.velocidade_kmh()) * 0.2, 0.0, 0.6)
+		await get_tree().physics_frame
+		t += 1.0 / 120.0
+		maior = maxf(maior, _fundo())
+	_conferir(maior > 0.25, "3 t de telha afundam mais: %.0f cm em %.0f s, cintas %.0f%%" % [maior * 100, t, _c.carroceria.aperto * 100])
 
 
 ## Não é aprovado/reprovado: tabela para calibrar a lama. Parte parado no meio do atoleiro.

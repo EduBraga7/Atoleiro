@@ -24,6 +24,9 @@ const MATERIAIS := {
 	"Banco": [Color("6d3b22"), 0.6, 0.0, 0.1, 0.0, 0.5],
 	"Placa": [Color("b9bab6"), 0.4, 0.2, 0.0, 0.0, 0.2],
 	"Espelho": [Color("6f7678"), 0.03, 1.0, 0.0, 0.0, 0.0],
+	"Amarelo": [Color("c98a1e"), 0.45, 0.0, 0.5, 0.0, 0.4],
+	"Miolo": [Color("b98a58"), 0.8, 0.0, 0.0, 0.6, 0.3],
+	"Vidro": [Color("10171a"), 0.08, 0.0, 0.8, 0.0, 0.0],
 	"Mostrador": [Color("e6dcc0"), 0.5, 0.0, 0.6, 0.0, 0.1],
 }
 
@@ -72,18 +75,24 @@ func _ready() -> void:
 	add_child(relogios)
 
 
+## Material do caminhão pelo nome; as cargas usam os mesmos.
+static func criar_material(nome: String, altura := 0.0) -> ShaderMaterial:
+	var d: Array = MATERIAIS[nome]
+	var m := ShaderMaterial.new()
+	m.shader = SHADER
+	m.set_shader_parameter("cor", d[0])
+	m.set_shader_parameter("rugosidade", d[1])
+	m.set_shader_parameter("metal", d[2])
+	m.set_shader_parameter("verniz", d[3])
+	m.set_shader_parameter("veio", d[4])
+	m.set_shader_parameter("desgaste", d[5])
+	m.set_shader_parameter("altura_base", altura)
+	return m
+
+
 func _criar_materiais() -> void:
 	for nome: String in MATERIAIS:
-		var d: Array = MATERIAIS[nome]
-		var m := ShaderMaterial.new()
-		m.shader = SHADER
-		m.set_shader_parameter("cor", d[0])
-		m.set_shader_parameter("rugosidade", d[1])
-		m.set_shader_parameter("metal", d[2])
-		m.set_shader_parameter("verniz", d[3])
-		m.set_shader_parameter("veio", d[4])
-		m.set_shader_parameter("desgaste", d[5])
-		_materiais[nome] = m
+		_materiais[nome] = criar_material(nome)
 	var filete := _materiais["Filete"] as ShaderMaterial
 	filete.set_shader_parameter("usa_textura", true)
 	filete.set_shader_parameter("textura", load("res://assets/texturas/filete.png"))

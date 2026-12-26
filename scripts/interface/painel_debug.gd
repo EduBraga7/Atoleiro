@@ -21,6 +21,11 @@ const AJUSTES := [
 	["lama", "pressao_fundo_kpa", 80.0, 600.0, "Lama: firmeza"],
 	["lama", "cava", 0.0, 0.08, "Lama: cava ao patinar"],
 	["lama", "arrasto", 20000.0, 300000.0, "Lama: arrasto"],
+	["lama", "sulco_piora", 0.0, 1.0, "Sulco: piora por passada"],
+	["lama", "sulco_parede", 0.0, 1.0, "Sulco: segura a roda"],
+	["guincho", "forca_max", 20000.0, 250000.0, "Guincho: força (N)"],
+	["guincho", "velocidade", 0.1, 2.0, "Guincho: velocidade (m/s)"],
+	["carga", "cinta_resistencia", 0.1, 2.0, "Cinta: resistência"],
 ]
 
 var caminhao: Caminhao
@@ -131,13 +136,20 @@ func _process(_dt: float) -> void:
 		int(tr.torque_embreagem), tr.texto_marcha(), " red" if tr.reduzida else ""]
 	var e := caminhao.global_basis.get_euler()
 	t += "inclinação  frente %+.0f°  lado %+.0f°   água %.2f m\n\n" % [rad_to_deg(e.x), rad_to_deg(e.z), caminhao.profundidade_agua]
-	t += "roda  piso     carga  mola  escorr.  afunda  tração  limite\n"
+	t += "roda  piso     carga  mola  escorr.  afunda  sulco  tração  limite\n"
 	var nomes := ["DE", "DD", "TE", "TD"]
 	for i in 4:
 		var r := caminhao.rodas[i]
-		t += "%-4s  %-7s %5.1fkN  %3d%%  %5.1fm/s  %4.0fcm  %5.1fkN %5.1fkN\n" % [nomes[i],
+		t += "%-4s  %-7s %5.1fkN  %3d%%  %5.1fm/s  %4.0fcm  %3.0fcm  %5.1fkN %5.1fkN\n" % [nomes[i],
 			r.piso.nome() if r.no_chao else "ar", r.carga / 1000.0, int(100.0 * r.compressao / r.curso),
-			r.escorrega_long, r.afundamento * 100.0, r.forca_long / 1000.0, r.limite_aderencia / 1000.0]
+			r.escorrega_long, r.afundamento * 100.0, r.sulco * 100.0, r.forca_long / 1000.0, r.limite_aderencia / 1000.0]
+	var g := caminhao.guincho
+	var b := caminhao.carroceria
+	t += "\nmassa %.1f t   CG %.2f m do chão, %+.2f m   " % [caminhao.mass / 1000.0, caminhao.center_of_mass.y, caminhao.center_of_mass.z]
+	t += "cabo %s\n" % ("%.0f kN  %.1f de %.1f m" % [g.tensao / 1000.0, g.distancia, g.comprimento] if g.preso else "solto")
+	if b.tipo != "":
+		t += "carga %d amarrados, %d a bordo de %d   aperto %d%%   exigência %d%%\n" % [b.presos(), b.a_bordo(), b.total(),
+			int(b.aperto * 100.0), int(b.exigencia * 100.0)]
 	_texto.text = t
 	_desenhar_forcas()
 

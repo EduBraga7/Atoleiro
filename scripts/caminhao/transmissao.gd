@@ -26,6 +26,8 @@ var torque_embreagem := 0.0
 var trocando := 0.0
 var combustivel := 120.0
 var afogado := false
+## Potência que outro equipamento (guincho) tira do motor (kW), só para o consumo.
+var potencia_extra := 0.0
 
 var _curva_rpm: PackedFloat32Array
 var _curva_torque: PackedFloat32Array
@@ -253,6 +255,6 @@ func _escolher_marcha(rodas: Array[Roda], sentido: int, velocidade: float) -> vo
 func _consumir(ligado: bool, dt: float) -> void:
 	if not ligado:
 		return
-	var kw := maxf(0.0, torque_motor * _giro_motor) / 1000.0
+	var kw := maxf(0.0, torque_motor * _giro_motor) / 1000.0 + potencia_extra
 	var litros_hora := (_p["marcha_lenta_lh"] as float) + kw * (_p["litros_por_kwh"] as float)
 	combustivel = maxf(0.0, combustivel - litros_hora * (_p["escala"] as float) * dt / 3600.0)

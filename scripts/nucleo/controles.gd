@@ -22,6 +22,12 @@ const TECLAS := {
 	"debug": [KEY_F3],
 	"recarregar": [KEY_F5],
 	"hora": [KEY_N],
+	"guincho": [KEY_V],
+	"guincho_recolher": [KEY_X],
+	"guincho_soltar": [KEY_Z],
+	"carga": [KEY_K],
+	"cintas": [KEY_L],
+	"alisar": [KEY_F6],
 }
 
 const BOTOES := {
@@ -37,6 +43,8 @@ const BOTOES := {
 	"buzina": JOY_BUTTON_DPAD_RIGHT,
 	"desvirar": JOY_BUTTON_BACK,
 	"pausa": JOY_BUTTON_START,
+	"guincho": JOY_BUTTON_RIGHT_STICK,
+	"guincho_recolher": JOY_BUTTON_LEFT_STICK,
 }
 
 const EIXOS := {

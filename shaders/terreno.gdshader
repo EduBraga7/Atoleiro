@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
 #include "res://shaders/comum.gdshaderinc"
+#include "res://shaders/sulcos.gdshaderinc"
 
 uniform sampler2D mapa_altura : filter_linear, repeat_disable;
 uniform sampler2D mapa_controle : filter_linear, repeat_disable;
@@ -50,7 +51,8 @@ void vertex() {
 	p -= impar * c * funde;
 	float limite = lado_metros * 0.5 - 0.25;
 	p = clamp(p, vec2(-limite), vec2(limite));
-	float h = altura(p);
+	// A malha só tem vértices para um sulco perto do foco; mais longe sobra a normal.
+	float h = altura(p) - ler_sulco(p, lado_metros).x * smoothstep(24.0, 17.0, d);
 	VERTEX = vec3(p.x - origem.x, h, p.y - origem.y);
 	mundo = vec3(p.x, h, p.y);
 	float e = 0.25;
@@ -94,6 +96,19 @@ void fragment() {
 	vec3 n = normalize(vec3(altura(p - vec2(e, 0.0)) - altura(p + vec2(e, 0.0)), 2.0 * e,
 		altura(p - vec2(0.0, e)) - altura(p + vec2(0.0, e))));
 	vec4 ctrl = texture(mapa_controle, uv_mapa(p));
+	float longe = distance(mundo, CAMERA_POSITION_WORLD);
+	vec2 sulco = longe < 90.0 ? ler_sulco(p, lado_metros) : vec2(0.0);
+	float revirado = smoothstep(0.05, 0.75, sulco.y) * smoothstep(90.0, 60.0, longe);
+	if (revirado > 0.001) {
+		float es = SULCO_CELULA;
+		vec2 rampa = vec2(ler_sulco(p + vec2(es, 0.0), lado_metros).x - ler_sulco(p - vec2(es, 0.0), lado_metros).x,
+			ler_sulco(p + vec2(0.0, es), lado_metros).x - ler_sulco(p - vec2(0.0, es), lado_metros).x) / (2.0 * es);
+		// Garra de pneu longe da câmera vira cintilação.
+		n = normalize(n + vec3(rampa.x, 0.0, rampa.y) * smoothstep(55.0, 18.0, longe));
+		// Rodou em cima: arranca o capim e mostra a terra.
+		ctrl.a *= 1.0 - revirado * 0.92;
+		ctrl.b *= 1.0 - revirado * 0.35;
+	}
 	float macro = nuvem(p * 0.045);
 	float medio = nuvem(p * 0.31 + 11.0);
 	float troca = smoothstep(0.42, 0.52, nuvem(p * 0.17 + 5.0));
@@ -157,14 +172,21 @@ void fragment() {
 
 	// Umidade: escurece e alisa. Junto da água e na lama, encharca.
 	float beira = smoothstep(0.55, 0.0, mundo.y - nivel_agua);
-	float molhado = clamp(umidade * (0.35 + 0.9 * (1.0 - relevo)) + beira + m * 0.75, 0.0, 1.0) * (1.0 - v.w * 0.5);
+	float molhado = clamp(umidade * (0.35 + 0.9 * (1.0 - relevo)) + beira + m * 0.75 + revirado * mix(0.22, 0.5, m), 0.0, 1.0) * (1.0 - v.w * 0.5);
 	cor *= mix(1.0, 0.52, molhado * (1.0 - v.z * 0.4));
+	// Fundo do sulco na sombra e encharcado; a crista empurrada seca e clareia.
+	cor *= mix(1.0, sulco.x > 0.0 ? 0.66 : 1.15, revirado * smoothstep(0.004, 0.05, abs(sulco.x)));
 	float rug = clamp(mix(det.b, det.b * 0.38, molhado), 0.05, 1.0);
 
 	// Água parada nos pontos baixos da lama.
 	float fundo = 1.0 - relevo;
 	float poca = m * smoothstep(0.61, 0.76, fundo * 0.62 + nuvem(p * 0.55 + 3.0) * 0.62 + (ctrl.g - 0.3) * 0.18)
 		* smoothstep(0.93, 0.985, n.y);
+	// O sulco fundo junta água: é o ponto mais baixo do atoleiro.
+	poca = max(poca, m * revirado * smoothstep(0.075, 0.125, sulco.x + (nuvem(p * 1.7) - 0.5) * 0.07));
+	// Barro recém-aberto é liso e sem grão.
+	det.rg *= 1.0 - revirado * m * 0.45;
+	rug *= 1.0 - revirado * m * 0.35;
 	vec2 nd = det.rg * forca_normal * (1.0 - poca * 0.96);
 	rug = mix(rug, 0.03, poca);
 	cor = mix(cor, cor * 0.45 + vec3(0.012, 0.006, 0.003), poca);

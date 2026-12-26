@@ -20,6 +20,12 @@ var _esforco := 0.0
 var _espera_pancada := 0.0
 var _espera_rangido := 2.0
 var _freava := false
+var _guincho: AudioStreamPlayer3D
+var _cabos: Array[AudioStreamPlayer3D] = []
+var _batidas: Array[AudioStreamPlayer3D] = []
+var _volume_guincho := 0.0
+var _espera_cabo := 0.0
+var _tensao_antes := 0.0
 var _vel_antes := Vector3.ZERO
 
 
@@ -42,6 +48,19 @@ func _ready() -> void:
 	_impacto = _criar("impacto", false, Vector3(0, 1, 0))
 	_buzina = _criar("buzina", true, Vector3(0, 2.8, -0.6))
 	_buzina.stop()
+	_guincho = _criar("guincho", true, Guincho.TAMBOR)
+	for i in 3:
+		_cabos.append(_criar("cabo_%d" % i, false, Guincho.SAIDA_FRENTE))
+	for i in 2:
+		_batidas.append(_criar("carga_%d" % i, false, Vector3(0, 1.4, 2)))
+	var gancho := _criar("gancho", false, Guincho.SAIDA_FRENTE)
+	var catraca := _criar("catraca", false, Vector3(0, 1.6, 2))
+	var rompe := _criar("cinta_rompe", false, Vector3(0, 1.8, 2))
+	_caminhao.guincho.prendeu.connect(func() -> void: _tocar(gancho, 0.6))
+	_caminhao.guincho.soltou.connect(func() -> void: _tocar(gancho, 0.4, 0.85))
+	_caminhao.carroceria.amarrou.connect(func() -> void: _tocar(catraca, 0.5))
+	_caminhao.carroceria.rompeu.connect(func() -> void: _tocar(rompe, 0.9))
+	_caminhao.carroceria.bateu.connect(_bater_carga)
 	_caminhao.transmissao.trocou_marcha.connect(func() -> void: _tocar(_engate, 0.45))
 
 
@@ -74,6 +93,7 @@ func _process(dt: float) -> void:
 	_tocar_motor(dt)
 	_tocar_pneus(dt)
 	_tocar_eventos(dt)
+	_tocar_guincho(dt)
 
 
 func _tocar_motor(dt: float) -> void:
@@ -95,6 +115,28 @@ func _tocar_motor(dt: float) -> void:
 		_ajustar(_motor_leve[i], peso * sqrt(1.0 - _esforco) * 0.55, rpm / base)
 		# Motor perto de "morrer" com carga: tom cai um pouco e fica mais pesado.
 		_ajustar(_motor_forca[i], peso * sqrt(_esforco) * 0.85, rpm / base * (1.0 - 0.02 * _esforco))
+
+
+func _bater_carga(forca: float, onde: Vector3) -> void:
+	var t: AudioStreamPlayer3D = _batidas.pick_random()
+	t.global_position = onde
+	_tocar(t, 0.15 + 0.8 * forca)
+
+
+## Motor do guincho: com esforço o tom cai e o volume sobe. Cabo estala quando a tensão muda.
+func _tocar_guincho(dt: float) -> void:
+	var g := _caminhao.guincho
+	var uso := clampf(g.tensao / g.forca_max(), 0.0, 1.0)
+	var alvo := 0.0
+	if g.preso and absf(g.comando) > 0.05:
+		alvo = 0.35 + 0.35 * uso
+	_volume_guincho = lerpf(_volume_guincho, alvo, 1.0 - exp(-12.0 * dt))
+	_ajustar(_guincho, _volume_guincho, 1.12 - 0.42 * uso if g.comando >= 0.0 else 1.3)
+	_espera_cabo -= dt
+	if g.preso and _espera_cabo <= 0.0 and (absf(uso - _tensao_antes) > 0.05 or (uso > 0.5 and g.comando > 0.0)):
+		_tocar(_cabos.pick_random(), 0.12 + 0.5 * uso, 0.85 + 0.3 * uso)
+		_espera_cabo = randf_range(0.35, 1.3)
+		_tensao_antes = uso
 
 
 func _tocar_pneus(dt: float) -> void:

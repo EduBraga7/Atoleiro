@@ -6,8 +6,18 @@ extends StaticBody3D
 const BLOCO := 36.0
 const MODELOS := "res://assets/modelos/arvores.glb"
 
+const RAIO_TRONCO := 0.24
+
 @export var material_casca: Material
 @export var material_folha: Material
+
+
+## Onde o guincho prende: o tronco na altura de quem amarra a cinta.
+static func pontos_guincho(lista: Array) -> PackedVector3Array:
+	var saida := PackedVector3Array()
+	for a: Array in lista:
+		saida.append(Vector3(a[0], float(a[1]) + Guincho.ALTURA_ARVORE, a[2]))
+	return saida
 
 
 func criar(lista: Array) -> void:
@@ -15,7 +25,7 @@ func criar(lista: Array) -> void:
 	collision_mask = 0
 	var cena := (load(MODELOS) as PackedScene).instantiate()
 	var tronco := CylinderShape3D.new()
-	tronco.radius = 0.24
+	tronco.radius = RAIO_TRONCO
 	tronco.height = 5.0
 	var blocos := {}
 	for a: Array in lista:

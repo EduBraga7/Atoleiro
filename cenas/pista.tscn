@@ -33,6 +33,7 @@
 [ext_resource type="Texture2D" path="res://assets/texturas/pisos/grama_det.png" id="31"]
 [ext_resource type="Texture2D" path="res://assets/texturas/pisos/casca_cor.png" id="casca_cor"]
 [ext_resource type="Texture2D" path="res://assets/texturas/pisos/casca_det.png" id="casca_det"]
+[ext_resource type="Script" path="res://scripts/mundo/ancoragens.gd" id="30"]
 
 [sub_resource type="ShaderMaterial" id="terreno"]
 shader = ExtResource("12")
@@ -146,6 +147,9 @@ material = SubResource("pedra")
 script = ExtResource("4")
 material_casca = SubResource("casca")
 material_folha = SubResource("folha")
+
+[node name="Ancoragens" type="StaticBody3D" parent="."]
+script = ExtResource("30")
 
 [node name="Horizonte" type="MeshInstance3D" parent="."]
 script = ExtResource("5")

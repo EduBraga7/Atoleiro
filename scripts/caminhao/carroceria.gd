@@ -1,0 +1,367 @@
+class_name Carroceria
+extends Node3D
+## Carga na carroceria.
+##
+## Amarrada, a carga faz parte do caminhão: soma massa, sobe o centro de gravidade e aumenta a
+## inércia. Quando a cinta cede, cada volume vira um corpo solto com a velocidade que tinha, e
+## daí em diante escorrega, bate nas tábuas e cai sozinho.
+
+signal avisou(texto: String)
+signal mudou
+signal rompeu
+signal amarrou
+signal bateu(forca: float, onde: Vector3)
+
+const CATALOGO := "res://config/cargas.cfg"
+const TIPOS: Array[String] = ["sacas", "telhas", "toras", "gerador"]
+## Vão da carroceria no eixo do caminhão: dentro dele o volume ainda está a bordo.
+const VAO := AABB(Vector3(-1.25, 1.0, 0.1), Vector3(2.5, 3.0, 3.9))
+const G := 9.81
+
+
+## Um volume: amarrado (colisao/visual no caminhão) ou solto (corpo).
+class Volume:
+	var lugar: Transform3D
+	var onde: Transform3D
+	var colisao: CollisionShape3D
+	var visual: MeshInstance3D
+	var corpo: VolumeCarga
+
+
+var tipo := ""
+var nome := ""
+## 1 = cintas bem apertadas, 0 = soltas.
+var aperto := 1.0
+## Quanto as cintas estão sendo exigidas agora (1 = no limite).
+var exigencia := 0.0
+
+var _caminhao: Caminhao
+var _volumes: Array[Volume] = []
+var _massa := 0.0
+var _tamanho := Vector3.ONE
+var _atrito := 0.5
+var _forma: Shape3D
+var _giro_forma := Basis.IDENTITY
+var _linhas_cinta := PackedFloat32Array()
+var _catalogo := ConfigFile.new()
+var _p := {}
+var _vel_antes := Vector3.ZERO
+var _aparente := Vector3(0.0, G, 0.0)
+var _tem_antes := false
+var _cintas: MeshInstance3D
+
+
+func _ready() -> void:
+	_caminhao = get_parent() as Caminhao
+	var erro := _catalogo.load(CATALOGO)
+	if erro != OK:
+		push_error("Falha ao ler %s (erro %d)" % [CATALOGO, erro])
+	Config.recarregada.connect(_configurar)
+	_configurar()
+
+
+func _exit_tree() -> void:
+	# Os volumes soltos moram no mundo, não no caminhão.
+	for v in _volumes:
+		if is_instance_valid(v.corpo):
+			v.corpo.queue_free()
+
+
+func _configurar() -> void:
+	for chave in Config.chaves("carga"):
+		_p[chave] = Config.numero("carga", chave)
+
+
+func total() -> int:
+	return _volumes.size()
+
+
+func presos() -> int:
+	return _volumes.reduce(func(n: int, v: Volume) -> int: return n + (0 if v.corpo else 1), 0)
+
+
+## Volumes na carroceria, amarrados ou não.
+func a_bordo() -> int:
+	return _volumes.reduce(func(n: int, v: Volume) -> int: return n + (1 if _dentro(v) else 0), 0)
+
+
+func massa_a_bordo() -> float:
+	return a_bordo() * _massa
+
+
+func _dentro(v: Volume) -> bool:
+	if v.corpo == null:
+		return true
+	return VAO.has_point(_caminhao.global_transform.affine_inverse() * v.corpo.global_position)
+
+
+func _parado() -> bool:
+	return absf(_caminhao.velocidade_kmh()) < (_p["parado_kmh"] as float)
+
+
+## Botão da carga: recolhe o que caiu por perto; sem nada caído, troca de carga.
+func acionar() -> void:
+	if not _parado():
+		avisou.emit("Pare o caminhão para mexer na carga")
+		return
+	var soltos := 0
+	var longe := 0
+	for v in _volumes:
+		if v.corpo == null:
+			continue
+		if v.corpo.global_position.distance_to(_caminhao.global_position) < (_p["alcance_recolher"] as float):
+			soltos += 1
+		else:
+			longe += 1
+	if soltos > 0:
+		if _caminhao.global_basis.y.y < 0.7:
+			avisou.emit("Desvire o caminhão antes de recolher")
+			return
+		recolher()
+		avisou.emit("%d %s de volta na carroceria" % [soltos, "volume" if soltos == 1 else "volumes"]
+			+ (" (%d longe)" % longe if longe > 0 else ""))
+		return
+	var n := TIPOS.find(tipo) + 1
+	carregar(TIPOS[n] if n < TIPOS.size() else "")
+	avisou.emit("%s: %s t" % [nome, _toneladas(total() * _massa)] if tipo != "" else "Carroceria vazia")
+
+
+func _toneladas(kg: float) -> String:
+	return ("%.1f" % (kg / 1000.0)).replace(".", ",")
+
+
+## Botão das cintas: aperta o que está a bordo, no lugar em que estiver.
+func apertar() -> void:
+	if tipo == "":
+		avisou.emit("Sem carga para amarrar")
+		return
+	if not _parado():
+		avisou.emit("Pare o caminhão para apertar as cintas")
+		return
+	if a_bordo() == 0:
+		avisou.emit("A carga está no chão")
+		return
+	for v in _volumes:
+		if v.corpo != null and _dentro(v):
+			_prender(v, _caminhao.global_transform.affine_inverse() * v.corpo.global_transform)
+	aperto = 1.0
+	_ao_mudar()
+	amarrou.emit()
+	avisou.emit("Cintas apertadas")
+
+
+## Troca a carga inteira. "" esvazia.
+func carregar(novo: String) -> void:
+	for v in _volumes:
+		_desfazer(v)
+	_volumes.clear()
+	tipo = novo
+	aperto = 1.0
+	exigencia = 0.0
+	_aparente = Vector3(0.0, G, 0.0)
+	if tipo != "":
+		nome = _catalogo.get_value(tipo, "nome")
+		_massa = _catalogo.get_value(tipo, "massa")
+		_atrito = _catalogo.get_value(tipo, "atrito")
+		_linhas_cinta = PackedFloat32Array(_catalogo.get_value(tipo, "cintas"))
+		var tam: Array = _catalogo.get_value(tipo, "tamanho")
+		_tamanho = Vector3(tam[0], tam[1], tam[2])
+		if _catalogo.get_value(tipo, "forma") == "cilindro":
+			var cilindro := CylinderShape3D.new()
+			cilindro.radius = _tamanho.x * 0.5
+			cilindro.height = _tamanho.z
+			_forma = cilindro
+			_giro_forma = Basis(Vector3.RIGHT, PI * 0.5)
+		else:
+			var caixa := BoxShape3D.new()
+			caixa.size = _tamanho
+			_forma = caixa
+			_giro_forma = Basis.IDENTITY
+		for p: Array in _catalogo.get_value(tipo, "lugares"):
+			var v := Volume.new()
+			v.lugar = Transform3D(Basis.IDENTITY, Vector3(p[0], p[1], p[2]))
+			_volumes.append(v)
+			_prender(v, v.lugar)
+	_ao_mudar()
+
+
+## Põe de volta no lugar, amarrados, os volumes ao alcance.
+func recolher() -> void:
+	for v in _volumes:
+		if v.corpo != null and v.corpo.global_position.distance_to(_caminhao.global_position) < (_p["alcance_recolher"] as float):
+			_prender(v, v.lugar)
+	aperto = 1.0
+	_ao_mudar()
+	amarrou.emit()
+
+
+func _desfazer(v: Volume) -> void:
+	if v.corpo != null:
+		v.corpo.queue_free()
+		v.corpo = null
+	if v.colisao != null:
+		v.colisao.queue_free()
+		v.colisao = null
+	if v.visual != null:
+		v.visual.queue_free()
+		v.visual = null
+
+
+func _prender(v: Volume, onde: Transform3D) -> void:
+	_desfazer(v)
+	v.onde = onde.orthonormalized()
+	v.colisao = CollisionShape3D.new()
+	v.colisao.shape = _forma
+	v.colisao.transform = Transform3D(v.onde.basis * _giro_forma, v.onde.origin)
+	_caminhao.add_child(v.colisao)
+	if DisplayServer.get_name() != "headless":
+		v.visual = MeshInstance3D.new()
+		v.visual.mesh = Objetos.malha(_catalogo.get_value(tipo, "modelo"))
+		v.visual.transform = v.onde
+		add_child(v.visual)
+
+
+## A cinta cedeu: tudo que estava amarrado fica por conta própria.
+func soltar_cintas() -> void:
+	var estado := PhysicsServer3D.body_get_direct_state(_caminhao.get_rid())
+	var centro := estado.transform * estado.center_of_mass_local
+	for v in _volumes:
+		if v.corpo != null:
+			continue
+		var malha: Mesh = v.visual.mesh if v.visual != null else null
+		var onde := estado.transform * v.onde
+		_desfazer(v)
+		v.corpo = VolumeCarga.new()
+		v.corpo.preparar(_massa, _forma, _giro_forma, _atrito, malha)
+		_caminhao.get_parent().add_child(v.corpo)
+		v.corpo.global_transform = onde
+		v.corpo.linear_velocity = estado.linear_velocity + estado.angular_velocity.cross(onde.origin - centro)
+		v.corpo.angular_velocity = estado.angular_velocity
+		v.corpo.reset_physics_interpolation()
+		v.corpo.bateu.connect(func(f: float, p: Vector3) -> void: bateu.emit(f, p))
+	aperto = 0.0
+	exigencia = 0.0
+	_ao_mudar()
+	rompeu.emit()
+
+
+## Esquece o movimento anterior: depois de um teletransporte a diferença seria um tranco falso.
+func zerar_tranco() -> void:
+	_tem_antes = false
+	_aparente = Vector3(0.0, G, 0.0)
+
+
+## Mede o que a carga "sente" e desgasta a cinta. Chamado pelo caminhão a cada passo.
+func acompanhar(estado: PhysicsDirectBodyState3D, dt: float) -> void:
+	if tipo == "" or presos() == 0:
+		return
+	var t := estado.transform
+	var meio := t * Vector3(0.0, 1.8, 2.0)
+	var v := estado.linear_velocity + estado.angular_velocity.cross(meio - t * estado.center_of_mass_local)
+	if not _tem_antes:
+		_tem_antes = true
+		_vel_antes = v
+		return
+	var sente := t.basis.inverse() * ((v - _vel_antes) / dt + Vector3.UP * G)
+	_vel_antes = v
+	_aparente = _aparente.lerp(sente, minf(1.0, dt / (_p["cinta_atraso"] as float)))
+	# O atrito no assoalho segura uma parte; o resto, ou a carga querendo voar, fica com a cinta.
+	var de_lado := Vector2(_aparente.x, _aparente.z).length()
+	var apoio := maxf(0.0, _aparente.y) * (_p["atrito_assoalho"] as float)
+	var pede := (maxf(0.0, de_lado - apoio) + maxf(0.0, -_aparente.y)) / G
+	var aguenta: float = (_p["cinta_resistencia"] as float) * lerpf(0.35, 1.0, aperto)
+	exigencia = pede / aguenta
+	var trepida := absf(_aparente.y - G * t.basis.y.y) / G
+	aperto -= trepida * (_p["cinta_afrouxa"] as float) * dt
+	aperto -= maxf(0.0, exigencia - 0.5) * (_p["cinta_tranco"] as float) * dt
+	aperto = maxf(aperto, 0.0)
+	if exigencia >= 1.0:
+		soltar_cintas()
+		avisou.emit("A cinta arrebentou! Carga solta")
+
+
+## Soma os volumes amarrados ao caminhão vazio e devolve [massa, centro, inércia].
+func somar(massa: float, centro: Vector3, inercia: Vector3) -> Array:
+	var m := massa
+	var c := centro * massa
+	for v in _volumes:
+		if v.corpo == null:
+			m += _massa
+			c += v.onde.origin * _massa
+	c /= m
+	var i := inercia + _afastar(massa, centro - c)
+	# Caixa cheia: cada eixo resiste conforme as duas outras medidas.
+	var q := _tamanho * _tamanho
+	var propria := Vector3(q.y + q.z, q.x + q.z, q.x + q.y) * _massa / 12.0
+	for v in _volumes:
+		if v.corpo == null:
+			i += propria + _afastar(_massa, v.onde.origin - c)
+	return [m, c, i]
+
+
+func _afastar(m: float, d: Vector3) -> Vector3:
+	return Vector3(d.y * d.y + d.z * d.z, d.x * d.x + d.z * d.z, d.x * d.x + d.y * d.y) * m
+
+
+func _ao_mudar() -> void:
+	_desenhar_cintas()
+	mudou.emit()
+
+
+## Cinta de um gancho ao outro, passando por cima da tábua e da carga.
+func _desenhar_cintas() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if _cintas == null:
+		_cintas = MeshInstance3D.new()
+		var tecido := StandardMaterial3D.new()
+		tecido.albedo_color = Color("c4661a")
+		tecido.roughness = 0.85
+		_cintas.material_override = tecido
+		add_child(_cintas)
+	_cintas.mesh = null
+	if tipo == "" or presos() == 0:
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for z in _linhas_cinta:
+		var topo := 0.0
+		var meia := 0.0
+		for v in _volumes:
+			if v.corpo == null and absf(v.onde.origin.z - z) < _tamanho.z * 0.5:
+				topo = maxf(topo, v.onde.origin.y + _tamanho.y * 0.5)
+		if topo == 0.0:
+			continue
+		for v in _volumes:
+			if v.corpo == null and v.onde.origin.y + _tamanho.y * 0.5 > topo - 0.05:
+				meia = maxf(meia, absf(v.onde.origin.x) + _tamanho.x * (0.5 if _tamanho.x > 0.6 else 0.2))
+		topo += 0.012
+		var tabua := 2.055
+		var pts := PackedVector2Array([Vector2(1.262, 1.14), Vector2(1.262, tabua - 0.02), Vector2(1.235, tabua)])
+		if topo < tabua:
+			pts.append(Vector2(1.16, tabua))
+		pts.append(Vector2(meia, topo))
+		var volta := pts.duplicate()
+		volta.reverse()
+		for p in volta:
+			pts.append(Vector2(-p.x, p.y))
+		_faixa(st, pts, z)
+	st.generate_normals()
+	_cintas.mesh = st.commit()
+
+
+func _faixa(st: SurfaceTool, pts: PackedVector2Array, z: float) -> void:
+	const MEIA := 0.027
+	const ESP := 0.004
+	for i in pts.size() - 1:
+		var a := pts[i]
+		var b := pts[i + 1]
+		var fora := Vector2(b.y - a.y, a.x - b.x).normalized() * ESP
+		var q: Array[Vector3] = []
+		for p: Vector2 in [a + fora, b + fora, a - fora, b - fora]:
+			q.append(Vector3(p.x, p.y, z - MEIA))
+			q.append(Vector3(p.x, p.y, z + MEIA))
+		st.set_smooth_group(-1)
+		for f: Array in [[0, 1, 2, 2, 1, 3], [4, 6, 5, 5, 6, 7], [0, 2, 4, 4, 2, 6], [1, 5, 3, 3, 5, 7]]:
+			for k: int in f:
+				st.add_vertex(q[k])

@@ -33,38 +33,96 @@ func _rodar() -> void:
 			continue
 		if pista == null:
 			pista = _abrir_pista()
-		pista.set("hora", int(c[2]))
-		pista.call("_aplicar_hora")
+		if pista.get("hora") != int(c[2]) or i == 1:
+			pista.set("hora", int(c[2]))
+			pista.call("_aplicar_hora")
 		var caminhao := pista.get_node("Caminhao") as Caminhao
-		# "2+15" = ponto 2, 15 m adiante.
-		var onde := c[1].split("+")
-		pista.call("_ir_para", int(onde[0]))
-		if onde.size() > 1:
-			var t := caminhao.global_transform
-			t.origin -= t.basis.z * float(onde[1])
-			t.origin.y = (pista.get_node("Terreno") as Terreno).altura(t.origin.x, t.origin.z) + 0.1
-			caminhao.reposicionar(t)
-			(pista.get_node("Camera") as CameraJogo).encaixar()
-		caminhao.cmd_acelerar = 0.0
-		caminhao.sujeira = float(c[6]) if c.size() > 6 else 0.0
-		caminhao.molhado = caminhao.sujeira
 		var camera := pista.get_node("Camera") as CameraJogo
+		# "=" fica onde está: várias vistas do mesmo trajeto.
+		if c[1] != "=":
+			await _levar(pista, caminhao, c)
+		camera.encaixar()
+		var livre := c[5].begins_with("L")
+		camera.set_process(not livre)
+		if livre:
+			# "L/x/y/z/ax/ay/az": câmera e alvo em metros, no eixo do caminhão (frente -z).
+			var n := Array(c[5].split("/")).slice(1).map(func(v: String) -> float: return float(v))
+			camera.global_position = caminhao.global_transform * Vector3(n[0], n[1], n[2])
+			camera.look_at(caminhao.global_transform * Vector3(n[3], n[4], n[5]))
+			camera.fov = 56.0
 		camera.cabine = c[5] == "cab"
-		if not camera.cabine:
+		if not camera.cabine and not livre:
 			camera.set("_distancia", float(c[5]))
 			camera.set("_dist_real", float(c[5]))
 		(pista.get_node("Debug") as PainelDebug).mostrar(c.size() > 8)
-		var quadros := 5
-		if c.size() > 7 and float(c[7]) > 0.0:
-			caminhao.transmissao.quatro_por_quatro = true
-			caminhao.transmissao.bloqueio = true
-			caminhao.cmd_acelerar = 0.8
-			quadros = maxi(5, int(float(c[7]) * 10.0))
 		camera.set("_giro", caminhao.global_rotation.y + deg_to_rad(float(c[3])))
 		camera.set("_inclina", deg_to_rad(float(c[4])))
 		camera.set("_parado", -100.0)
-		await _foto("%s/%s.png" % [pasta, c[0]], quadros)
+		await _foto("%s/%s.png" % [pasta, c[0]], 5 if c[1] != "=" else 3)
 	get_tree().quit()
+
+
+func _levar(pista: Node3D, caminhao: Caminhao, c: PackedStringArray) -> void:
+	# "2+15" = ponto 2, 15 m adiante.
+	var onde := c[1].split("+")
+	pista.call("_ir_para", int(onde[0]))
+	if onde.size() > 1:
+		var t := caminhao.global_transform
+		t.origin -= t.basis.z * float(onde[1])
+		t.origin.y = (pista.get_node("Terreno") as Terreno).altura(t.origin.x, t.origin.z) + 0.1
+		caminhao.reposicionar(t)
+	caminhao.cmd_acelerar = 0.0
+	# ATOLEIRO_CARGA=sacas|telhas|toras|gerador; ATOLEIRO_GUINCHO=1 prende no ponto mais perto.
+	caminhao.carroceria.carregar(OS.get_environment("ATOLEIRO_CARGA"))
+	if c.size() > 7 and float(c[7]) > 0.0:
+		caminhao.transmissao.quatro_por_quatro = true
+		caminhao.transmissao.bloqueio = true
+		caminhao.transmissao.reduzida = true
+		await _dirigir(caminhao, float(c[7]))
+	caminhao.sujeira = float(c[6]) if c.size() > 6 else 0.0
+	caminhao.molhado = caminhao.sujeira
+	if OS.get_environment("ATOLEIRO_GUINCHO") != "":
+		var g := caminhao.guincho
+		var perto := g.mais_perto(g.alcance())
+		print("guincho: %s, %.1f m" % [g.prender(perto), g.distancia])
+		g.comando = 1.0
+		await _esperar_parado(12)
+	if OS.get_environment("ATOLEIRO_SOLTA") != "":
+		caminhao.carroceria.soltar_cintas()
+
+
+func _esperar_parado(quadros: int) -> void:
+	get_viewport().disable_3d = true
+	for i in quadros:
+		await get_tree().process_frame
+	get_viewport().disable_3d = false
+
+
+const ROTA: Array[Vector2] = [Vector2(62, 96), Vector2(92, 84), Vector2(104, 58), Vector2(103, 32), Vector2(102, 18),
+	Vector2(100.5, 3), Vector2(94, -18), Vector2(88, -28), Vector2(80, -40), Vector2(69, -50), Vector2(58, -58), Vector2(46, -65),
+	Vector2(34, -71), Vector2(14, -80), Vector2(-10, -88), Vector2(-28, -90), Vector2(-46, -80), Vector2(-54, -62)]
+
+
+## Anda sozinho pela rota com o 3D desligado: sem GPU, desenhar o trajeto levaria minutos.
+func _dirigir(c: Caminhao, segundos: float) -> void:
+	get_viewport().disable_3d = true
+	for i in int(segundos * 10.0):
+		var alvo := Vector3.ZERO
+		for p in ROTA:
+			alvo = c.global_transform.affine_inverse() * Vector3(p.x, c.global_position.y, p.y)
+			if alvo.z < -4.0 and alvo.length() < 32.0:
+				break
+		c.cmd_volante = clampf(atan2(alvo.x, -alvo.z) * 2.2, -1.0, 1.0)
+		c.cmd_acelerar = clampf((9.0 - c.velocidade_kmh()) * 0.2, 0.0, 0.7)
+		await get_tree().process_frame
+	c.cmd_volante = 0.0
+	c.cmd_acelerar = 0.0
+	c.cmd_freio_mao = true
+	for i in 10:
+		await get_tree().process_frame
+	c.cmd_freio_mao = false
+	get_viewport().disable_3d = false
+	print("dirigiu (%d s)" % [Time.get_ticks_msec() / 1000])
 
 
 func _abrir_pista() -> Node3D:

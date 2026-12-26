@@ -173,4 +173,38 @@ for _ in range(16):
         if i + l < len(amb):
             amb[i:i + l] += g * np.sin(2 * np.pi * np.cumsum(fr) / FS) * np.hanning(l)
 gravar("ambiente", laco(amb, 0.5), 0.5)
+# ---------------------------------------------------------------- etapa 2: guincho e carga
+# Guincho hidráulico: assobio da bomba, engrenagem e tambor. Laço em ciclos inteiros.
+dg = 4.0
+tt = np.arange(int(dg * FS)) / FS
+bomba = sum(a * np.sin(2 * np.pi * f * tt + 0.6 * np.sin(2 * np.pi * 7 * tt)) for f, a in
+            ((92, 0.9), (184, 0.6), (276, 0.35), (552, 0.30), (828, 0.16), (1656, 0.07)))
+dente = np.clip(np.sin(2 * np.pi * 23 * tt), 0, 1) ** 6
+g = np.tanh(0.8 * bomba * (0.85 + 0.15 * np.sin(2 * np.pi * 3 * tt)))
+g += dente * banda(ruido(dg), 500, 3200) * 0.55 + 0.12 * banda(ruido(dg), 80, 500)
+gravar("guincho", g, 0.7)
+for i in range(3):  # cabo de aço estalando sob tensão
+    d = 0.7
+    n = int(d * FS)
+    y = np.zeros(n)
+    for k in range(9 + 4 * i):
+        p0 = int(rng.beta(1.3, 2.2) * (n - 3000))
+        f0 = rng.uniform(900, 2600)
+        r = ressoa(f0, 22, 0.08) + 0.6 * ressoa(f0 * 1.48, 26, 0.08)
+        y[p0:p0 + len(r)] += rng.random() ** 1.5 * r[:n - p0]
+    y += 0.35 * np.pad(ressoa(150 + 25 * i, 7, 0.4), (0, n - int(0.4 * FS)))
+    gravar(f"cabo_{i}", y, 0.6)
+gravar("gancho", np.pad(batida(1450, 24, 0.35, 0.6), (0, 3000)) + 0.7 * np.pad(batida(2150, 28, 0.35, 0.4), (3000, 0)), 0.7)
+# Cinta esticando na catraca e cinta arrebentando
+y = np.zeros(int(0.9 * FS))
+for k in range(8):
+    c = batida(1900 + 60 * k, 9, 0.05, 0.9)
+    y[int(k * 0.1 * FS):int(k * 0.1 * FS) + len(c)] += c * (0.5 + 0.06 * k)
+gravar("catraca", y, 0.6)
+y = banda(ruido(0.5), 300, 7000) * np.exp(-np.arange(int(0.5 * FS)) / (0.035 * FS))
+y[:int(0.4 * FS)] += 0.9 * ressoa(210, 3, 0.4)
+gravar("cinta_rompe", y, 0.85)
+for i, f in enumerate((105, 128)):  # volume batendo na madeira e no chão
+    y = batida(f, 2.6, 0.45, 0.8) + 0.4 * batida(f * 3.3, 6, 0.45, 0.3)
+    gravar(f"carga_{i}", y, 0.85)
 print("ok", sum(f.stat().st_size for f in SAIDA.glob("*.wav")) // 1024, "KB em", len(list(SAIDA.glob("*.wav"))), "arquivos")

@@ -1,5 +1,5 @@
 extends Node3D
-## Pista de teste da etapa 1: monta o cenário, liga caminhão, câmera e interface.
+## Pista de teste: monta o cenário, liga caminhão, câmera e interface.
 
 const HORAS := [
 	{"nome": "Manhã com neblina", "sol": Vector3(-24, 62, 0), "cor": Color(1.0, 0.89, 0.75), "luz": 2.3, "ceu": 1.15, "nevoa": 0.0036, "volume": 0.0075},
@@ -35,6 +35,9 @@ func _ready() -> void:
 		(terreno.get_node("Malha") as MalhaTerreno).foco = caminhao
 		($Agua as Node3D).position.y = terreno.nivel_agua
 		($Arvores as Arvores).criar(dados["arvores"])
+	($Ancoragens as Ancoragens).criar(dados["ancoras"])
+	caminhao.guincho.adicionar_pontos(Arvores.pontos_guincho(dados["arvores"]), Arvores.RAIO_TRONCO, true)
+	caminhao.guincho.adicionar_pontos(($Ancoragens as Ancoragens).pontos, Ancoragens.RAIO, false)
 	hud.ligar(caminhao)
 	debug.caminhao = caminhao
 	camera.alvo = caminhao
@@ -68,6 +71,9 @@ func _unhandled_input(evento: InputEvent) -> void:
 		hud.avisar("Física recarregada" if Config.recarregar() else "Erro em fisica.cfg (veja o console)")
 	elif evento.is_action_pressed("desvirar"):
 		caminhao.desvirar()
+	elif evento.is_action_pressed("alisar"):
+		terreno.sulcos.alisar()
+		hud.avisar("Chão alisado")
 	elif evento.is_action_pressed("hora"):
 		hora = (hora + 1) % HORAS.size()
 		_aplicar_hora()

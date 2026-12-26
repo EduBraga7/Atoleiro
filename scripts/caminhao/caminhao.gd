@@ -42,6 +42,9 @@ var _altura_admissao := 1.2
 var _entre_eixos := 4.0
 var _enterrado := 0.0
 
+@onready var guincho: Guincho = $Guincho
+@onready var carroceria: Carroceria = $Carroceria
+
 
 func _enter_tree() -> void:
 	add_to_group(GRUPO)
@@ -56,7 +59,7 @@ func _ready() -> void:
 	angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
 	angular_damp = 0.0
 	collision_layer = 4
-	collision_mask = Terreno.CAMADA_CHAO | Terreno.CAMADA_OBSTACULO
+	collision_mask = Terreno.CAMADA_CHAO | Terreno.CAMADA_OBSTACULO | VolumeCarga.CAMADA
 	for nome in ["RodaDE", "RodaDD", "RodaTE", "RodaTD"]:
 		rodas.append(get_node(nome) as Roda)
 	_entre_eixos = absf(rodas[2].position.z - rodas[0].position.z)
@@ -64,6 +67,10 @@ func _ready() -> void:
 	for no in get_tree().get_nodes_in_group(Terreno.GRUPO):
 		if not no.is_queued_for_deletion():
 			_terreno = no as Terreno
+	guincho.definir_terreno(_terreno)
+	guincho.avisou.connect(func(t: String) -> void: avisou.emit(t))
+	carroceria.avisou.connect(func(t: String) -> void: avisou.emit(t))
+	carroceria.mudou.connect(_pesar)
 	Config.recarregada.connect(_configurar)
 	transmissao.avisou.connect(func(t: String) -> void: avisou.emit(t))
 	_configurar()
@@ -73,11 +80,7 @@ func _ready() -> void:
 
 
 func _configurar() -> void:
-	mass = Config.numero("chassi", "massa")
-	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = Vector3(0, Config.numero("chassi", "cg_altura"), Config.numero("chassi", "cg_z"))
-	inertia = Vector3(Config.numero("chassi", "inercia_arfagem"),
-		Config.numero("chassi", "inercia_guinada"), Config.numero("chassi", "inercia_rolagem"))
+	_pesar()
 	_arrasto_ar = Config.numero("chassi", "arrasto_ar")
 	_barra_d = Config.numero("suspensao", "barra_dianteira")
 	_barra_t = Config.numero("suspensao", "barra_traseira")
@@ -91,6 +94,18 @@ func _configurar() -> void:
 	for r in rodas:
 		r.configurar(get_rid())
 	transmissao.configurar()
+
+
+## Massa, centro de gravidade e inércia do caminhão com a carga amarrada.
+func _pesar() -> void:
+	var soma := carroceria.somar(Config.numero("chassi", "massa"),
+		Vector3(0, Config.numero("chassi", "cg_altura"), Config.numero("chassi", "cg_z")),
+		Vector3(Config.numero("chassi", "inercia_arfagem"), Config.numero("chassi", "inercia_guinada"),
+			Config.numero("chassi", "inercia_rolagem")))
+	mass = soma[0]
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = soma[1]
+	inertia = soma[2]
 
 
 func velocidade_kmh() -> float:
@@ -114,7 +129,17 @@ func _unhandled_input(evento: InputEvent) -> void:
 	elif evento.is_action_pressed("marcha_menos"):
 		_trocar_manual(-1)
 	elif evento.is_action_pressed("farol"):
-		farol = not farol
+		# No controle o mesmo botão solta cabo enquanto o guincho está preso.
+		if not (guincho.preso and evento is InputEventJoypadButton):
+			farol = not farol
+	elif evento.is_action_pressed("guincho"):
+		guincho.acionar()
+	elif evento.is_action_pressed("guincho_recolher") and guincho.mirando:
+		guincho.cancelar_mira()
+	elif evento.is_action_pressed("carga"):
+		carroceria.acionar()
+	elif evento.is_action_pressed("cintas"):
+		carroceria.apertar()
 
 
 func _trocar_manual(passo: int) -> void:
@@ -133,6 +158,9 @@ func _physics_process(dt: float) -> void:
 		cmd_frear = Input.get_action_strength("frear")
 		cmd_volante = Input.get_axis("esquerda", "direita")
 		cmd_freio_mao = Input.is_action_pressed("freio_mao")
+		guincho.comando = Input.get_axis("guincho_soltar", "guincho_recolher")
+		if Controles.usando_controle and guincho.preso and Input.is_action_pressed("farol"):
+			guincho.comando = -1.0
 	velocidade = estado.linear_velocity.dot(-estado.transform.basis.z)
 
 	_virar(dt)
@@ -144,11 +172,14 @@ func _physics_process(dt: float) -> void:
 	_barra(rodas[2], rodas[3], _barra_t)
 	for r in rodas:
 		r.preparar_pneu(dt)
+	transmissao.potencia_extra = guincho.potencia()
 	transmissao.passo(rodas, pedal, _sentido, _freios, velocidade,
 		profundidade_agua > _altura_admissao, dt)
 	for r in rodas:
 		r.aplicar(estado, Transmissao.SUBPASSOS, dt, mass)
 
+	guincho.aplicar(estado, transmissao.combustivel > 0.0 and not transmissao.afogado, dt)
+	carroceria.acompanhar(estado, dt)
 	_forcas_da_agua(estado)
 	var v := estado.linear_velocity
 	estado.apply_central_force(-v * v.length() * _arrasto_ar)
@@ -206,7 +237,7 @@ func _pedais(dt: float) -> float:
 	elif transmissao.marcha == 0:
 		pedal = cmd_acelerar
 	# Sem comando, segura sozinho quando está quase parado ou voltando para trás na ladeira.
-	var solto := cmd_acelerar < 0.05 and cmd_frear < 0.05
+	var solto := cmd_acelerar < 0.05 and cmd_frear < 0.05 and not guincho.puxando()
 	var segurar := solto and (absf(velocidade) < 0.4 or velocidade * _sentido < 0.0)
 	freando = freio > 0.05
 	_pressao_freio = move_toward(_pressao_freio, freio, dt / _f["tempo_resposta"])
@@ -277,6 +308,8 @@ func reposicionar(destino: Transform3D) -> void:
 	estado.angular_velocity = Vector3.ZERO
 	global_transform = destino
 	transmissao.zerar()
+	guincho.soltar()
+	carroceria.zerar_tranco()
 	angulo_volante = 0.0
 	_sentido = 1
 	for r in rodas:

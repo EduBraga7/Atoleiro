@@ -17,8 +17,11 @@ const AJUDA := [
 	["R", "Reduzida (quase parado)", "D-pad cima"], ["Shift / Ctrl", "Marcha + / −", "RB / LB"],
 	["G", "Câmbio automático / manual", "D-pad esq."], ["C", "Câmera externa / cabine", "Y"],
 	["Mouse", "Olhar e zoom", "Analógico dir."], ["F / H", "Farol / buzina", "D-pad baixo / dir."],
+	["V", "Guincho: mirar, prender, soltar", "Apertar R"], ["X / Z", "Recolher / soltar cabo", "Apertar L / D-pad baixo"],
+	["K", "Trocar ou recolher a carga", "—"], ["L", "Apertar as cintas", "—"],
 	["N", "Mudar a hora do dia", "—"], ["Backspace", "Desvirar o caminhão", "Back"],
 	["1 a 9", "Ir para um obstáculo", "—"], ["F3 / F5", "Painel de física / recarregar", "—"],
+	["F6", "Alisar o chão (apaga os sulcos)", "—"],
 	["Esc", "Pausa", "Start"]]
 
 var caminhao: Caminhao
@@ -94,6 +97,8 @@ func _desenhar() -> void:
 		return
 	var tela := _painel.size
 	_desenhar_mostrador(tela - Vector2(190, 178))
+	_desenhar_carga(tela)
+	_desenhar_guincho(tela)
 	_desenhar_avisos(tela)
 	if _mostra_ajuda:
 		_desenhar_ajuda(tela)
@@ -148,6 +153,76 @@ func _desenhar_mostrador(c: Vector2) -> void:
 		F_MEDIA, HORIZONTAL_ALIGNMENT_RIGHT, 200)
 
 
+## Carga: quantos volumes a bordo e o aperto das cintas.
+func _desenhar_carga(tela: Vector2) -> void:
+	var b := caminhao.carroceria
+	if b.tipo == "":
+		return
+	var caixa := Rect2(tela.x - 576.0, tela.y - 348.0, 250.0, 88.0)
+	_painel.draw_style_box(_fundo, caixa)
+	var direita := caixa.end.x - 18.0
+	var falta := b.total() - b.a_bordo()
+	_escrever(b.nome.to_upper(), Vector2(direita, caixa.position.y + 29.0), 21, CREME if falta == 0 else AMBAR, F_FORTE,
+		HORIZONTAL_ALIGNMENT_RIGHT, 220)
+	_escrever("%d/%d   %s t" % [b.a_bordo(), b.total(), ("%.1f" % (b.massa_a_bordo() / 1000.0)).replace(".", ",")],
+		Vector2(direita, caixa.position.y + 53.0), 20, Color(CREME, 0.8), F_MEDIA, HORIZONTAL_ALIGNMENT_RIGHT, 220)
+	var barra := Rect2(caixa.position.x + 18.0, caixa.end.y - 20.0, 214.0, 6.0)
+	_painel.draw_rect(barra, APAGADO)
+	var solta := b.presos() < b.total()
+	if solta:
+		if falta < b.total() and fmod(Time.get_ticks_msec() / 1000.0, 1.0) < 0.6:
+			_painel.draw_rect(barra, VERMELHO)
+		return
+	var cor := VERDE if b.aperto > 0.6 else (AMBAR if b.aperto > 0.3 else VERMELHO)
+	if b.exigencia > 0.75:
+		cor = VERMELHO
+	_painel.draw_rect(Rect2(barra.position, Vector2(barra.size.x * b.aperto, barra.size.y)), cor)
+
+
+func _desenhar_guincho(tela: Vector2) -> void:
+	var g := caminhao.guincho
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	if g.mirando:
+		var texto := "Olhe para uma árvore ou ancoragem"
+		if g.alvo >= 0:
+			var onde := g.posicao_alvo()
+			if not camera.is_position_behind(onde):
+				# O HUD desenha em coordenadas da tela virtual; a câmera responde em pixels dela também.
+				var p := camera.unproject_position(onde)
+				var cor := VERDE if g.alvo_livre else VERMELHO
+				_painel.draw_arc(p, 26.0, 0.0, TAU, 40, Color(0.05, 0.03, 0.02, 0.5), 7.0, true)
+				_painel.draw_arc(p, 26.0, 0.0, TAU, 40, cor, 3.5, true)
+				_painel.draw_circle(p, 4.0, cor)
+				_escrever("%d m" % roundi(onde.distance_to(caminhao.global_position)), p + Vector2(0, -38), 25, cor, F_FORTE,
+					HORIZONTAL_ALIGNMENT_CENTER, 200)
+			texto = "V  prender na %s" % ("árvore" if g.alvo_e_arvore() else "ancoragem") if g.alvo_livre \
+				else "Obstáculo no caminho do cabo"
+			if Controles.usando_controle:
+				texto = texto.replace("V  ", "Analógico direito  ")
+		_escrever(texto, Vector2(tela.x * 0.5, tela.y - 96.0), 28, CREME, F_FORTE, HORIZONTAL_ALIGNMENT_CENTER, 900)
+		_escrever("Cancelar: %s" % ("analógico esquerdo" if Controles.usando_controle else "X"),
+			Vector2(tela.x * 0.5, tela.y - 62.0), 21, Color(CREME, 0.7), F_MEDIA, HORIZONTAL_ALIGNMENT_CENTER, 900)
+		return
+	if not g.preso:
+		return
+	var c := Vector2(tela.x * 0.5, tela.y - 74.0)
+	_painel.draw_style_box(_fundo, Rect2(c.x - 230.0, c.y - 40.0, 460.0, 92.0))
+	var uso := clampf(g.tensao / g.forca_max(), 0.0, 1.3)
+	var cor_uso := VERDE if uso < 0.6 else (AMBAR if uso < 0.95 else VERMELHO)
+	_escrever("GUINCHO", Vector2(c.x - 208.0, c.y - 10.0), 23, TERRA, F_FORTE)
+	_escrever("%s m" % ("%.1f" % g.distancia).replace(".", ","), Vector2(c.x, c.y - 10.0), 23, CREME, F_FORTE,
+		HORIZONTAL_ALIGNMENT_CENTER, 160)
+	_escrever("%s t" % ("%.1f" % (g.tensao / 9810.0)).replace(".", ","), Vector2(c.x + 208.0, c.y - 10.0), 23, cor_uso, F_FORTE,
+		HORIZONTAL_ALIGNMENT_RIGHT, 160)
+	_painel.draw_rect(Rect2(c.x - 208.0, c.y + 2.0, 416.0, 8.0), APAGADO)
+	_painel.draw_rect(Rect2(c.x - 208.0, c.y + 2.0, 416.0 * minf(uso, 1.0), 8.0), cor_uso)
+	var dica := "Aperte L: recolher    D-pad baixo: soltar cabo    Aperte R: desprender" if Controles.usando_controle \
+		else "X  recolher     Z  soltar cabo     V  desprender"
+	_escrever(dica, Vector2(c.x, c.y + 38.0), 20, Color(CREME, 0.8), F_MEDIA, HORIZONTAL_ALIGNMENT_CENTER, 450)
+
+
 func _desenhar_avisos(tela: Vector2) -> void:
 	if _tempo_titulo > 0.0:
 		var a := minf(1.0, _tempo_titulo)
@@ -169,17 +244,17 @@ func _desenhar_avisos(tela: Vector2) -> void:
 	elif caminhao.global_basis.y.y < 0.35:
 		fixo = "Tombou! Backspace desvira"
 	if fixo != "":
-		_escrever(fixo, Vector2(tela.x * 0.5, tela.y - 150), 34, VERMELHO, F_FORTE, HORIZONTAL_ALIGNMENT_CENTER, 900)
+		_escrever(fixo, Vector2(tela.x * 0.5, tela.y - 160), 34, VERMELHO, F_FORTE, HORIZONTAL_ALIGNMENT_CENTER, 900)
 
 
 func _desenhar_ajuda(tela: Vector2) -> void:
-	var alt := AJUDA.size() * 34.0 + 96.0
-	var r := Rect2(44, (tela.y - alt) * 0.5, 640, alt)
+	var alt := AJUDA.size() * 32.0 + 96.0
+	var r := Rect2(44, (tela.y - alt) * 0.5, 720, alt)
 	_painel.draw_rect(r, Color(0.05, 0.035, 0.03, 0.78))
 	_escrever("CONTROLES", r.position + Vector2(28, 50), 34, TERRA, F_FORTE)
 	var y := r.position.y + 90.0
 	for linha: Array in AJUDA:
 		_escrever(linha[0], Vector2(r.position.x + 28, y), 24, CREME, F_FORTE)
 		_escrever(linha[1], Vector2(r.position.x + 170, y), 24, Color(CREME, 0.85))
-		_escrever(linha[2], Vector2(r.end.x - 28, y), 22, Color(CREME, 0.55), F_MEDIA, HORIZONTAL_ALIGNMENT_RIGHT, 220)
-		y += 34.0
+		_escrever(linha[2], Vector2(r.end.x - 28, y), 22, Color(CREME, 0.55), F_MEDIA, HORIZONTAL_ALIGNMENT_RIGHT, 240)
+		y += 32.0

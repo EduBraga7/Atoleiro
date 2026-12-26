@@ -4,6 +4,7 @@ render_mode cull_disabled, skip_vertex_transform, diffuse_burley, specular_schli
 // recalculado na CPU quando o caminhão anda.
 
 #include "res://shaders/comum.gdshaderinc"
+#include "res://shaders/sulcos.gdshaderinc"
 
 uniform sampler2D mapa_altura : filter_linear, repeat_disable;
 uniform sampler2D mapa_controle : filter_linear, repeat_disable;
@@ -36,6 +37,8 @@ void vertex() {
 	float tam = smoothstep(0.25, 0.7, grama) * some * mix(0.45, 1.25, r) * smoothstep(0.22, 0.6, ralo + r * 0.25);
 	float dentro = step(max(abs(p.x), abs(p.y)), lado_metros * 0.5 - 1.0);
 	tam *= dentro;
+	vec2 sulco = ler_sulco(p, lado_metros);
+	tam *= 1.0 - smoothstep(0.15, 0.7, sulco.y) * 0.93;
 	// Lâmina colada na lente tapa a tela.
 	tam *= smoothstep(0.7, 1.8, distance(p, CAMERA_POSITION_WORLD.xz));
 	vec3 v = mat3(MODEL_MATRIX) * VERTEX * tam;
@@ -50,7 +53,7 @@ void vertex() {
 	v.xz += normalize(foge + 0.001) * perto * f * 0.4;
 	v.y *= 1.0 - perto * 0.65;
 	float h = textureLod(mapa_altura, uv_mapa(p + v.xz * 0.4), 0.0).r;
-	vec3 mundo = vec3(p.x + v.x, h + v.y - 0.02, p.y + v.z);
+	vec3 mundo = vec3(p.x + v.x, h - sulco.x + v.y - 0.02, p.y + v.z);
 	VERTEX = (VIEW_MATRIX * vec4(mundo, 1.0)).xyz;
 	// Normal puxada para cima: o capim recebe luz como o chão, sem ficar listrado.
 	vec3 nw = normalize(mat3(MODEL_MATRIX) * NORMAL * 0.35 + vec3(0.0, 1.0, 0.0));

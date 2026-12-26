@@ -20,6 +20,8 @@ PISOS = {
     "pedra": ("rock_face_03", (118, 104, 90)),
     "asfalto": ("asphalt_pit_lane", (66, 63, 60)),
     "grama": ("forrest_ground_01", (78, 82, 40)),
+    "juta": ("hessian_230", (168, 134, 92)),
+    "telha": ("clay_plaster", (176, 92, 58)),
     "casca": ("japanese_camphor_bark", (104, 86, 68)),
 }
 

@@ -1,0 +1,54 @@
+class_name Objetos
+extends RefCounted
+## Modelos de carga, ancoragem e gancho, já com os materiais do jogo.
+## Os nomes vêm de ferramentas/gerar_objetos.py.
+
+const MODELO := "res://assets/modelos/objetos.glb"
+const PISOS := "res://assets/texturas/pisos/"
+const SHADER_CARGA := preload("res://shaders/carga.gdshader")
+
+## textura, escala, tinta, força da normal, variação entre peças, barro no pé
+const TEXTURADOS := {
+	"Juta": ["juta", 2.6, Color(1, 1, 1), 0.9, 0.0, 0.0],
+	"Telha": ["telha", 1.6, Color(1, 1, 1), 0.5, 1.0, 0.0],
+	"Casca": ["casca", 0.9, Color(0.95, 0.95, 0.95), 1.1, 0.0, 0.0],
+	"Concreto": ["pedra", 0.8, Color(1.25, 1.27, 1.3), 0.35, 0.0, 1.0],
+}
+
+static var _malhas := {}
+
+
+static func malha(nome: String) -> Mesh:
+	if _malhas.is_empty():
+		_carregar()
+	return _malhas[nome]
+
+
+static func _carregar() -> void:
+	var materiais := {}
+	for m: String in TEXTURADOS:
+		var d: Array = TEXTURADOS[m]
+		var mat := ShaderMaterial.new()
+		mat.shader = SHADER_CARGA
+		mat.set_shader_parameter("mapa_cor", load("%s%s_cor.png" % [PISOS, d[0]]))
+		mat.set_shader_parameter("mapa_det", load("%s%s_det.png" % [PISOS, d[0]]))
+		mat.set_shader_parameter("escala", d[1])
+		mat.set_shader_parameter("tinta", d[2])
+		mat.set_shader_parameter("forca_normal", d[3])
+		mat.set_shader_parameter("variacao", d[4])
+		mat.set_shader_parameter("barro_pe", d[5])
+		materiais[m] = mat
+	var cena := (load(MODELO) as PackedScene).instantiate()
+	for no in cena.get_children():
+		if not no is MeshInstance3D:
+			continue
+		var copia := (no as MeshInstance3D).mesh.duplicate() as Mesh
+		for s in copia.get_surface_count():
+			var original := copia.surface_get_material(s)
+			var nome := original.resource_name if original != null else "Aco"
+			if not materiais.has(nome):
+				# Volume no alto da carroceria: a origem dele fica bem acima do barro.
+				materiais[nome] = VisualCaminhao.criar_material(nome, 1.4)
+			copia.surface_set_material(s, materiais[nome])
+		_malhas[String(no.name)] = copia
+	cena.free()

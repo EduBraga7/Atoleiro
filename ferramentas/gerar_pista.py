@@ -226,6 +226,15 @@ for _ in range(6000):
     if len(arvores) >= 420:
         break
 
+# Ancoragens de guincho: na beira da pista, onde se atola longe de árvore.
+ancoras = []
+for c, x, z, d in ((volta, 94, -18, 5.2), (volta, 74, -46, 5.6), (volta, 58, -58, -5.6), (volta, 38, -69, 5.4),
+                   (volta, 101, -1, -5.0), (volta, 104, 40, 5.0), (volta, -106, 15, -5.0), (volta, -54, -53, -5.0),
+                   (atalho, -31.6, -35.6, 4.6), (atalho, -10, -13, -5.0)):
+    i = c.perto(x, z)
+    ax, az = c.x[i] - c.tz[i] * d, c.z[i] + c.tx[i] * d
+    ancoras.append([round(v, 3) for v in (ax, na_grade(alt, ax, az), az, float(np.degrees(np.arctan2(-c.tx[i], -c.tz[i]))) + 90)])
+
 pontos = [
     dict(nome="Pátio", dica="Saída no asfalto: sinta o peso, a freada e a inclinação na curva", **volta.ponto(14, 96)),
     dict(nome="Lama rasa", dica="Passa em 4x2 se não parar no meio", **volta.ponto(104, 52)),
@@ -243,7 +252,7 @@ alt.astype("<f4").tofile(SAIDA / "altura.r32")
 ctrl = np.stack([asfalto, lama, pedra, grama], -1)
 (np.clip(ctrl, 0, 1) * 255 + 0.5).astype("u1").tofile(SAIDA / "controle.rgba")
 (SAIDA / "pista.json").write_text(json.dumps(
-    dict(lado=LADO, celula=CELULA, nivel_agua=NIVEL_AGUA, pontos=pontos, pedras=pedras, arvores=arvores),
+    dict(lado=LADO, celula=CELULA, nivel_agua=NIVEL_AGUA, pontos=pontos, pedras=pedras, arvores=arvores, ancoras=ancoras),
     ensure_ascii=False))
 
 rampa = np.gradient(volta.y, volta.s)
