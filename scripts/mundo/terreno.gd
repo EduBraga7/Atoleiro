@@ -15,6 +15,7 @@ var celula := 0.25
 var nivel_agua := -1000.0
 var textura_altura: ImageTexture
 var textura_controle: ImageTexture
+var sulcos := Sulcos.new()
 
 var _alturas: PackedFloat32Array
 var _controle: PackedByteArray
@@ -37,10 +38,15 @@ func _ready() -> void:
 	collision_mask = 0
 	_carregar()
 	_criar_colisao()
+	sulcos.preparar(lado * celula, material != null and DisplayServer.get_name() != "headless")
 	Config.recarregada.connect(_ler_config)
 	_ler_config()
 	if material != null and DisplayServer.get_name() != "headless":
 		_criar_visual()
+
+
+func _process(_dt: float) -> void:
+	sulcos.enviar()
 
 
 func _ler_config() -> void:
@@ -102,6 +108,7 @@ func _criar_colisao() -> void:
 func _criar_visual() -> void:
 	material.set_shader_parameter("mapa_altura", textura_altura)
 	material.set_shader_parameter("mapa_controle", textura_controle)
+	material.set_shader_parameter("sulcos", sulcos.textura)
 	material.set_shader_parameter("lado_metros", lado * celula)
 	material.set_shader_parameter("lado_amostras", float(lado))
 	var malha := MalhaTerreno.new()

@@ -4,7 +4,7 @@ extends Node
 
 var _casos := ["parado", "arrancada", "frenagem", "curva", "ladeira", "lama_rasa_4x2", "lama_funda_4x2",
 	"lama_funda_4x4", "lama_funda_afobado", "pedras", "subida", "paredao_4x2", "paredao_4x4", "vau_fundo",
-	"tombar", "volta"]
+	"tombar", "volta", "sulco"]
 var _falhas := 0
 var _mundo: Node3D
 var _terreno: Terreno
@@ -288,8 +288,15 @@ func _t_tombar() -> void:
 		PhysicsServer3D.area_set_param(espaco, PhysicsServer3D.AREA_PARAM_GRAVITY_VECTOR, g)
 		await get_tree().physics_frame
 	_conferir(a > 30.0 and a < 50.0, "tomba com %.0f° de inclinação lateral" % a)
-	await _esperar(3.0)
+	# Assim que ele deita, volta a gravidade e zera o embalo: a mesa inclinada o faria descer o
+	# pasto derrapando e capotar de volta, e aqui só interessa se ele fica deitado.
+	for i in 600:
+		await get_tree().physics_frame
+		if absf(_c.global_basis.x.y) > 0.9:
+			break
 	PhysicsServer3D.area_set_param(espaco, PhysicsServer3D.AREA_PARAM_GRAVITY_VECTOR, Vector3.DOWN)
+	_c.linear_velocity = Vector3.ZERO
+	_c.angular_velocity = Vector3.ZERO
 	Config.recarregar()
 	await _esperar(2.0)
 	_conferir(_c.global_basis.y.y < 0.5, "tombado fica tombado (%.2f)" % _c.global_basis.y.y)
@@ -310,6 +317,29 @@ func _t_volta() -> void:
 	var t := await _seguir(rota, 300, 14)
 	_conferir(t > 0.0, "volta completa em 4x4 (%.0f s) %s" % [t, _c.global_position])
 	print("       diesel gasto: %.1f L" % (120.0 - _c.transmissao.combustivel))
+
+
+func _t_sulco() -> void:
+	# Passa uma vez, mede o rastro, passa de novo: tem que ficar e tem que piorar.
+	var fundos: Array[float] = []
+	for vez in 3:
+		_ir(1)
+		_config(true, true, false)
+		await _esperar(1.0)
+		await _seguir([Vector2(103, 32), Vector2(102, 18), Vector2(100.5, 3)], 40, 14)
+		var maior := 0.0
+		var centro := 0.0
+		for k in 60:
+			var x := 98.0 + k * 0.125
+			maior = maxf(maior, _terreno.sulcos.fundo(x, 16.0))
+			centro = minf(centro, _terreno.sulcos.fundo(x, 16.0))
+		fundos.append(maior)
+		if vez == 0:
+			_conferir(centro < -0.01, "barro sobe na beira do sulco (%.1f cm)" % (-centro * 100))
+	_conferir(fundos[0] > 0.04, "sulco fica no chão (%.0f cm)" % (fundos[0] * 100))
+	_conferir(fundos[2] > fundos[0] * 1.1, "cada passagem piora: %s cm" % [fundos.map(func(f: float) -> String: return "%.0f" % (f * 100))])
+	_terreno.sulcos.alisar()
+	_conferir(_terreno.sulcos.fundo(102, 16) == 0.0, "alisar limpa o chão")
 
 
 ## Não é aprovado/reprovado: tabela para calibrar a lama. Parte parado no meio do atoleiro.

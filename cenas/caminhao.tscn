@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/caminhao/caminhao.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/caminhao/roda.gd" id="2"]
@@ -29,6 +29,9 @@ size = Vector3(0.06, 0.72, 3.6)
 
 [sub_resource type="BoxShape3D" id="tampa"]
 size = Vector3(2.4, 0.72, 0.06)
+
+[sub_resource type="BoxShape3D" id="cubos"]
+size = Vector3(2.38, 0.2, 0.5)
 
 [node name="Caminhao" type="RigidBody3D"]
 physics_material_override = SubResource("lataria")
@@ -69,6 +72,14 @@ shape = SubResource("tampa")
 [node name="ColTampa" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.74, 3.82)
 shape = SubResource("tampa")
+
+[node name="ColCubosD" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, -2)
+shape = SubResource("cubos")
+
+[node name="ColCubosT" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 2)
+shape = SubResource("cubos")
 
 [node name="RodaDE" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.98, 0.7, -2)

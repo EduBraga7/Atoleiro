@@ -52,7 +52,10 @@ var no_obstaculo := false
 var ponto := Vector3.ZERO
 var normal := Vector3.UP
 var carga := 0.0
+## Profundidade total da roda no barro (m), contando o sulco que já existia.
 var afundamento := 0.0
+## Sulco que já estava no chão debaixo da roda (m).
+var sulco := 0.0
 var afundamento_base := 0.0
 ## Barro grudado no pneu (0 a 1).
 var barro := 0.0
@@ -81,6 +84,11 @@ var _soma_long := 0.0
 var _soma_lat := 0.0
 var _carga_mola := 0.0
 var _raio_consulta := PhysicsRayQueryParameters3D.new()
+var _terreno: Terreno
+var _rodado := 0.0
+var _marcado := 0.0
+var _marca := 0.0
+var _espera_marca := 0.0
 var _dist: PackedFloat32Array
 var _acerto: Array[Dictionary] = []
 var _seno: PackedFloat32Array
@@ -129,6 +137,8 @@ func zerar() -> void:
 	extensao = curso * 0.5
 	afundamento = 0.0
 	afundamento_base = 0.0
+	sulco = 0.0
+	_marca = 0.0
 	carga = 0.0
 	_def_long = 0.0
 	_def_lat = 0.0
@@ -172,6 +182,7 @@ func medir(estado: PhysicsDirectBodyState3D, terreno: Terreno, dt: float) -> voi
 	var p := Vector3.ZERO
 	var nm := Vector3.ZERO
 	var obstaculo := 0.0
+	var apoio := 0.0
 	for i in n * 2:
 		var peso := 1.0 - (_dist[i] - menor) / FAIXA_CONTATO
 		if peso <= 0.0:
@@ -180,18 +191,24 @@ func medir(estado: PhysicsDirectBodyState3D, terreno: Terreno, dt: float) -> voi
 		var r: Dictionary = _acerto[i]
 		soma += peso
 		p += (r["position"] as Vector3) * peso
-		# Em chão liso vale a normal da superfície; em quina de pedra, a radial do pneu.
 		var superficie := r["normal"] as Vector3
+		if r["collider"] == terreno:
+			nm += superficie * peso
+			apoio += superficie.dot(cima) * peso
+			continue
+		# Em quina de pedra a força sai na direção do pneu, não na da face que ele tocou.
 		var radial := cima * _cosseno[i % n] - dir_frente * _seno[i % n]
 		nm += superficie.lerp(radial, smoothstep(0.93, 0.75, superficie.dot(radial))) * peso
-		if r["collider"] != terreno:
-			obstaculo += peso
+		obstaculo += peso
+		apoio += peso
 	ponto = p / soma
 	normal = nm.normalized()
 	no_obstaculo = obstaculo > soma * 0.5
 
 	terreno.amostrar(ponto, no_obstaculo, piso)
-	var alvo := menor + afundamento
+	_terreno = terreno
+	_ler_sulco(dir_lado)
+	var alvo := menor + maxf(afundamento, sulco)
 	extensao = maxf(minf(alvo, extensao + _descida_max * dt), -0.06)
 	no_chao = alvo <= curso and extensao >= alvo - 0.005
 	if not no_chao:
@@ -209,6 +226,8 @@ func medir(estado: PhysicsDirectBodyState3D, terreno: Terreno, dt: float) -> voi
 		# Borracha do batente: devolve menos da metade da energia, senão o caminhão quica.
 		_carga_mola += -alvo * _batente * (1.0 if vel_compressao > 0.0 else 0.4)
 	carga = clampf(_carga_mola / alinhado, 0.0, _forca_max)
+	# Deitado, os raios raspam o chão de lado e a mola daria um coice que põe o caminhão de pé.
+	carga *= smoothstep(0.3, 0.6, apoio / soma)
 	pancada = maxf(0.0, carga - antes) / dt
 
 	# Base do contato, no plano do chão.
@@ -224,8 +243,24 @@ func somar_carga(extra: float) -> void:
 		carga = clampf(carga + extra, 0.0, _forca_max)
 
 
+## Fundo do sulco sob a roda e a inclinação da parede dele, que empurra a roda para o meio.
+func _ler_sulco(dir_lado: Vector3) -> void:
+	if no_obstaculo:
+		sulco = 0.0
+		return
+	var s := _terreno.sulcos
+	var d := dir_lado * largura * 0.4
+	var centro := s.fundo(ponto.x, ponto.z)
+	var direita := s.fundo(ponto.x + d.x, ponto.z + d.z)
+	var esquerdo := s.fundo(ponto.x - d.x, ponto.z - d.z)
+	sulco = centro * 0.5 + (direita + esquerdo) * 0.25
+	var parede := clampf((direita - esquerdo) / (largura * 0.8), -0.9, 0.9) * (_lama["sulco_parede"] as float)
+	normal = (normal + dir_lado * parede).normalized()
+
+
 func _no_ar(dt: float) -> void:
 	no_chao = false
+	sulco = 0.0
 	no_obstaculo = false
 	extensao = minf(extensao + _descida_max * dt, curso)
 	compressao = curso - extensao
@@ -253,6 +288,8 @@ func preparar_pneu(dt: float) -> void:
 		var area := largura * (0.42 + minf(afundamento, 0.4) * 0.8)
 		var pressao_kpa := carga / area / 1000.0
 		afundamento_base = prof * clampf(pressao_kpa / (_lama["pressao_fundo_kpa"] as float), 0.0, 1.0)
+		# Chão já revirado cede mais: cada passagem no mesmo sulco vai mais fundo.
+		afundamento_base = minf(prof, afundamento_base + maxf(sulco, 0.0) * (_lama["sulco_piora"] as float))
 		var falta := afundamento_base - afundamento
 		if falta > 0.0:
 			afundamento += falta * minf(1.0, dt * ((_lama["assentamento"] as float) + vel * 1.5))
@@ -260,10 +297,10 @@ func preparar_pneu(dt: float) -> void:
 			# Sair do buraco custa distância: só rodando para chão novo a roda sobe.
 			afundamento += falta * minf(1.0, vel * dt / (_lama["saida_metros"] as float))
 		afundamento += (_lama["cava"] as float) * desliza * dt * minf(carga / _carga_ref, 1.5)
-		afundamento = minf(afundamento, prof)
+		afundamento = clampf(afundamento, sulco, maxf(prof, sulco))
 	else:
 		afundamento_base = 0.0
-		afundamento = maxf(0.0, afundamento - (vel * 0.8 + 0.05) * dt)
+		afundamento = maxf(maxf(0.0, sulco), afundamento - (vel * 0.8 + 0.05) * dt)
 
 	# Barro no pneu: gruda na lama, sai rodando no firme e na água.
 	if piso.lama > 0.1 and piso.agua < 0.1:
@@ -285,17 +322,54 @@ func preparar_pneu(dt: float) -> void:
 	limite_aderencia = _pico * carga
 
 	forca_arrasto = _calcular_arrasto(vel)
+	_marcar(vel, desliza, dt)
 
 
 func _calcular_arrasto(vel: float) -> float:
 	if afundamento < 0.005:
 		return 0.0
 	# Empurrar barro + subir a parede do próprio buraco + eixo arrastando.
-	var f := (_lama["arrasto"] as float) * largura * afundamento * afundamento
+	# Dentro de um sulco pronto há menos barro para abrir, mas ele continua sendo amassado.
+	var pronto := maxf(sulco, 0.0)
+	var f := (_lama["arrasto"] as float) * largura * maxf(0.0,
+		afundamento * afundamento - pronto * pronto * (_lama["sulco_alivio"] as float))
 	f *= 1.0 + (_lama["arrasto_velocidade"] as float) * vel
-	f += carga * maxf(0.0, afundamento - afundamento_base) / (_lama["saida_metros"] as float) * 0.5
+	f += carga * maxf(0.0, afundamento - maxf(afundamento_base, sulco)) / (_lama["saida_metros"] as float) * 0.5
 	f += maxf(0.0, afundamento - (_lama["vao_eixo"] as float)) * (_lama["arrasto_eixo"] as float)
 	return f
+
+
+## Deixa a marca no chão: na lama o afundamento, na terra e na grama um rastro raso.
+func _marcar(vel: float, desliza: float, dt: float) -> void:
+	_rodado += velocidade_long * dt
+	_espera_marca -= dt
+	if no_obstaculo or piso.asfalto > 0.5 or piso.pedra > 0.7 or piso.agua > 0.25:
+		_marca = 0.0
+		return
+	var peso := carga / _carga_ref
+	var rasa := ((_lama["marca_terra"] as float) * piso.terra + (_lama["marca_grama"] as float) * piso.grama) * minf(peso, 1.6)
+	# Patinar no seco também cava, até um limite; rodar para chão novo recomeça a conta.
+	_marca = lerpf(_marca, 0.0, minf(1.0, vel * dt / 0.6)) + (_lama["cava_terra"] as float) * maxf(0.0, desliza - 0.5) * dt * peso
+	_marca = minf(_marca, _lama["marca_max"])
+	var prof := maxf(rasa + _marca, afundamento)
+	if prof < 0.003:
+		return
+	var passo := clampf(vel * 0.02, 0.06, 0.16)
+	if absf(_rodado - _marcado) < passo and (desliza < 0.6 or _espera_marca > 0.0):
+		return
+	_espera_marca = 0.06
+	_marcado = _rodado
+	var f := Vector2(frente.x, frente.z).normalized()
+	var p := Vector2(ponto.x, ponto.z)
+	var meia := largura * 0.5
+	var monte := minf(prof * (_lama["sulco_monte"] as float), 0.11)
+	var sentido := signf(velocidade_long) if vel > 0.05 else signf(giro)
+	var molhado := clampf(piso.lama * 2.5, 0.0, 1.0)
+	var garra := 0.004 + 0.013 * molhado
+	_terreno.sulcos.desenhar(p, f, meia, 0.20 + passo * 0.5, prof, monte, lerpf(0.55, 1.0, molhado), _rodado, garra)
+	# Na física só atrás do contato: senão a roda se acharia dentro do sulco que ainda está abrindo.
+	if vel > 0.05 and prof > 0.012:
+		_terreno.sulcos.cavar(p - f * sentido * 0.42, f, meia, 0.10 + passo, prof * (_lama["sulco_fica"] as float), monte)
 
 
 ## Um subpasso de giro: torque do motor, freio (Coulomb) e reação do pneu.
