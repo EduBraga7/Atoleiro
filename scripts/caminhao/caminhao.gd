@@ -40,6 +40,7 @@ var _arrasto_ar := 0.0
 var _agua := {}
 var _altura_admissao := 1.2
 var _entre_eixos := 4.0
+var _enterrado := 0.0
 
 
 func _enter_tree() -> void:
@@ -59,7 +60,10 @@ func _ready() -> void:
 	for nome in ["RodaDE", "RodaDD", "RodaTE", "RodaTD"]:
 		rodas.append(get_node(nome) as Roda)
 	_entre_eixos = absf(rodas[2].position.z - rodas[0].position.z)
-	_terreno = get_tree().get_first_node_in_group(Terreno.GRUPO) as Terreno
+	# O mais recente do grupo: numa troca de cena o antigo ainda pode estar na árvore.
+	for no in get_tree().get_nodes_in_group(Terreno.GRUPO):
+		if not no.is_queued_for_deletion():
+			_terreno = no as Terreno
 	Config.recarregada.connect(_configurar)
 	transmissao.avisou.connect(func(t: String) -> void: avisou.emit(t))
 	_configurar()
@@ -149,6 +153,20 @@ func _physics_process(dt: float) -> void:
 	var v := estado.linear_velocity
 	estado.apply_central_force(-v * v.length() * _arrasto_ar)
 	_sujar(dt)
+	_salvar_do_chao(dt)
+
+
+## Se uma pancada empurrar o caminhão para baixo do terreno, as rodas não acham mais o chão
+## e ele ficaria preso ali: de pé, sem nenhuma roda apoiada e enterrado, volta para cima.
+func _salvar_do_chao(dt: float) -> void:
+	var p := global_position
+	var preso := global_basis.y.y > 0.5 and p.y < _terreno.altura(p.x, p.z) - 0.35
+	for r in rodas:
+		preso = preso and not r.no_chao
+	_enterrado = _enterrado + dt if preso else 0.0
+	if _enterrado > 0.4:
+		_enterrado = 0.0
+		desvirar()
 
 
 func _virar(dt: float) -> void:

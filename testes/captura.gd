@@ -24,10 +24,12 @@ func _rodar() -> void:
 			if pista:
 				pista.queue_free()
 				pista = null
+				await get_tree().process_frame
 			var menu := (load("res://cenas/menu.tscn") as PackedScene).instantiate()
 			add_child(menu)
 			await _foto(pasta + "/menu.png", 12)
 			menu.queue_free()
+			await get_tree().process_frame
 			continue
 		if pista == null:
 			pista = _abrir_pista()

@@ -6,8 +6,8 @@ render_mode blend_mix, depth_draw_always, cull_disabled, diffuse_burley, specula
 
 uniform sampler2D tela : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform sampler2D profundidade : hint_depth_texture, repeat_disable, filter_nearest;
-uniform vec3 cor_rasa : source_color = vec3(0.30, 0.20, 0.11);
-uniform vec3 cor_funda : source_color = vec3(0.095, 0.075, 0.042);
+uniform vec3 cor_rasa : source_color = vec3(0.36, 0.23, 0.12);
+uniform vec3 cor_funda : source_color = vec3(0.16, 0.115, 0.06);
 uniform vec2 corrente = vec2(0.05, 0.55);
 uniform vec3 caminhao = vec3(9999.0);
 uniform float agito = 0.0;
@@ -54,7 +54,8 @@ void fragment() {
 	vec3 agua = mix(cor_rasa, cor_funda, smoothstep(0.2, 2.2, fundo));
 	float beira = (1.0 - longe) * smoothstep(0.16, 0.0, reta) * smoothstep(0.45, 0.62, nuvem(p * 6.0 - corrente * TIME * 1.6));
 	float d = distance(p, caminhao.xz);
-	float espuma = clamp(beira * 0.5 + agito * smoothstep(5.0, 1.5, d) * smoothstep(0.5, 0.68, nuvem(p * 4.0 - corrente * TIME)), 0.0, 1.0);
+	float espuma = clamp(beira * 0.5 + agito * smoothstep(4.2, 1.4, d) * 0.65
+		* smoothstep(0.46, 0.72, nuvem(p * 2.1 - corrente * TIME) * 0.45 + nuvem(p * 9.0 - corrente * TIME * 1.3) * 0.55), 0.0, 1.0);
 
 	// O que se vê do fundo já vem iluminado da tela; só a cor da água recebe luz.
 	ALBEDO = mix(agua * turvo, vec3(0.62, 0.55, 0.46), espuma);

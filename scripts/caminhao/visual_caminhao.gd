@@ -124,8 +124,8 @@ func _criar_luzes() -> void:
 		f.position = Vector3(x, 1.23, -2.92)
 		f.rotation_degrees = Vector3(-4.0, -x * 2.0, 0.0)
 		f.light_color = Color(1.0, 0.86, 0.66)
-		f.light_energy = 14.0
-		f.spot_range = 60.0
+		f.light_energy = 30.0
+		f.spot_range = 75.0
 		f.spot_angle = 31.0
 		f.spot_angle_attenuation = 1.4
 		f.spot_attenuation = 1.1
