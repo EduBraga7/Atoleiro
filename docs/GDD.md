@@ -47,9 +47,27 @@ Bicudo 4x4 fictício, dois eixos, rodado duplo atrás, carroceria de madeira com
 **Regra da lama:** peso afunda, patinar cava. Quanto mais fundo, maior o arrasto. Parar de
 acelerar é, muitas vezes, a jogada certa.
 
-## 5. Guincho, carga e resgate (etapa 2)
-Guincho com cabo em árvores e ancoragens. Carga é corpo físico: pesa, desloca o centro de
-gravidade, pode cair e ser recolhida. Resgate pago leva à última estrada firme.
+**Sulcos:** cada roda grava onde passou. A passagem seguinte afunda mais, a parede segura a roda
+lá dentro e o barro já aberto freia menos. Seguir a própria trilha ajuda até o fundo ficar fundo
+demais; aí é hora de abrir trilha nova.
+
+## 5. Guincho, carga e resgate
+**Guincho:** 11 t de força, 45 m de cabo, em árvore ou ancoragem com linha livre. Sai pela frente ou
+por trás, conforme o ponto. Perde velocidade com o esforço, escorrega em vez de arrebentar e
+funciona devagar na bateria se o motor apagar.
+
+**Carga:** amarrada, soma peso e sobe o centro de gravidade. Tranco e inclinação gastam as cintas;
+se cedem, cada volume vira corpo solto, bate nas tábuas e cai. Parado, dá para recolher e reapertar.
+
+| Carga | Peso | Tomba com | Jeito |
+|---|---|---|---|
+| Sem carga | — | 47° | |
+| Sacas de café | 1,4 t | — | baixa e comportada |
+| Toras de eucalipto | 2,6 t | 43° | rolam se a cinta cede |
+| Telhas de barro | 3 t | — | pesa atrás, afunda na lama |
+| Gerador | 4,5 t | 38° | alto: inclinação lateral é perigo |
+
+Resgate pago leva à última estrada firme (etapa 4).
 
 ## 6. Mundo da primeira versão (etapa 3)
 Um mapa pequeno e caprichado: **Vale do Barreiro**. Vilarejo, serra, mata atlântica, rio raso.
@@ -72,7 +90,7 @@ com o esforço; pneu, lama, suspensão, guincho e chuva têm som próprio.
 60 FPS em 1080p em RX 7600 + Ryzen 7 5700X.
 
 ## 10. Etapas
-1. **Pista de teste** e caminhão dirigível ← *validar a direção antes de seguir*
-2. Guincho, sulcos e carga
+1. Pista de teste e caminhão dirigível ✔
+2. **Guincho, sulcos e carga** ← *etapa atual*
 3. Mapa e visual final
 4. Entregas, dinheiro, upgrades, salvamento

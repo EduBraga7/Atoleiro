@@ -56,11 +56,14 @@ func _ready() -> void:
 	var gancho := _criar("gancho", false, Guincho.SAIDA_FRENTE)
 	var catraca := _criar("catraca", false, Vector3(0, 1.6, 2))
 	var rompe := _criar("cinta_rompe", false, Vector3(0, 1.8, 2))
-	_caminhao.guincho.prendeu.connect(func() -> void: _tocar(gancho, 0.6))
-	_caminhao.guincho.soltou.connect(func() -> void: _tocar(gancho, 0.4, 0.85))
-	_caminhao.carroceria.amarrou.connect(func() -> void: _tocar(catraca, 0.5))
-	_caminhao.carroceria.rompeu.connect(func() -> void: _tocar(rompe, 0.9))
-	_caminhao.carroceria.bateu.connect(_bater_carga)
+	# Este nó fica pronto antes do caminhão: as variáveis @onready dele ainda estão vazias.
+	var guincho := _caminhao.get_node("Guincho") as Guincho
+	var carroceria := _caminhao.get_node("Carroceria") as Carroceria
+	guincho.prendeu.connect(func() -> void: _tocar(gancho, 0.6))
+	guincho.soltou.connect(func() -> void: _tocar(gancho, 0.4, 0.85))
+	carroceria.amarrou.connect(func() -> void: _tocar(catraca, 0.5))
+	carroceria.rompeu.connect(func() -> void: _tocar(rompe, 0.9))
+	carroceria.bateu.connect(_bater_carga)
 	_caminhao.transmissao.trocou_marcha.connect(func() -> void: _tocar(_engate, 0.45))
 
 

@@ -10,7 +10,7 @@ Leia antes de mexer. Design em `docs/GDD.md`; origem de assets em `docs/CREDITOS
 ## Pastas
 | Pasta | Conteúdo |
 |---|---|
-| `config/` | valores ajustáveis (`fisica.cfg`) |
+| `config/` | valores ajustáveis (`fisica.cfg`, `cargas.cfg`) |
 | `scripts/` | código por área: `nucleo`, `caminhao`, `mundo`, `interface`, `audio` |
 | `cenas/` | cenas `.tscn` |
 | `shaders/` | `.gdshader` e `.gdshaderinc` |
@@ -48,7 +48,8 @@ godot --headless --path . --import
 godot --headless --fixed-fps 120 --path . res://testes/teste_fisica.tscn
 ```
 Dá para rodar só alguns casos: `... -- lama_funda_4x4 paredao_4x4`.
-Sem erro nem aviso no console. Mudou visual: tire screenshot e olhe.
+Para fotos: `testes/captura.tscn` (uso no topo do script).
+Sem erro nem aviso no console, **também com janela**: shader e som não rodam em modo headless. Mudou visual: tire screenshot e olhe.
 
 ## Commits
 Um por etapa ou mudança coerente, em português: `Etapa 1: ...`.

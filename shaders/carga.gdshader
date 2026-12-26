@@ -44,10 +44,10 @@ void fragment() {
 		float peca = sorteio(floor(vec2(local.z * 25.3, local.x * 4.9 + floor(local.y * 2.5) * 7.0)));
 		cor *= mix(vec3(1.0), mix(vec3(0.62, 0.58, 0.56), vec3(1.22, 1.12, 1.0), peca), variacao);
 	}
-	float barro = barro_pe * smoothstep(0.42, 0.05, local.y + (nuvem3(local * 6.0) - 0.5) * 0.35);
+	float barro = barro_pe * smoothstep(0.24, -0.02, local.y + (nuvem3(local * 6.0) - 0.5) * 0.35);
 	cor = mix(cor, vec3(0.20, 0.088, 0.046), barro);
 	ALBEDO = cor;
-	NORMAL = normalize((MODELVIEW_NORMAL_MATRIX * nn));
+	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(nn, 0.0)).xyz);
 	ROUGHNESS = clamp(det.b, 0.35, 1.0);
 	AO = det.a;
 	SPECULAR = 0.35;

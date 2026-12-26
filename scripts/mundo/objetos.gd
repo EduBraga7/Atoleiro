@@ -12,7 +12,7 @@ const TEXTURADOS := {
 	"Juta": ["juta", 2.6, Color(1, 1, 1), 0.9, 0.0, 0.0],
 	"Telha": ["telha", 1.6, Color(1, 1, 1), 0.5, 1.0, 0.0],
 	"Casca": ["casca", 0.9, Color(0.95, 0.95, 0.95), 1.1, 0.0, 0.0],
-	"Concreto": ["pedra", 0.8, Color(1.25, 1.27, 1.3), 0.35, 0.0, 1.0],
+	"Concreto": ["pedra", 0.8, Color(1.15, 1.25, 1.38), 0.35, 0.0, 1.0],
 }
 
 static var _malhas := {}
@@ -22,6 +22,11 @@ static func malha(nome: String) -> Mesh:
 	if _malhas.is_empty():
 		_carregar()
 	return _malhas[nome]
+
+
+## Variável estática só some depois do motor: sem isto o jogo fecha acusando recurso preso.
+static func esquecer() -> void:
+	_malhas.clear()
 
 
 static func _carregar() -> void:

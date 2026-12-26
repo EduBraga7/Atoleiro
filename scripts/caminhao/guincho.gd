@@ -17,6 +17,8 @@ const ALTURA_ARVORE := 0.95
 const LADOS := 6
 const TRECHOS := 24
 const RAIO_CABO := 0.013
+## De longe o cabo real sumiria entre dois pixels: raio mínimo por metro de distância da câmera.
+const RAIO_POR_METRO := 0.0011
 
 ## +1 recolhe, -1 solta. Vem do jogador ou do teste.
 var comando := 0.0
@@ -46,6 +48,7 @@ var _malha := ImmediateMesh.new()
 var _gancho: MeshInstance3D
 var _cinta: MeshInstance3D
 var _espera_mira := 0.0
+var _olho := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -73,6 +76,10 @@ func adicionar_pontos(lista: PackedVector3Array, raio: float, arvore: bool) -> v
 		_pontos.append(p)
 		_raios.append(raio)
 		_arvores.append(1 if arvore else 0)
+
+
+func total_pontos() -> int:
+	return _pontos.size()
 
 
 func forca_max() -> float:
@@ -273,7 +280,7 @@ func potencia() -> float:
 
 func _criar_visual() -> void:
 	var aco := StandardMaterial3D.new()
-	aco.albedo_color = Color(0.30, 0.30, 0.31)
+	aco.albedo_color = Color(0.36, 0.36, 0.37)
 	aco.metallic = 0.75
 	aco.roughness = 0.42
 	_cabo = MeshInstance3D.new()
@@ -322,6 +329,8 @@ func _process(_dt: float) -> void:
 	var treme := 0.0
 	if tensao > 30000.0:
 		treme = 0.006 * sin(Time.get_ticks_msec() * 0.19) * minf(1.0, tensao / forca_max())
+	var camera := get_viewport().get_camera_3d()
+	_olho = camera.global_position if camera != null else a
 	_malha.clear_surfaces()
 	_malha.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	if _saida == SAIDA_FRENTE:
@@ -352,9 +361,11 @@ func _tubo(a: Vector3, b: Vector3) -> void:
 	dir = dir.normalized()
 	var x := dir.cross(Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT).normalized()
 	var y := x.cross(dir)
+	var ra := maxf(RAIO_CABO, a.distance_to(_olho) * RAIO_POR_METRO)
+	var rb := maxf(RAIO_CABO, b.distance_to(_olho) * RAIO_POR_METRO)
 	for i in LADOS:
 		var n0 := x * cos(TAU * i / LADOS) + y * sin(TAU * i / LADOS)
 		var n1 := x * cos(TAU * (i + 1) / LADOS) + y * sin(TAU * (i + 1) / LADOS)
-		for q: Array in [[n0, a], [n0, b], [n1, a], [n1, a], [n0, b], [n1, b]]:
+		for q: Array in [[n0, a, ra], [n0, b, rb], [n1, a, ra], [n1, a, ra], [n0, b, rb], [n1, b, rb]]:
 			_malha.surface_set_normal(q[0])
-			_malha.surface_add_vertex((q[1] as Vector3) + (q[0] as Vector3) * RAIO_CABO)
+			_malha.surface_add_vertex((q[1] as Vector3) + (q[0] as Vector3) * (q[2] as float))

@@ -47,8 +47,9 @@ func _rodar() -> void:
 		if livre:
 			# "L/x/y/z/ax/ay/az": câmera e alvo em metros, no eixo do caminhão (frente -z).
 			var n := Array(c[5].split("/")).slice(1).map(func(v: String) -> float: return float(v))
-			camera.global_position = caminhao.global_transform * Vector3(n[0], n[1], n[2])
-			camera.look_at(caminhao.global_transform * Vector3(n[3], n[4], n[5]))
+			var eixo := Transform3D(Basis(Vector3.UP, caminhao.global_rotation.y), caminhao.global_position)
+			camera.global_position = eixo * Vector3(n[0], n[1], n[2])
+			camera.look_at(eixo * Vector3(n[3], n[4], n[5]))
 			camera.fov = 56.0
 		camera.cabine = c[5] == "cab"
 		if not camera.cabine and not livre:
@@ -72,7 +73,7 @@ func _levar(pista: Node3D, caminhao: Caminhao, c: PackedStringArray) -> void:
 		t.origin.y = (pista.get_node("Terreno") as Terreno).altura(t.origin.x, t.origin.z) + 0.1
 		caminhao.reposicionar(t)
 	caminhao.cmd_acelerar = 0.0
-	# ATOLEIRO_CARGA=sacas|telhas|toras|gerador; ATOLEIRO_GUINCHO=1 prende no ponto mais perto.
+	# ATOLEIRO_CARGA=sacas|telhas|toras|gerador; ATOLEIRO_GUINCHO=n prende na ancoragem n; "mira" abre a mira.
 	caminhao.carroceria.carregar(OS.get_environment("ATOLEIRO_CARGA"))
 	if c.size() > 7 and float(c[7]) > 0.0:
 		caminhao.transmissao.quatro_por_quatro = true
@@ -83,12 +84,19 @@ func _levar(pista: Node3D, caminhao: Caminhao, c: PackedStringArray) -> void:
 	caminhao.molhado = caminhao.sujeira
 	if OS.get_environment("ATOLEIRO_GUINCHO") != "":
 		var g := caminhao.guincho
-		var perto := g.mais_perto(g.alcance())
-		print("guincho: %s, %.1f m" % [g.prender(perto), g.distancia])
-		g.comando = 1.0
-		await _esperar_parado(12)
+		if OS.get_environment("ATOLEIRO_GUINCHO") == "mira":
+			g.mirando = true
+		else:
+			# Na pista as árvores entram primeiro na lista de pontos.
+			var n := (pista.get_node("Ancoragens") as Ancoragens).pontos.size()
+			var i := g.total_pontos() - n + int(OS.get_environment("ATOLEIRO_GUINCHO"))
+			print("guincho: %s, %.1f m, de %s" % [g.prender(i), g.distancia, g.get("_saida")])
+			g.comando = 1.0
+			await _esperar_parado(12)
 	if OS.get_environment("ATOLEIRO_SOLTA") != "":
 		caminhao.carroceria.soltar_cintas()
+		caminhao.apply_torque_impulse(-caminhao.global_basis.z * float(OS.get_environment("ATOLEIRO_SOLTA")))
+		await _esperar_parado(35)
 
 
 func _esperar_parado(quadros: int) -> void:

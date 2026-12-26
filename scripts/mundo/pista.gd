@@ -60,6 +60,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	($SomAmbiente as AudioStreamPlayer).stop()
+	Objetos.esquecer()
 
 
 func _unhandled_input(evento: InputEvent) -> void:
