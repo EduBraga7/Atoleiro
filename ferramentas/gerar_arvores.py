@@ -12,7 +12,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 CASCA, FOLHA = bpy.data.materials.new("Casca"), bpy.data.materials.new("Folha")
 
 # altura do tronco, abertura, nº de galhos, raio da copa (x/y, z), cartões, tamanho do cartão
-TIPOS = [(6.2, 0.55, 9, (2.7, 1.7), 150, 1.55), (8.4, 0.40, 10, (2.3, 1.5), 140, 1.5), (4.0, 0.75, 8, (2.2, 1.6), 120, 1.4)]
+TIPOS = [(6.2, 0.55, 9, (2.7, 1.7), 190, 1.45), (8.4, 0.40, 10, (2.3, 1.5), 175, 1.4), (4.0, 0.75, 8, (2.2, 1.6), 150, 1.3)]
 
 
 def tubo(pts, raios, v, f, uv, n=9):
@@ -83,7 +83,7 @@ for tipo, (alt, abre, ng, (rx, rz), nc, tam) in enumerate(TIPOS):
                 uv.append((i / 2, j / 2))
                 k = min(1.0, max(0.0, prof * 0.85 + 0.15 * fn.z + 0.12 * y))
                 cores.append(k)
-                normais[len(v) - 1] = (fn.normalized() * 0.8 + nm * 0.25 + Vector((0, 0, 0.35))).normalized()
+                normais[len(v) - 1] = (fn.normalized() * 0.75 + nm * 0.07 + (v[-1] - p).normalized() * 0.28 + Vector((0, 0, 0.35))).normalized()
         for j in range(2):
             for i in range(2):
                 q = b + j * 3 + i

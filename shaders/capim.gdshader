@@ -11,9 +11,9 @@ uniform float lado_metros = 256.0;
 uniform float lado_amostras = 1024.0;
 uniform float janela = 70.0;
 uniform vec2 centro;
-uniform vec3 cor_base : source_color = vec3(0.13, 0.15, 0.045);
-uniform vec3 cor_ponta : source_color = vec3(0.42, 0.44, 0.15);
-uniform vec3 cor_seca : source_color = vec3(0.60, 0.47, 0.22);
+uniform vec3 cor_base : source_color = vec3(0.18, 0.24, 0.065);
+uniform vec3 cor_ponta : source_color = vec3(0.33, 0.43, 0.14);
+uniform vec3 cor_seca : source_color = vec3(0.52, 0.45, 0.22);
 uniform float vento = 1.0;
 uniform vec3 caminhao = vec3(9999.0);
 
@@ -36,6 +36,8 @@ void vertex() {
 	float tam = smoothstep(0.25, 0.7, grama) * some * mix(0.45, 1.25, r) * smoothstep(0.22, 0.6, ralo + r * 0.25);
 	float dentro = step(max(abs(p.x), abs(p.y)), lado_metros * 0.5 - 1.0);
 	tam *= dentro;
+	// Lâmina colada na lente tapa a tela.
+	tam *= smoothstep(0.7, 1.8, distance(p, CAMERA_POSITION_WORLD.xz));
 	vec3 v = mat3(MODEL_MATRIX) * VERTEX * tam;
 	subida = UV.y;
 	float f = subida * subida;
@@ -53,7 +55,7 @@ void vertex() {
 	// Normal puxada para cima: o capim recebe luz como o chão, sem ficar listrado.
 	vec3 nw = normalize(mat3(MODEL_MATRIX) * NORMAL * 0.35 + vec3(0.0, 1.0, 0.0));
 	NORMAL = (VIEW_MATRIX * vec4(nw, 0.0)).xyz;
-	seco = smoothstep(0.45, 0.75, nuvem_v(p * 0.09) * 0.7 + r * 0.35);
+	seco = smoothstep(0.5, 0.85, nuvem_v(p * 0.09) * 0.7 + r * 0.35) * 0.8;
 	tom = mix(0.75, 1.2, sorteio(semente + 3.0));
 }
 
@@ -62,7 +64,7 @@ void fragment() {
 	ALBEDO = cor;
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.25;
-	BACKLIGHT = cor * 0.5;
-	AO = mix(0.35, 1.0, subida);
+	BACKLIGHT = cor * 0.22;
+	AO = mix(0.6, 1.0, subida);
 	AO_LIGHT_AFFECT = 0.5;
 }

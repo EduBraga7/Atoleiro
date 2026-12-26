@@ -2,6 +2,8 @@ class_name Capim
 extends MultiMeshInstance3D
 ## Touceiras de capim numa janela que acompanha o foco (posição resolvida no shader).
 
+const LAMINAS := 12
+
 @export var quantidade := 26000
 @export var janela := 70.0
 
@@ -50,14 +52,14 @@ func _touceira(sorte: RandomNumberGenerator) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := 0
-	for folha in 8:
+	for folha in LAMINAS:
 		var a := sorte.randf() * TAU
 		var dir := Vector3(cos(a), 0.0, sin(a))
 		var lado := Vector3(-dir.z, 0.0, dir.x)
-		var alt := sorte.randf_range(0.28, 0.62)
+		var alt := sorte.randf_range(0.22, 0.52)
 		var tomba := sorte.randf_range(0.10, 0.34)
-		var larg := sorte.randf_range(0.010, 0.018)
-		var pe := dir * sorte.randf_range(0.0, 0.13)
+		var larg := sorte.randf_range(0.008, 0.015)
+		var pe := dir * sorte.randf_range(0.02, 0.26)
 		for s in 4:
 			var t := s / 3.0
 			var c := pe + dir * tomba * t * t + Vector3.UP * alt * (t - 0.18 * t * t)

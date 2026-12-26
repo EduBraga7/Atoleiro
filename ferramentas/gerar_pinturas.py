@@ -120,53 +120,68 @@ def nuvem():
 
 
 def folhas():
-    """Ramo com folhas (alfa) para as copas: 1024x1024."""
+    """Ramo de mata com folhas miúdas (alfa) para as copas: 1024x1024."""
     n, E = 1024, 2
     im = Image.new("RGBA", (n * E, n * E), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
 
     def folha(x, y, a, c, cor):
-        lado1, lado2 = [], []
-        for i in range(17):
-            t = i / 16
-            w = c * 0.24 * math.sin(math.pi * t ** 0.8) * (1 - 0.25 * t)
-            px, py = x + math.cos(a) * c * t, y + math.sin(a) * c * t + 0.10 * c * t * t
-            lado1.append((px - math.sin(a) * w, py + math.cos(a) * w))
-            lado2.append((px + math.sin(a) * w, py - math.cos(a) * w))
-        d.polygon(lado1 + lado2[::-1], fill=(*cor, 255))
-        cl = tuple(min(255, int(v * 1.28)) for v in cor)
-        esc = tuple(int(v * 0.80) for v in cor)
-        d.polygon(lado1 + [(x + math.cos(a) * c * (i / 16), y + math.sin(a) * c * (i / 16) + 0.10 * c * (i / 16) ** 2)
-                           for i in range(16, -1, -1)], fill=(*esc, 255))
-        d.line([(x, y), (x + math.cos(a) * c * 0.95, y + math.sin(a) * c * 0.95 + 0.09 * c)], fill=(*cl, 255), width=2 * E)
+        meio, l1, l2 = [], [], []
+        dobra = rng.uniform(0.6, 1.0)  # folha vista de lado fica mais estreita
+        for i in range(11):
+            t = i / 10
+            w = c * 0.25 * dobra * math.sin(math.pi * t ** 0.75) * (1 - 0.2 * t)
+            px, py = x + math.cos(a) * c * t, y + math.sin(a) * c * t + 0.16 * c * t * t
+            meio.append((px, py))
+            l1.append((px - math.sin(a) * w, py + math.cos(a) * w))
+            l2.append((px + math.sin(a) * w, py - math.cos(a) * w))
+        d.polygon(l1 + l2[::-1], fill=(*cor, 255))
+        d.polygon(l1 + meio[::-1], fill=(*(int(v * 0.88) for v in cor), 255))
+        d.line(meio[:-1], fill=(*(min(255, int(v * 1.12)) for v in cor), 255), width=E)
 
     itens = []
-    for g in range(9):
-        a0 = -math.pi / 2 + (g - 4) * 0.36
-        L = (0.42 + 0.06 * rng.random()) * n * E
-        bx, by = n * E * 0.5, n * E * 0.93
-        ex, ey = bx + math.cos(a0) * L * 1.0, by + math.sin(a0) * L * 1.75 * (0.62 + 0.38 * math.cos((g - 4) * 0.36))
-        d.line([(bx, by), (ex, ey)], fill=(70, 52, 34, 255), width=5 * E)
-        for j in range(11):
-            t = 0.18 + 0.82 * j / 10
-            for s in (-1, 1):
-                itens.append((t, bx + (ex - bx) * t, by + (ey - by) * t, a0 + s * rng.uniform(0.45, 1.0), rng.uniform(70, 108) * E))
+
+    def galho(x, y, a, L, nivel):
+        """Galho que se curva; os de nível 0 soltam raminhos, os de nível 1 carregam folhas."""
+        passos, px, py = 14, x, y
+        curva = rng.uniform(-0.03, 0.03)
+        for k in range(passos):
+            a += curva + rng.normal(0, 0.05)
+            qx, qy = px + math.cos(a) * L / passos, py + math.sin(a) * L / passos
+            d.line([(px, py), (qx, qy)], fill=(58, 44, 30, 255), width=max(2, int((7 if nivel == 0 else 3) * E * (1 - k / passos))))
+            px, py = qx, qy
+            s = 1 if k % 2 else -1
+            if nivel == 0 and k > 1:
+                galho(px, py, a + s * rng.uniform(0.5, 1.0), L * rng.uniform(0.34, 0.5) * (1.15 - 0.6 * k / passos), 1)
+            if nivel == 1 or k > passos * 0.6:
+                for s2 in (-1, 1):
+                    if rng.random() < 0.85:
+                        itens.append((px, py, a + s2 * rng.uniform(0.35, 1.15), rng.uniform(34, 56) * E))
+        itens.append((px, py, a, 50 * E))
+
+    b = n * E
+    for a, L in ((-1.57, 0.72), (-2.25, 0.60), (-0.89, 0.60), (-2.85, 0.42), (-0.29, 0.42)):
+        galho(b * 0.5, b * 0.94, a + rng.uniform(-0.1, 0.1), b * L, 0)
     rng.shuffle(itens)
-    for t, x, y, a, c in itens:
-        b = rng.uniform(0.72, 1.12)
-        folha(x, y, a, c, (int(66 * b + rng.uniform(-6, 14)), int(98 * b), int(38 * b)))
+    for k, (x, y, a, c) in enumerate(itens):
+        # Folha de baixo mais escura: dá profundidade ao cartão plano.
+        fundo = 0.58 + 0.42 * k / len(itens)
+        v = fundo * rng.uniform(0.85, 1.12)
+        quente = rng.uniform(-6, 12)
+        folha(x, y, a, c, (int((72 + quente) * v), int(98 * v), int(44 * v)))
     im = im.resize((n, n), Image.LANCZOS)
     # Sangra a cor para fora do alfa: evita borda escura nos mipmaps.
     a = np.asarray(im, float)
     al = a[..., 3:] / 255
-    cor, peso = a[..., :3] * al, al.copy()
-    for s in (2, 6, 20, 60):
-        c2, p2 = gaussian_filter(a[..., :3] * al, (s, s, 0)), gaussian_filter(al, (s, s, 0))
-        falta = peso < 0.02
-        cor = np.where(falta, c2, cor)
-        peso = np.where(falta, p2, peso)
-    cor = cor / np.maximum(peso, 1e-3)
+    media = (a[..., :3] * al).sum((0, 1)) / al.sum()
+    cor = a[..., :3]
+    for s in (24, 6, 2):
+        g = gaussian_filter(a[..., :3] * al, (s, s, 0)) / np.maximum(gaussian_filter(al, (s, s, 0)), 1e-3)
+        fundo = g if s == 24 else np.where(gaussian_filter(al, (s, s, 0)) > 0.05, g, fundo)
+    fundo = np.where(fundo.sum(2, keepdims=True) < 30, media, fundo)
+    cor = cor * al + fundo * (1 - al)
     Image.fromarray(np.dstack([np.clip(cor, 0, 255), a[..., 3]]).astype("u1")).save(TEX / "folhas.png", optimize=True)
+    print("folhas: cobertura %.2f, %d folhas" % (al.mean(), len(itens)))
 
 
 def icone():
@@ -192,4 +207,5 @@ def icone():
     im.resize((256, 256), Image.LANCZOS).save(RAIZ / "icone.png")
 
 
-filete(), nuvem(), folhas(), icone(), ruido_global()
+if __name__ == "__main__":
+    filete(), nuvem(), folhas(), icone(), ruido_global()

@@ -23,6 +23,7 @@ CORES = {
     "Lanterna": (0.45, 0.01, 0.01, 0.15, 0.0), "Pisca": (0.8, 0.25, 0.01, 0.15, 0.0),
     "Re": (0.8, 0.8, 0.8, 0.15, 0.0), "Interior": (0.09, 0.055, 0.035, 0.7, 0.0),
     "Banco": (0.16, 0.06, 0.03, 0.6, 0.0), "Placa": (0.6, 0.6, 0.58, 0.4, 0.0),
+    "Espelho": (0.3, 0.32, 0.33, 0.02, 1.0),
     "Mostrador": (0.8, 0.75, 0.6, 0.4, 0.0),
 }
 MAT = {}
@@ -303,7 +304,7 @@ def cabine():
         obs.append(tubo([(s * 1.03, 1.10, 2.36), (s * 1.24, 1.20, 2.38), (s * 1.30, 1.21, 2.30),
                          (s * 1.30, 1.21, 1.98), (s * 1.22, 1.20, 1.90), (s * 1.04, 1.12, 1.93)], 0.011, "Aco"))
         obs.append(caixa((0.20, 0.045, 0.36), (s * 1.31, 1.225, 2.14), "Aco", 0.02, 3))
-        obs.append(caixa((0.17, 0.006, 0.32), (s * 1.31, 1.200, 2.14), "Cromo", 0.002))
+        obs.append(caixa((0.17, 0.006, 0.32), (s * 1.31, 1.200, 2.14), "Espelho", 0.002))
     # Vigia traseira
     pts = [(u, interp([(p[0], p[3]) for p in PERFIL_CAB], 2.18 + w) + 0.012, 2.18 + w)
            for u, w in ret_redondo(1.05, 0.40, 0.08, 5)]
@@ -328,10 +329,10 @@ def cabine():
         obs += [t, caixa((0.03, 0.05, 0.09), (x, 0.60, 2.75), "Aco", 0.006)]
     # Limpadores
     for s in (-1, 1):
-        y0, y1 = frente_y(1.88) + 0.01, frente_y(2.30) + 0.012
-        obs.append(tubo([(s * 0.62, y0, 1.885), (s * 0.42, (y0 + y1) / 2 + 0.012, 2.09), (s * 0.27, y1, 2.27)],
-                        0.006, "Aco", suave=False))
-        obs.append(tubo([(s * 0.44, y0 + 0.004, 1.95), (s * 0.20, frente_y(2.38) + 0.008, 2.38)], 0.007, "Borracha", suave=False))
+        # Em repouso, deitados no pé do vidro: não atrapalham a vista da cabine.
+        f = lambda x, z, dy: (s * x, frente_y(z) + dy, z)
+        obs.append(tubo([f(0.74, 1.885, 0.01), f(0.52, 1.915, 0.026), f(0.32, 1.945, 0.020)], 0.006, "Aco", suave=False))
+        obs.append(tubo([f(0.56, 1.932, 0.010), f(0.10, 1.965, 0.010)], 0.007, "Borracha", suave=False))
     # Snorkel e escapamento vertical
     obs.append(tubo([(1.0, 1.52, 1.62), (1.08, 1.45, 1.75), (1.09, 1.33, 1.95), (1.04, 1.14, 2.42), (1.03, 1.12, 2.62)], 0.042, "Aco", res=16))
     obs.append(cilindro(0.085, 0.15, (1.03, 1.12, 2.68), "Aco", "Z"))

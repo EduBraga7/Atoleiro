@@ -2,9 +2,9 @@ extends Node3D
 ## Pista de teste da etapa 1: monta o cenário, liga caminhão, câmera e interface.
 
 const HORAS := [
-	{"nome": "Manhã com neblina", "sol": Vector3(-24, 62, 0), "cor": Color(1.0, 0.87, 0.70), "luz": 1.55, "ceu": 1.0, "nevoa": 0.0045, "volume": 0.011},
-	{"nome": "Meio-dia", "sol": Vector3(-58, 30, 0), "cor": Color(1.0, 0.96, 0.90), "luz": 1.9, "ceu": 1.0, "nevoa": 0.0014, "volume": 0.0},
-	{"nome": "Fim de tarde", "sol": Vector3(-9, -118, 0), "cor": Color(1.0, 0.64, 0.36), "luz": 1.5, "ceu": 0.8, "nevoa": 0.0030, "volume": 0.006},
+	{"nome": "Manhã com neblina", "sol": Vector3(-24, 62, 0), "cor": Color(1.0, 0.89, 0.75), "luz": 2.3, "ceu": 1.15, "nevoa": 0.0036, "volume": 0.0075},
+	{"nome": "Meio-dia", "sol": Vector3(-58, 30, 0), "cor": Color(1.0, 0.96, 0.90), "luz": 2.3, "ceu": 1.05, "nevoa": 0.0014, "volume": 0.0},
+	{"nome": "Fim de tarde", "sol": Vector3(-9, -118, 0), "cor": Color(1.0, 0.64, 0.36), "luz": 2.4, "ceu": 1.05, "nevoa": 0.0030, "volume": 0.006},
 	{"nome": "Noite", "sol": Vector3(-38, 140, 0), "cor": Color(0.55, 0.68, 1.0), "luz": 0.10, "ceu": 0.028, "nevoa": 0.0030, "volume": 0.006},
 ]
 

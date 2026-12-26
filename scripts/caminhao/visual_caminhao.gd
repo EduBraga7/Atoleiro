@@ -23,6 +23,7 @@ const MATERIAIS := {
 	"Interior": [Color("4a3527"), 0.8, 0.0, 0.0, 0.0, 0.3],
 	"Banco": [Color("6d3b22"), 0.6, 0.0, 0.1, 0.0, 0.5],
 	"Placa": [Color("b9bab6"), 0.4, 0.2, 0.0, 0.0, 0.2],
+	"Espelho": [Color("6f7678"), 0.03, 1.0, 0.0, 0.0, 0.0],
 	"Mostrador": [Color("e6dcc0"), 0.5, 0.0, 0.6, 0.0, 0.1],
 }
 
@@ -66,6 +67,9 @@ func _ready() -> void:
 	frente.queue_free()
 	tras.queue_free()
 	_criar_luzes()
+	var relogios := Mostradores.new()
+	relogios.caminhao = _caminhao
+	add_child(relogios)
 
 
 func _criar_materiais() -> void:
@@ -176,7 +180,7 @@ func _process(_dt: float) -> void:
 	var freio := _caminhao.freando
 	var re := _caminhao.transmissao.marcha < 0
 	_luz_atras.visible = ligado or freio
-	_luz_atras.light_energy = 1.2 if freio else 0.35
+	_luz_atras.light_energy = 0.8 if freio else 0.15
 	_acender("Farol", Color(1.0, 0.9, 0.72), 9.0 if ligado else 0.0)
 	_acender("Lanterna", Color(1.0, 0.05, 0.02), 5.0 if freio else (1.2 if ligado else 0.0))
 	_acender("Re", Color(1.0, 1.0, 0.95), 3.0 if re else 0.0)

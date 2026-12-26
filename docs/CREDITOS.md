@@ -7,7 +7,7 @@ Tudo que está no jogo é próprio (gerado pelos scripts de `ferramentas/`) ou t
 | `assets/modelos/caminhao.glb` | próprio, `ferramentas/gerar_caminhao.py` | do projeto |
 | `assets/modelos/pedras.glb` | próprio, `ferramentas/gerar_pedras.py` | do projeto |
 | `assets/modelos/arvores.glb` | próprio, `ferramentas/gerar_arvores.py` | do projeto |
-| `assets/texturas/filete.png`, `folhas.png`, `nuvem.png`, `assets/icone.png` | próprio, `ferramentas/gerar_pinturas.py` | do projeto |
+| `assets/texturas/filete.png`, `folhas.png`, `nuvem.png`, `ruido.png`, `assets/icone.png` | próprio, `ferramentas/gerar_pinturas.py` | do projeto |
 | `assets/texturas/pisos/*` | próprio, `ferramentas/gerar_pisos.py` | do projeto |
 | `assets/sons/*` | próprio, sintetizado por `ferramentas/gerar_sons.py` (sem gravação) | do projeto |
 | `assets/terreno/pista/*` | próprio, `ferramentas/gerar_pista.py` | do projeto |

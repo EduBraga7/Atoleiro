@@ -3,7 +3,7 @@ extends CanvasLayer
 ## HUD de direção: rotação, velocidade, marcha, tração, combustível e avisos.
 
 const CREME := Color("eadfc2")
-const APAGADO := Color(0.92, 0.87, 0.76, 0.26)
+const APAGADO := Color(0.92, 0.87, 0.76, 0.42)
 const TERRA := Color("d9793f")
 const VERDE := Color("9cc46a")
 const AMBAR := Color("f0b13c")
@@ -30,9 +30,12 @@ var _dica := ""
 var _tempo_titulo := 0.0
 var _mostra_ajuda := false
 var _lembrete := 9.0
+var _fundo := StyleBoxFlat.new()
 
 
 func _ready() -> void:
+	_fundo.bg_color = Color(0.05, 0.035, 0.03, 0.42)
+	_fundo.set_corner_radius_all(14)
 	_painel = Control.new()
 	_painel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -80,7 +83,8 @@ func _escrever(texto: String, pos: Vector2, tam: int, cor: Color, fonte: Font = 
 		x -= largura * 0.5
 	elif alinha == HORIZONTAL_ALIGNMENT_RIGHT:
 		x -= largura
-	# Sombra curta: legível sobre céu claro sem precisar de caixa.
+	# Contorno difuso + sombra curta: legível sobre céu claro sem precisar de caixa.
+	_painel.draw_string_outline(fonte, Vector2(x, pos.y), texto, alinha, largura, tam, 8, Color(0.05, 0.03, 0.02, cor.a * 0.35))
 	_painel.draw_string(fonte, Vector2(x + 1.5, pos.y + 2), texto, alinha, largura, tam, Color(0, 0, 0, cor.a * 0.55))
 	_painel.draw_string(fonte, Vector2(x, pos.y), texto, alinha, largura, tam, cor)
 
@@ -127,6 +131,7 @@ func _desenhar_mostrador(c: Vector2) -> void:
 	var itens := [["4x4", tr.quatro_por_quatro, VERDE], ["BLOQUEIO", tr.bloqueio, AMBAR],
 		["REDUZIDA", tr.reduzida, AMBAR], ["FREIO", caminhao.cmd_freio_mao, VERMELHO]]
 	var y := c.y - 62.0
+	_painel.draw_style_box(_fundo, Rect2(c.x - raio - 268.0, y - 38.0, 250.0, 190.0))
 	for item: Array in itens:
 		var ligado: bool = item[1]
 		_escrever(item[0], Vector2(c.x - raio - 48.0, y), 25, item[2] if ligado else APAGADO, F_FORTE,

@@ -1,7 +1,7 @@
 extends Node
 ## Tira fotos da pista para revisar o visual.
 ##   godot --path . res://testes/captura.tscn -- pasta nome:ponto:hora:giro:inclina:dist[:sujeira[:avanco]] ...
-## ponto = índice em pista.json; "cab" em dist usa a câmera de cabine. "menu" fotografa o menu.
+## ponto = índice em pista.json (com "+metros" para adiantar); "cab" em dist usa a câmera de cabine. "menu" fotografa o menu.
 
 
 func _ready() -> void:
@@ -9,78 +9,83 @@ func _ready() -> void:
 
 
 func _rodar() -> void:
+	# Sem GPU cada quadro custa segundos: rode com --fixed-fps 10, assim cada quadro
+	# desenhado avança 0,1 s de jogo (12 passos de física) sem mudar o passo da física.
+	Engine.max_physics_steps_per_frame = 60
 	var args := OS.get_cmdline_user_args()
 	var pasta := args[0]
+	var pista: Node3D = null
 	for i in range(1, args.size()):
 		var c := args[i].split(":")
 		if c[0] == "medir":
 			await _medir()
 			continue
 		if c[0] == "menu":
+			if pista:
+				pista.queue_free()
+				pista = null
 			var menu := (load("res://cenas/menu.tscn") as PackedScene).instantiate()
 			add_child(menu)
-			await _foto(pasta + "/menu.png", 30)
+			await _foto(pasta + "/menu.png", 12)
 			menu.queue_free()
 			continue
-		var pista := (load("res://cenas/pista.tscn") as PackedScene).instantiate()
+		if pista == null:
+			pista = _abrir_pista()
 		pista.set("hora", int(c[2]))
-		add_child(pista)
-		# Para achar o que pesa: ATOLEIRO_SEM="Capim,Arvores,sombra,nevoa,ssr,ssao"
-		var sem := OS.get_environment("ATOLEIRO_SEM").split(",", false)
-		var amb := (pista.get_node("Ambiente") as WorldEnvironment).environment
-		# Reflexo do céu em baixa: calcular em alta sem GPU leva minutos.
-		amb.sky.radiance_size = Sky.RADIANCE_SIZE_32
-		for nome in sem:
-			match nome:
-				"sombra": (pista.get_node("Sol") as DirectionalLight3D).shadow_enabled = false
-				"nevoa": amb.volumetric_fog_enabled = false
-				"ssr": amb.ssr_enabled = false
-				"ssao": amb.ssao_enabled = false
-				_: (pista.get_node(nome) as Node3D).hide()
+		pista.call("_aplicar_hora")
 		var caminhao := pista.get_node("Caminhao") as Caminhao
-		caminhao.jogador = false
-		pista.call("_ir_para", int(c[1]))
+		# "2+15" = ponto 2, 15 m adiante.
+		var onde := c[1].split("+")
+		pista.call("_ir_para", int(onde[0]))
+		if onde.size() > 1:
+			var t := caminhao.global_transform
+			t.origin -= t.basis.z * float(onde[1])
+			t.origin.y = (pista.get_node("Terreno") as Terreno).altura(t.origin.x, t.origin.z) + 0.1
+			caminhao.reposicionar(t)
+			(pista.get_node("Camera") as CameraJogo).encaixar()
+		caminhao.cmd_acelerar = 0.0
+		caminhao.sujeira = float(c[6]) if c.size() > 6 else 0.0
+		caminhao.molhado = caminhao.sujeira
 		var camera := pista.get_node("Camera") as CameraJogo
-		if c.size() > 6:
-			caminhao.sujeira = float(c[6])
-			caminhao.molhado = float(c[6])
-		if c.size() > 7:
+		camera.cabine = c[5] == "cab"
+		if not camera.cabine:
+			camera.set("_distancia", float(c[5]))
+			camera.set("_dist_real", float(c[5]))
+		(pista.get_node("Debug") as PainelDebug).mostrar(c.size() > 8)
+		var quadros := 5
+		if c.size() > 7 and float(c[7]) > 0.0:
 			caminhao.transmissao.quatro_por_quatro = true
 			caminhao.transmissao.bloqueio = true
 			caminhao.cmd_acelerar = 0.8
-			RenderingServer.render_loop_enabled = false
-			for k in int(float(c[7]) * 120.0):
-				await get_tree().physics_frame
+			quadros = maxi(5, int(float(c[7]) * 10.0))
 		camera.set("_giro", caminhao.global_rotation.y + deg_to_rad(float(c[3])))
 		camera.set("_inclina", deg_to_rad(float(c[4])))
 		camera.set("_parado", -100.0)
-		if c[5] == "cab":
-			camera.cabine = true
-		else:
-			camera.set("_distancia", float(c[5]))
-			camera.set("_dist_real", float(c[5]))
-		if c.size() > 8:
-			(pista.get_node("Debug") as PainelDebug).mostrar(true)
-		await _foto("%s/%s.png" % [pasta, c[0]], 60)
-		pista.queue_free()
-		await get_tree().process_frame
+		await _foto("%s/%s.png" % [pasta, c[0]], quadros)
 	get_tree().quit()
 
 
+func _abrir_pista() -> Node3D:
+	var pista := (load("res://cenas/pista.tscn") as PackedScene).instantiate() as Node3D
+	add_child(pista)
+	var amb := (pista.get_node("Ambiente") as WorldEnvironment).environment
+	# Reflexo do céu em baixa: calcular em alta sem GPU leva minutos.
+	amb.sky.radiance_size = Sky.RADIANCE_SIZE_32
+	(pista.get_node("Caminhao") as Caminhao).jogador = false
+	# Para achar o que pesa: ATOLEIRO_SEM="Capim,Arvores,sombra,nevoa,ssr,ssao"
+	for nome in OS.get_environment("ATOLEIRO_SEM").split(",", false):
+		match nome:
+			"sombra": (pista.get_node("Sol") as DirectionalLight3D).shadow_enabled = false
+			"nevoa": amb.volumetric_fog_enabled = false
+			"ssr": amb.ssr_enabled = false
+			"ssao": amb.ssao_enabled = false
+			_: (pista.get_node(nome) as Node3D).hide()
+	return pista
+
+
 func _foto(arquivo: String, quadros: int) -> void:
-	# Simula sem desenhar e só desenha os últimos quadros: sem GPU cada um custa segundos.
-	# Precisa de --fixed-fps 60. Partículas só avançam em quadro desenhado (ATOLEIRO_QUADROS maior).
-	RenderingServer.render_loop_enabled = false
 	for k in quadros:
-		await get_tree().process_frame
-	RenderingServer.render_loop_enabled = true
-	var finais := int(OS.get_environment("ATOLEIRO_QUADROS")) if OS.has_environment("ATOLEIRO_QUADROS") else 3
-	for k in finais:
 		await RenderingServer.frame_post_draw
-		print("quadro ", Time.get_ticks_msec())
-		if OS.has_environment("ATOLEIRO_TEMPO"):
-			print("quadro %d em %d ms" % [k, Time.get_ticks_msec()])
-	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(arquivo)
 	print("foto %s (%d s)" % [arquivo, Time.get_ticks_msec() / 1000])
 

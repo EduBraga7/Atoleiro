@@ -163,7 +163,7 @@ void fragment() {
 
 	// Água parada nos pontos baixos da lama.
 	float fundo = 1.0 - relevo;
-	float poca = m * smoothstep(0.50, 0.68, fundo * 0.62 + nuvem(p * 0.55 + 3.0) * 0.62 + (ctrl.g - 0.3) * 0.18)
+	float poca = m * smoothstep(0.61, 0.76, fundo * 0.62 + nuvem(p * 0.55 + 3.0) * 0.62 + (ctrl.g - 0.3) * 0.18)
 		* smoothstep(0.93, 0.985, n.y);
 	vec2 nd = det.rg * forca_normal * (1.0 - poca * 0.96);
 	rug = mix(rug, 0.03, poca);

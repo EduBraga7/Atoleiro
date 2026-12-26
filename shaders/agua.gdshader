@@ -32,6 +32,9 @@ void fragment() {
 	float e = 0.06;
 	float h = onda(p);
 	vec2 inclina = vec2(onda(p + vec2(e, 0.0)) - h, onda(p + vec2(0.0, e)) - h) / e * 0.11;
+	// Ao longe a onda é menor que o pixel: achata e passa para a rugosidade, senão cintila.
+	float longe = smoothstep(8.0, 70.0, -VERTEX.z);
+	inclina *= mix(1.0, 0.18, longe);
 	vec3 n = normalize(vec3(-inclina.x, 1.0, -inclina.y));
 
 	vec2 uv = SCREEN_UV + n.xz * 0.045;
@@ -49,7 +52,7 @@ void fragment() {
 	float turvo = 1.0 - exp(-fundo * 1.9);
 	vec3 atras = textureLod(tela, uv, turvo * 2.5).rgb;
 	vec3 agua = mix(cor_rasa, cor_funda, smoothstep(0.2, 2.2, fundo));
-	float beira = smoothstep(0.22, 0.0, reta) * smoothstep(0.45, 0.62, nuvem(p * 6.0 - corrente * TIME * 1.6));
+	float beira = (1.0 - longe) * smoothstep(0.16, 0.0, reta) * smoothstep(0.45, 0.62, nuvem(p * 6.0 - corrente * TIME * 1.6));
 	float d = distance(p, caminhao.xz);
 	float espuma = clamp(beira * 0.5 + agito * smoothstep(5.0, 1.5, d) * smoothstep(0.5, 0.68, nuvem(p * 4.0 - corrente * TIME)), 0.0, 1.0);
 
@@ -57,7 +60,7 @@ void fragment() {
 	ALBEDO = mix(agua * turvo, vec3(0.62, 0.55, 0.46), espuma);
 	EMISSION = atras * (1.0 - turvo) * (1.0 - espuma) * vec3(0.92, 0.86, 0.78);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	ROUGHNESS = mix(0.05, 0.6, espuma);
+	ROUGHNESS = mix(mix(0.05, 0.16, longe), 0.6, espuma);
 	SPECULAR = 0.5;
 	ALPHA = smoothstep(0.0, 0.04, reta);
 }

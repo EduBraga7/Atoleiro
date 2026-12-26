@@ -23,6 +23,13 @@ void fragment() {
 	vec4 t = texture(folhas, UV);
 	float mip = max(length(dFdx(UV)), length(dFdy(UV))) * 1024.0;
 	ALPHA = t.a * (1.0 + clamp(log2(max(mip, 1.0)), 0.0, 5.0) * 0.28);
+	// Folha entre a lente e o caminhão atrapalha dirigir: desmancha perto da câmera.
+	float perto = smoothstep(2.5, 5.5, -VERTEX.z);
+	if (!IN_SHADOW_PASS && perto < 0.999) {
+		if (sorteio(floor(FRAGCOORD.xy)) >= perto) {
+			discard;
+		}
+	}
 	ALPHA_SCISSOR_THRESHOLD = 0.45;
 	ALPHA_ANTIALIASING_EDGE = 0.3;
 	ALPHA_TEXTURE_COORDINATE = UV * vec2(1024.0);

@@ -154,8 +154,8 @@ def grama():
     alt = Image.fromarray((base * 60).astype("u1")).resize((N * E, N * E))
     di, da = ImageDraw.Draw(im), ImageDraw.Draw(alt)
     cores = [(74, 88, 34), (92, 106, 42), (58, 74, 28), (122, 118, 58), (148, 126, 74), (106, 78, 44)]
-    pesos = [0.27, 0.25, 0.2, 0.13, 0.1, 0.05]
-    total = 15000
+    pesos = [0.31, 0.28, 0.24, 0.09, 0.05, 0.03]
+    total = 21000
     for k in range(total):
         x, y, a = *g.random(2) * N * E, g.random() * math.tau
         L, w = g.uniform(28, 85) * E, g.uniform(1.6, 3.6) * E
