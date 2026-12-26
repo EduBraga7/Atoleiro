@@ -1,0 +1,17 @@
+# Origem dos assets
+
+Tudo que está no jogo é próprio (gerado pelos scripts de `ferramentas/`) ou tem licença livre.
+
+| Asset | Origem | Licença |
+|---|---|---|
+| `assets/modelos/caminhao.glb` | próprio, `ferramentas/gerar_caminhao.py` | do projeto |
+| `assets/modelos/pedras.glb` | próprio, `ferramentas/gerar_pedras.py` | do projeto |
+| `assets/modelos/arvores.glb` | próprio, `ferramentas/gerar_arvores.py` | do projeto |
+| `assets/texturas/filete.png`, `folhas.png`, `nuvem.png`, `assets/icone.png` | próprio, `ferramentas/gerar_pinturas.py` | do projeto |
+| `assets/texturas/pisos/*` | próprio, `ferramentas/gerar_pisos.py` | do projeto |
+| `assets/sons/*` | próprio, sintetizado por `ferramentas/gerar_sons.py` (sem gravação) | do projeto |
+| `assets/terreno/pista/*` | próprio, `ferramentas/gerar_pista.py` | do projeto |
+| `assets/fontes/alfa_slab_one.woff2` | Alfa Slab One, JM Solé, via `@fontsource/alfa-slab-one` 6.0.0 | SIL OFL 1.1 |
+| `assets/fontes/barlow_condensed_*.woff2` | Barlow Condensed, Tribby Type Co., via `@fontsource/barlow-condensed` 6.0.0 | SIL OFL 1.1 |
+
+O caminhão "Tropeiro 1400" é fictício e não reproduz modelo nem marca real.

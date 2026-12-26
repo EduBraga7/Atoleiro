@@ -1,0 +1,179 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/mundo/pista.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/mundo/terreno.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/mundo/pedras.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/mundo/arvores.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/mundo/horizonte.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/mundo/capim.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/caminhao/camera_jogo.gd" id="7"]
+[ext_resource type="Script" path="res://scripts/interface/hud.gd" id="8"]
+[ext_resource type="Script" path="res://scripts/interface/painel_debug.gd" id="9"]
+[ext_resource type="Script" path="res://scripts/interface/menu_pausa.gd" id="10"]
+[ext_resource type="PackedScene" path="res://cenas/caminhao.tscn" id="11"]
+[ext_resource type="Shader" path="res://shaders/terreno.gdshader" id="12"]
+[ext_resource type="Shader" path="res://shaders/pedra.gdshader" id="13"]
+[ext_resource type="Shader" path="res://shaders/agua.gdshader" id="14"]
+[ext_resource type="Shader" path="res://shaders/horizonte.gdshader" id="15"]
+[ext_resource type="Shader" path="res://shaders/capim.gdshader" id="16"]
+[ext_resource type="Shader" path="res://shaders/folha.gdshader" id="17"]
+[ext_resource type="Shader" path="res://shaders/casca.gdshader" id="18"]
+[ext_resource type="Shader" path="res://shaders/ceu.gdshader" id="19"]
+[ext_resource type="Texture2D" path="res://assets/texturas/folhas.png" id="20"]
+[ext_resource type="AudioStream" path="res://assets/sons/ambiente.wav" id="21"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/terra_cor.png" id="22"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/terra_det.png" id="23"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/lama_cor.png" id="24"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/lama_det.png" id="25"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/pedra_cor.png" id="26"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/pedra_det.png" id="27"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/asfalto_cor.png" id="28"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/asfalto_det.png" id="29"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/grama_cor.png" id="30"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/grama_det.png" id="31"]
+
+[sub_resource type="ShaderMaterial" id="terreno"]
+shader = ExtResource("12")
+shader_parameter/terra_cor = ExtResource("22")
+shader_parameter/terra_det = ExtResource("23")
+shader_parameter/lama_cor = ExtResource("24")
+shader_parameter/lama_det = ExtResource("25")
+shader_parameter/pedra_cor = ExtResource("26")
+shader_parameter/pedra_det = ExtResource("27")
+shader_parameter/asfalto_cor = ExtResource("28")
+shader_parameter/asfalto_det = ExtResource("29")
+shader_parameter/grama_cor = ExtResource("30")
+shader_parameter/grama_det = ExtResource("31")
+
+[sub_resource type="ShaderMaterial" id="pedra"]
+shader = ExtResource("13")
+shader_parameter/pedra_cor = ExtResource("26")
+shader_parameter/pedra_det = ExtResource("27")
+
+[sub_resource type="ShaderMaterial" id="agua"]
+render_priority = 1
+shader = ExtResource("14")
+
+[sub_resource type="ShaderMaterial" id="mata"]
+shader = ExtResource("15")
+
+[sub_resource type="ShaderMaterial" id="capim"]
+shader = ExtResource("16")
+
+[sub_resource type="ShaderMaterial" id="folha"]
+shader = ExtResource("17")
+shader_parameter/folhas = ExtResource("20")
+
+[sub_resource type="ShaderMaterial" id="casca"]
+shader = ExtResource("18")
+
+[sub_resource type="PlaneMesh" id="plano"]
+size = Vector2(256, 256)
+
+[sub_resource type="ShaderMaterial" id="ceu"]
+shader = ExtResource("19")
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("ceu")
+radiance_size = 2
+
+[sub_resource type="Environment" id="amb"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+ambient_light_sky_contribution = 1.0
+ambient_light_energy = 1.0
+reflected_light_source = 2
+tonemap_mode = 4
+tonemap_exposure = 1.05
+tonemap_white = 6.0
+ssr_enabled = true
+ssr_max_steps = 48
+ssao_enabled = true
+ssao_radius = 1.4
+ssao_intensity = 2.2
+glow_enabled = true
+glow_intensity = 0.35
+glow_bloom = 0.02
+glow_hdr_threshold = 1.3
+fog_enabled = true
+fog_light_color = Color(0.66, 0.70, 0.71, 1)
+fog_sun_scatter = 0.18
+fog_density = 0.0045
+fog_aerial_perspective = 0.55
+fog_sky_affect = 0.25
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.011
+volumetric_fog_albedo = Color(0.92, 0.94, 0.94, 1)
+volumetric_fog_length = 90.0
+volumetric_fog_anisotropy = 0.55
+volumetric_fog_ambient_inject = 0.15
+adjustment_enabled = true
+adjustment_contrast = 1.06
+adjustment_saturation = 1.12
+
+[node name="Pista" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Sol" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.8, 0.6, 0, -0.6, 0.8, 0, 40, 0)
+shadow_enabled = true
+light_angular_distance = 0.5
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 140.0
+directional_shadow_split_1 = 0.07
+directional_shadow_split_2 = 0.2
+directional_shadow_split_3 = 0.5
+shadow_bias = 0.04
+shadow_normal_bias = 1.2
+
+[node name="Ambiente" type="WorldEnvironment" parent="."]
+environment = SubResource("amb")
+
+[node name="Terreno" type="StaticBody3D" parent="."]
+script = ExtResource("2")
+material = SubResource("terreno")
+
+[node name="Pedras" type="StaticBody3D" parent="."]
+script = ExtResource("3")
+material = SubResource("pedra")
+
+[node name="Arvores" type="StaticBody3D" parent="."]
+script = ExtResource("4")
+material_casca = SubResource("casca")
+material_folha = SubResource("folha")
+
+[node name="Horizonte" type="MeshInstance3D" parent="."]
+script = ExtResource("5")
+material_mata = SubResource("mata")
+
+[node name="Capim" type="MultiMeshInstance3D" parent="."]
+material_override = SubResource("capim")
+script = ExtResource("6")
+
+[node name="Agua" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
+cast_shadow = 0
+mesh = SubResource("plano")
+material_override = SubResource("agua")
+
+[node name="Caminhao" parent="." instance=ExtResource("11")]
+
+[node name="Camera" type="Camera3D" parent="."]
+current = true
+script = ExtResource("7")
+
+[node name="Hud" type="CanvasLayer" parent="."]
+script = ExtResource("8")
+
+[node name="Debug" type="CanvasLayer" parent="."]
+script = ExtResource("9")
+
+[node name="Pausa" type="CanvasLayer" parent="."]
+script = ExtResource("10")
+
+[node name="SomAmbiente" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("21")
+volume_db = -14.0
+
+[connection signal="voltar_ponto" from="Pausa" to="." method="voltar_ao_ultimo"]

@@ -1,0 +1,7 @@
+.godot/
+*.tmp
+export/
+build/
+__pycache__/
+*.blend1
+override.cfg

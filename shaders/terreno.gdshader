@@ -1,0 +1,181 @@
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+
+#include "res://shaders/comum.gdshaderinc"
+
+uniform sampler2D mapa_altura : filter_linear, repeat_disable;
+uniform sampler2D mapa_controle : filter_linear, repeat_disable;
+uniform float lado_metros = 256.0;
+uniform float lado_amostras = 1024.0;
+uniform vec2 centro;
+
+// Cada piso: "cor" traz a altura no alfa; "det" traz normal (rg), rugosidade (b) e oclusão (a).
+group_uniforms texturas;
+uniform sampler2D terra_cor : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D terra_det : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D lama_cor : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D lama_det : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D pedra_cor : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D pedra_det : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D asfalto_cor : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D asfalto_det : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grama_cor : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grama_det : filter_linear_mipmap_anisotropic, repeat_enable;
+group_uniforms aparencia;
+uniform float nivel_agua = -1.0;
+uniform float umidade : hint_range(0.0, 1.0) = 0.35;
+uniform float forca_normal : hint_range(0.0, 3.0) = 1.2;
+
+varying vec3 mundo;
+
+vec2 uv_mapa(vec2 p) {
+	// Centro da amostra i em (i + 0,5) / N.
+	return (p / (lado_metros / lado_amostras) + lado_amostras * 0.5) / lado_amostras;
+}
+
+float altura(vec2 p) {
+	return textureLod(mapa_altura, uv_mapa(p), 0.0).r;
+}
+
+void vertex() {
+	float c = UV.x;
+	float borda = UV.y;
+	vec2 origem = MODEL_MATRIX[3].xz;
+	vec2 p = VERTEX.xz + origem;
+	float d = max(abs(p.x - centro.x), abs(p.y - centro.y));
+	// O foco pode estar a até 4 m do centro da malha: termina de fundir antes da borda.
+	float fim = borda - 4.0 - 2.0 * c;
+	float funde = clamp((d - fim * 0.6) / (fim * 0.4), 0.0, 1.0);
+	vec2 impar = fract(VERTEX.xz / (2.0 * c)) * 2.0;
+	p -= impar * c * funde;
+	float limite = lado_metros * 0.5 - 0.25;
+	p = clamp(p, vec2(-limite), vec2(limite));
+	float h = altura(p);
+	VERTEX = vec3(p.x - origem.x, h, p.y - origem.y);
+	mundo = vec3(p.x, h, p.y);
+	float e = 0.25;
+	NORMAL = normalize(vec3(altura(p - vec2(e, 0.0)) - altura(p + vec2(e, 0.0)), 2.0 * e,
+		altura(p - vec2(0.0, e)) - altura(p + vec2(0.0, e))));
+}
+
+struct Piso {
+	vec4 cor;
+	vec4 det;
+};
+
+const mat2 GIRO = mat2(vec2(0.819, 0.574), vec2(-0.574, 0.819));
+
+// Duas leituras giradas, trocadas por ruído: some a repetição da textura. Fora da faixa de
+// transição só uma delas é lida. Gradiente explícito porque a chamada fica dentro de if.
+Piso ler(sampler2D t_cor, sampler2D t_det, vec2 uv, vec2 gx, vec2 gy, float troca) {
+	Piso s;
+	s.cor = vec4(0.0);
+	s.det = vec4(0.0);
+	if (troca < 0.999) {
+		vec4 d = textureGrad(t_det, uv, gx, gy);
+		s.cor = textureGrad(t_cor, uv, gx, gy) * (1.0 - troca);
+		s.det = vec4(d.rg * 2.0 - 1.0, d.ba) * (1.0 - troca);
+	}
+	if (troca > 0.001) {
+		vec2 uv2 = GIRO * uv * 0.73 + vec2(0.37, 0.11);
+		vec2 gx2 = GIRO * gx * 0.73;
+		vec2 gy2 = GIRO * gy * 0.73;
+		vec4 d = textureGrad(t_det, uv2, gx2, gy2);
+		s.cor += textureGrad(t_cor, uv2, gx2, gy2) * troca;
+		// Desfaz a rotação da normal.
+		s.det += vec4(transpose(GIRO) * (d.rg * 2.0 - 1.0), d.ba) * troca;
+	}
+	return s;
+}
+
+void fragment() {
+	vec2 p = mundo.xz;
+	float e = 0.25;
+	vec3 n = normalize(vec3(altura(p - vec2(e, 0.0)) - altura(p + vec2(e, 0.0)), 2.0 * e,
+		altura(p - vec2(0.0, e)) - altura(p + vec2(0.0, e))));
+	vec4 ctrl = texture(mapa_controle, uv_mapa(p));
+	float macro = nuvem(p * 0.045);
+	float medio = nuvem(p * 0.31 + 11.0);
+	float troca = smoothstep(0.42, 0.52, nuvem(p * 0.17 + 5.0));
+	vec2 gx = dFdx(p);
+	vec2 gy = dFdy(p);
+
+	float p_lama = smoothstep(0.02, 0.32, ctrl.g + (medio - 0.5) * 0.12);
+	float p_terra = max(0.0, 1.0 - ctrl.r - ctrl.b - ctrl.a);
+	vec4 pesos = vec4(p_terra, ctrl.b, ctrl.r, ctrl.a);
+	Piso terra;
+	Piso lama;
+	Piso asfalto;
+	Piso grama;
+	Piso pedra;
+	terra.cor = vec4(0.0);
+	terra.det = vec4(0.0);
+	lama = terra;
+	asfalto = terra;
+	grama = terra;
+	pedra = terra;
+	if (pesos.x > 0.01 || pesos.z > 0.01) {
+		terra = ler(terra_cor, terra_det, p / 2.6, gx / 2.6, gy / 2.6, troca);
+	}
+	if (p_lama > 0.01) {
+		lama = ler(lama_cor, lama_det, p / 2.4, gx / 2.4, gy / 2.4, troca);
+	}
+	if (pesos.z > 0.01) {
+		asfalto = ler(asfalto_cor, asfalto_det, p / 2.2, gx / 2.2, gy / 2.2, troca);
+	}
+	if (pesos.w > 0.01) {
+		grama = ler(grama_cor, grama_det, p / 2.2, gx / 2.2, gy / 2.2, troca);
+	}
+	if (pesos.y > 0.01) {
+		// Em barranco projeta pelo lado mais inclinado, para a pedra não esticar.
+		vec3 w = abs(n);
+		vec2 uv_pedra = w.y > 0.72 ? p : (w.x > w.z ? mundo.zy : mundo.xy);
+		vec2 gpx = w.y > 0.72 ? gx : (w.x > w.z ? dFdx(mundo.zy) : dFdx(mundo.xy));
+		vec2 gpy = w.y > 0.72 ? gy : (w.x > w.z ? dFdy(mundo.zy) : dFdy(mundo.xy));
+		pedra = ler(pedra_cor, pedra_det, uv_pedra / 3.0, gpx / 3.0, gpy / 3.0, troca);
+	}
+
+	// Mistura pela altura do material: o cascalho aparece entre a lama, não em degradê.
+	vec4 alturas = vec4(terra.cor.a, pedra.cor.a, asfalto.cor.a, grama.cor.a);
+	vec4 v = pesos * (0.35 + alturas) + pesos * 0.4;
+	float teto = max(max(v.x, v.y), max(v.z, v.w));
+	v = max(v - teto + 0.22, 0.0) * step(0.001, pesos);
+	v /= dot(v, vec4(1.0));
+
+	vec3 cor = terra.cor.rgb * v.x + pedra.cor.rgb * v.y + asfalto.cor.rgb * v.z + grama.cor.rgb * v.w;
+	vec4 det = terra.det * v.x + pedra.det * v.y + asfalto.det * v.z + grama.det * v.w;
+	float relevo = dot(alturas, v);
+	// Terra vermelha suja a beira do asfalto e o pé do capim.
+	cor = mix(cor, terra.cor.rgb * 0.85, v.z * smoothstep(0.52, 0.72, macro * 0.6 + medio * 0.45) * 0.75);
+
+	float m = smoothstep(0.25, 0.75, p_lama * 1.35 - relevo * 0.35);
+	cor = mix(cor, lama.cor.rgb, m);
+	det = mix(det, lama.det, m);
+	relevo = mix(relevo, lama.cor.a, m);
+
+	cor *= mix(0.78, 1.18, macro) * mix(0.93, 1.07, medio);
+
+	// Umidade: escurece e alisa. Junto da água e na lama, encharca.
+	float beira = smoothstep(0.55, 0.0, mundo.y - nivel_agua);
+	float molhado = clamp(umidade * (0.35 + 0.9 * (1.0 - relevo)) + beira + m * 0.75, 0.0, 1.0) * (1.0 - v.w * 0.5);
+	cor *= mix(1.0, 0.52, molhado * (1.0 - v.z * 0.4));
+	float rug = clamp(mix(det.b, det.b * 0.38, molhado), 0.05, 1.0);
+
+	// Água parada nos pontos baixos da lama.
+	float fundo = 1.0 - relevo;
+	float poca = m * smoothstep(0.50, 0.68, fundo * 0.62 + nuvem(p * 0.55 + 3.0) * 0.62 + (ctrl.g - 0.3) * 0.18)
+		* smoothstep(0.93, 0.985, n.y);
+	vec2 nd = det.rg * forca_normal * (1.0 - poca * 0.96);
+	rug = mix(rug, 0.03, poca);
+	cor = mix(cor, cor * 0.45 + vec3(0.012, 0.006, 0.003), poca);
+
+	vec3 tx = normalize(vec3(n.y, -n.x, 0.0));
+	vec3 tz = normalize(cross(tx, n));
+	vec3 nn = normalize(mix(n, vec3(0.0, 1.0, 0.0), poca * 0.85) + tx * nd.x + tz * -nd.y);
+	NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
+	ALBEDO = cor;
+	ROUGHNESS = rug;
+	SPECULAR = mix(0.45, 0.6, poca);
+	AO = mix(det.a, 1.0, poca);
+	AO_LIGHT_AFFECT = 0.25;
+}

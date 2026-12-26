@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Sintetiza todos os sons do jogo (nenhuma gravação). Uso: python3 ferramentas/gerar_sons.py"""
+import wave
+from pathlib import Path
+
+import numpy as np
+from scipy.signal import butter, fftconvolve, sosfilt
+
+FS = 32000
+SAIDA = Path(__file__).resolve().parent.parent / "assets/sons"
+SAIDA.mkdir(parents=True, exist_ok=True)
+rng = np.random.default_rng(3)
+
+
+def gravar(nome, x, pico=0.85):
+    x = np.asarray(x, float)
+    x = x - x.mean()
+    x = x / (np.abs(x).max() + 1e-9) * pico
+    with wave.open(str(SAIDA / f"{nome}.wav"), "wb") as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(FS)
+        w.writeframes((x * 32767).astype("<i2").tobytes())
+
+
+def banda(x, a, b, ordem=2):
+    if a <= 0:
+        s = butter(ordem, b, "low", fs=FS, output="sos")
+    elif b >= FS / 2:
+        s = butter(ordem, a, "high", fs=FS, output="sos")
+    else:
+        s = butter(ordem, (a, b), "band", fs=FS, output="sos")
+    return sosfilt(s, x)
+
+
+def laco(x, cruz=0.25):
+    """Emenda o fim no começo com potência constante."""
+    n = int(cruz * FS)
+    r = np.sqrt(np.linspace(0, 1, n))
+    y = x[:-n].copy()
+    y[:n] = y[:n] * r + x[-n:] * r[::-1]
+    return y
+
+
+def ressoa(f, q, dur):
+    t = np.arange(int(dur * FS)) / FS
+    return np.sin(2 * np.pi * f * t) * np.exp(-np.pi * f / q * t)
+
+
+def motor(rpm, carga):
+    """Diesel 6 cilindros, 4 tempos: 3 explosões por volta. Laço em ciclos inteiros."""
+    ciclo = 120.0 / rpm
+    ciclos = int(np.ceil(2.4 / ciclo))
+    n = int(round(ciclos * ciclo * FS))
+    imp_grave, imp_seco, imp_agudo = np.zeros(n), np.zeros(n), np.zeros(n)
+    desigual = 1 + np.array([0.10, -0.07, 0.03, -0.12, 0.08, -0.02])
+    atraso = np.array([0, 0.012, -0.008, 0.006, -0.012, 0.004])
+    for c in range(ciclos):
+        for k in range(6):
+            pos = int(((c + (k + atraso[k]) / 6) * ciclo) * FS) % n
+            g = desigual[k] * (1 + 0.05 * rng.standard_normal())
+            imp_grave[pos] += g
+            imp_seco[pos] += g * (1 + 0.15 * rng.standard_normal())
+            m = int(0.006 * FS)
+            i = (pos + np.arange(m)) % n
+            imp_agudo[i] += g * rng.standard_normal(m) * np.exp(-np.arange(m) / (0.0016 * FS))
+    e = 1.0 if carga else 0.0
+    corpo = sum(a * ressoa(f, q, 0.35)[:int(0.35 * FS)] for f, q, a in
+                ((58, 3.0, 1.0), (96, 3.5, 0.9 + 0.4 * e), (168, 4, 0.5 + 0.5 * e), (265, 5, 0.22 + 0.4 * e)))
+    bloco = sum(a * ressoa(f, q, 0.12) for f, q, a in
+                ((520, 6, 0.5), (910, 7, 0.4), (1480, 8, 0.28), (2300, 9, 0.16)))
+
+    def circ(x, h):
+        return np.real(np.fft.ifft(np.fft.fft(x) * np.fft.fft(h, n)))
+    y = circ(imp_grave, corpo) * (0.75 + 0.55 * e)
+    y = y / np.abs(y).max()
+    s = circ(imp_seco, bloco)
+    y += s / np.abs(s).max() * (0.30 - 0.06 * e)
+    a = circ(imp_agudo, ressoa(3100, 2.0, 0.02))
+    y += a / np.abs(a).max() * (0.16 if not carga else 0.12)
+    # Ar da admissão e turbina: ruído que respira com as explosões.
+    env = circ(imp_grave, np.exp(-np.arange(int(0.05 * FS)) / (0.012 * FS)))
+    ar = np.real(np.fft.ifft(np.fft.fft(rng.standard_normal(n)) *
+                             np.exp(-((np.abs(np.fft.fftfreq(n, 1 / FS)) - 700) / 600) ** 2)))
+    y += ar / np.abs(ar).max() * env / env.max() * (0.10 + 0.30 * e)
+    if carga:  # saturação: motor forçando "rasga"
+        y = np.tanh(y * 1.9) / np.tanh(1.9)
+    return y
+
+
+for r in (650, 1000, 1450, 1950, 2500):
+    gravar(f"motor_{r}_leve", motor(r, False), 0.6)
+    gravar(f"motor_{r}_forca", motor(r, True), 0.9)
+
+
+def ruido(d):
+    return rng.standard_normal(int(d * FS))
+
+
+def graos(d, por_s, f0, f1, dur=(0.01, 0.04), forma=2.0):
+    """Nuvem de estalos ressonantes: pedrinha, barro, gota."""
+    y = np.zeros(int(d * FS) + FS)
+    for _ in range(int(d * por_s)):
+        p, l = rng.integers(0, int(d * FS)), int(rng.uniform(*dur) * FS)
+        t = np.arange(l) / FS
+        f = np.exp(rng.uniform(np.log(f0), np.log(f1)))
+        g = rng.random() ** forma
+        y[p:p + l] += g * np.sin(2 * np.pi * f * t * (1 + rng.uniform(-3, 6) * t) + rng.uniform(0, 6.28)) \
+            * np.hanning(l) ** 0.5 * np.exp(-t / (l / FS / 3))
+    return y[:int(d * FS)]
+
+
+# Lama: massa grave que borbulha + estalos de sucção
+b = banda(ruido(4.3), 60, 420) * (0.6 + 0.4 * banda(ruido(4.3), 0, 9) / 0.03)
+gravar("lama", laco(np.tanh(b / b.std() * 0.5) + 1.3 * graos(4.3, 95, 130, 900, (0.02, 0.09))
+                    + 0.35 * banda(ruido(4.3), 900, 3200)))
+# Rolagem em terra e cascalho
+gravar("terra", laco(banda(ruido(4.3), 50, 260) * 2.2 + 0.8 * graos(4.3, 260, 700, 4200, (0.003, 0.014), 3)
+                     + 0.3 * banda(ruido(4.3), 500, 2500)))
+# Asfalto: zumbido de pneu de garra
+t = np.arange(int(4.3 * FS)) / FS
+gravar("asfalto", laco(banda(ruido(4.3), 80, 700) * (1 + 0.5 * np.sin(2 * np.pi * 86 * t))
+                       + 0.25 * banda(ruido(4.3), 700, 2400)))
+# Pneu cantando/raspando
+c = sum(banda(ruido(3.3), f * 0.985, f * 1.015) * a for f, a in ((640, 1), (980, 0.7), (1310, 0.4)))
+gravar("derrapagem", laco(c / c.std() * 0.6 + 0.5 * banda(ruido(3.3), 250, 1500)))
+# Água
+gravar("agua", laco(banda(ruido(4.3), 250, 1800) * (0.7 + 6 * np.abs(banda(ruido(4.3), 0, 5)))
+                    + 1.2 * graos(4.3, 170, 350, 2600, (0.012, 0.06))))
+
+
+def batida(f, q, d, sujo=0.3):
+    y = sum(a * np.pad(ressoa(f * m, q, d), (0, 0)) for m, a in ((1, 1), (1.7, 0.5), (2.9, 0.25)))
+    m = int(0.012 * FS)
+    y[:m] += sujo * ruido(0.012)[:m] * np.linspace(1, 0, m)
+    return y
+
+
+for i, f in enumerate((62, 74, 54)):  # molas batendo
+    r = batida(f, 3.2, 0.5) + 0.3 * np.pad(batida(410 + 60 * i, 14, 0.3, 0), (0, int(0.2 * FS)))
+    gravar(f"suspensao_{i}", r)
+for i in range(3):  # rangido de feixe de mola e madeira: atrito prende-e-solta
+    d = 0.5 + 0.15 * i
+    n = int(d * FS)
+    tt = np.linspace(0, 1, n)
+    freq = 34 + 22 * i + 40 * np.sin(np.pi * tt) ** 2
+    fase = np.cumsum(freq) / FS
+    pulso = np.diff(np.floor(fase + 0.15 * banda(ruido(d), 0, 30)[:n]), prepend=0).clip(0, 1)
+    y = fftconvolve(pulso, ressoa(520 + 170 * i, 9, 0.05) + 0.6 * ressoa(1250 + 90 * i, 10, 0.05))[:n]
+    gravar(f"rangido_{i}", y * np.sin(np.pi * tt) ** 0.7, 0.6)
+gravar("engate", np.pad(batida(170, 5, 0.25, 0.9), (0, 2000)) + 0.6 * np.pad(batida(620, 9, 0.12, 0.5), (1500, int(0.13 * FS) + 500))[:int(0.25 * FS) + 2000])
+d = int(0.55 * FS)  # descarga do freio a ar
+gravar("freio_ar", banda(ruido(0.55), 1800, 9000) * np.exp(-np.arange(d) / (0.13 * FS)) * np.minimum(1, np.arange(d) / 200), 0.6)
+gravar("impacto", batida(90, 2.5, 0.6, 1.0) + 0.5 * np.pad(batida(340, 6, 0.4, 0.6), (0, int(0.2 * FS))))
+# Buzina de corneta dupla
+t = np.arange(int(1.5 * FS)) / FS
+bz = sum(np.tanh(3 * np.sin(2 * np.pi * f * t + 0.02 * np.sin(2 * np.pi * 5 * t))) for f in (233.1, 293.7))
+nb = int(round(FS / 233.1 * 200))
+gravar("buzina", laco(banda(bz, 180, 3800), 0.2), 0.7)
+
+# Ambiente: vento na mata, grilos e passarinhos distantes
+D = 16.5
+amb = banda(ruido(D), 120, 900) * (0.5 + 9 * np.abs(banda(ruido(D), 0, 0.5))) * 0.5
+tt = np.arange(int(D * FS)) / FS
+for f, m in ((4300, 17), (5100, 23), (3900, 13)):
+    amb += 0.05 * np.sin(2 * np.pi * f * tt) * np.clip(np.sin(2 * np.pi * m * tt), 0, 1) ** 3 * (0.6 + 0.4 * np.sin(2 * np.pi * tt / D * 2 + m))
+for _ in range(16):
+    p, f, notas = rng.uniform(0.2, D - 2.2), rng.uniform(1900, 3600), rng.integers(2, 6)
+    g = rng.uniform(0.04, 0.16)
+    for k in range(notas):
+        l = int(rng.uniform(0.06, 0.16) * FS)
+        u = np.linspace(0, 1, l)
+        fr = f * (1 + rng.uniform(-0.12, 0.12) + 0.16 * np.sin(np.pi * u) * rng.choice([-1, 1]))
+        i = int((p + k * 0.17) * FS)
+        if i + l < len(amb):
+            amb[i:i + l] += g * np.sin(2 * np.pi * np.cumsum(fr) / FS) * np.hanning(l)
+gravar("ambiente", laco(amb, 0.5), 0.5)
+print("ok", sum(f.stat().st_size for f in SAIDA.glob("*.wav")) // 1024, "KB em", len(list(SAIDA.glob("*.wav"))), "arquivos")

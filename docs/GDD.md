@@ -1,0 +1,78 @@
+# ATOLEIRO — Documento de design (GDD)
+
+**Gênero:** simulação de entregas offroad, 3D, PC · **Motor:** Godot 4.8 (Forward+, Jolt)
+**Frase:** *A entrega é fácil. O difícil é a estrada.*
+
+## 1. Visão
+Você é caminhoneiro autônomo no interior do Brasil. A estrada é de terra vermelha, choveu
+a semana inteira e o vilarejo do outro lado da serra precisa da carga. O adversário não é um
+cronômetro nem outro piloto: é o **peso do caminhão contra o barro**.
+
+**Pilares**
+1. **Peso de verdade** — tudo tem inércia; a pressa atola, tomba e derruba carga.
+2. **O chão é o inimigo** — a lama guarda memória: cada passagem piora ou define a próxima.
+3. **Decisão antes de força** — rota, marcha, tração e guincho resolvem mais que acelerador.
+4. **Brasil do interior** — serra, mata atlântica, terra vermelha, carroceria de madeira pintada.
+
+## 2. Loop
+Pegar a entrega → escolher a rota → vencer a lama → entregar → receber → melhorar o caminhão →
+encarar entregas piores.
+
+| Decisão | Curta e arriscada | Longa e segura |
+|---|---|---|
+| Rota | Vau fundo, lama, inclinação | Mais combustível, mais tempo |
+| Tração | 4x4 + bloqueio: tração, mas curva mal | 4x2: econômico, patina fácil |
+| Marcha | Reduzida: força, lenta | Normal: embalo, risco de cavar |
+
+## 3. Caminhão: Tropeiro 1400
+Bicudo 4x4 fictício, dois eixos, rodado duplo atrás, carroceria de madeira com filetes pintados
+à mão. ~6,2 t vazio, até 5 t de carga.
+
+- **Suspensão** independente por roda (RigidBody3D + shapecast), mola progressiva, amortecedor,
+  batente e barra estabilizadora.
+- **Pneu** por deformação de banda: segura parado na ladeira, escorrega progressivamente.
+- **Transmissão:** diesel, 6 marchas, caixa de transferência (reduzida), 4x4 engatável,
+  bloqueio de diferencial.
+- **Tombar** é possível; o centro de gravidade sobe com a carga.
+
+## 4. Terreno
+| Piso | Aderência | Comportamento |
+|---|---|---|
+| Asfalto | alta | rola solto; perde aderência com barro no pneu |
+| Terra | média | poeira, patina se forçar |
+| Pedra | média-alta | irregular, trabalha a suspensão |
+| Lama | baixa | afunda pelo peso, cava ao patinar, freia o caminhão |
+| Água | baixa | arrasta, lava o barro, afoga o motor se funda |
+
+**Regra da lama:** peso afunda, patinar cava. Quanto mais fundo, maior o arrasto. Parar de
+acelerar é, muitas vezes, a jogada certa.
+
+## 5. Guincho, carga e resgate (etapa 2)
+Guincho com cabo em árvores e ancoragens. Carga é corpo físico: pesa, desloca o centro de
+gravidade, pode cair e ser recolhida. Resgate pago leva à última estrada firme.
+
+## 6. Mundo da primeira versão (etapa 3)
+Um mapa pequeno e caprichado: **Vale do Barreiro**. Vilarejo, serra, mata atlântica, rio raso.
+Três rotas entre a cooperativa e os destinos.
+
+## 7. Entregas e economia (etapa 4)
+| # | Entrega | Peso | Lição |
+|---|---|---|---|
+| 1 | Sacas de café até o vilarejo | 1,5 t | direção e lama rasa |
+| 2 | Telhas para a capela da serra | 3 t | subida, reduzida, carga frágil |
+| 3 | Gerador para o posto isolado | 4,5 t | tudo junto, à noite e com chuva |
+
+Combustível custa dinheiro; resgate também. **Upgrades:** pneu lameiro, motor, guincho.
+
+## 8. Câmera, som e interface
+Externa livre e cabine. HUD mínimo: velocidade, marcha, rotação, tração, combustível. Motor muda
+com o esforço; pneu, lama, suspensão, guincho e chuva têm som próprio.
+
+## 9. Meta técnica
+60 FPS em 1080p em RX 7600 + Ryzen 7 5700X.
+
+## 10. Etapas
+1. **Pista de teste** e caminhão dirigível ← *validar a direção antes de seguir*
+2. Guincho, sulcos e carga
+3. Mapa e visual final
+4. Entregas, dinheiro, upgrades, salvamento
