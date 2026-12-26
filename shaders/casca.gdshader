@@ -3,13 +3,17 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 #include "res://shaders/comum.gdshaderinc"
 
+uniform sampler2D casca_cor : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D casca_det : filter_linear_mipmap_anisotropic, repeat_enable;
+
 void fragment() {
-	float f = nuvem(UV * vec2(14.0, 2.2));
-	float g = nuvem(UV * vec2(5.0, 9.0) + 4.0);
-	vec3 cor = mix(vec3(0.075, 0.055, 0.04), vec3(0.24, 0.19, 0.14), f);
-	ALBEDO = mix(cor, vec3(0.16, 0.19, 0.10), smoothstep(0.5, 0.7, g) * 0.6);
-	NORMAL = normalize(NORMAL + (TANGENT * (f - 0.45) + BINORMAL * (g - 0.45) * 0.4) * 0.9);
-	ROUGHNESS = 0.9;
+	vec4 det = texture(casca_det, UV);
+	float limo = nuvem(UV * vec2(1.5, 0.8) + 4.0);
+	vec3 cor = texture(casca_cor, UV).rgb * mix(0.7, 1.15, nuvem(UV * vec2(3.0, 0.7)));
+	ALBEDO = mix(cor, cor * vec3(0.72, 0.95, 0.55), smoothstep(0.45, 0.7, limo) * 0.7);
+	vec2 n = (det.rg * 2.0 - 1.0) * 1.4;
+	NORMAL = normalize(NORMAL + TANGENT * n.x + BINORMAL * n.y);
+	ROUGHNESS = mix(det.b, 1.0, 0.4);
 	SPECULAR = 0.25;
-	AO = mix(0.5, 1.0, f);
+	AO = det.a;
 }

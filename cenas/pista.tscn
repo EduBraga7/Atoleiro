@@ -31,6 +31,8 @@
 [ext_resource type="Texture2D" path="res://assets/texturas/pisos/asfalto_det.png" id="29"]
 [ext_resource type="Texture2D" path="res://assets/texturas/pisos/grama_cor.png" id="30"]
 [ext_resource type="Texture2D" path="res://assets/texturas/pisos/grama_det.png" id="31"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/casca_cor.png" id="casca_cor"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/casca_det.png" id="casca_det"]
 
 [sub_resource type="ShaderMaterial" id="terreno"]
 shader = ExtResource("12")
@@ -66,6 +68,8 @@ shader_parameter/folhas = ExtResource("20")
 
 [sub_resource type="ShaderMaterial" id="casca"]
 shader = ExtResource("18")
+shader_parameter/casca_cor = ExtResource("casca_cor")
+shader_parameter/casca_det = ExtResource("casca_det")
 
 [sub_resource type="PlaneMesh" id="plano"]
 size = Vector2(256, 256)

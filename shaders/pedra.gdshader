@@ -31,9 +31,9 @@ void fragment() {
 	vec4 dy = texture(pedra_det, uy);
 	vec4 dz = texture(pedra_det, uz);
 	vec3 nn = n;
-	nn += vec3(0.0, dx.g * 2.0 - 1.0, dx.r * 2.0 - 1.0) * w.x;
-	nn += vec3(dy.r * 2.0 - 1.0, 0.0, dy.g * 2.0 - 1.0) * w.y;
-	nn += vec3(dz.r * 2.0 - 1.0, dz.g * 2.0 - 1.0, 0.0) * w.z;
+	nn += vec3(0.0, 1.0 - dx.g * 2.0, dx.r * 2.0 - 1.0) * w.x;
+	nn += vec3(dy.r * 2.0 - 1.0, 0.0, 1.0 - dy.g * 2.0) * w.y;
+	nn += vec3(dz.r * 2.0 - 1.0, 1.0 - dz.g * 2.0, 0.0) * w.z;
 	nn = normalize(nn);
 	vec4 det = dx * w.x + dy * w.y + dz * w.z;
 	float r = nuvem3(mundo * 1.3);
