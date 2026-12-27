@@ -3,6 +3,8 @@ extends Node3D
 ## Som do caminhão. O motor cruza laços por rotação e por esforço; o resto segue a física.
 
 const PASTA := "res://assets/sons/"
+## Barramento dos sons do mundo (default_bus_layout.tres): o prólogo o abaixa para o locutor.
+const MUNDO := &"Mundo"
 const ROTACOES: Array[int] = [650, 1000, 1450, 1950, 2500]
 
 var _caminhao: Caminhao
@@ -103,6 +105,7 @@ func _criar(nome: String, laco: bool, onde: Vector3) -> AudioStreamPlayer3D:
 		som.loop_end = int(som.get_length() * som.mix_rate)
 	var tocador := AudioStreamPlayer3D.new()
 	tocador.stream = som
+	tocador.bus = MUNDO
 	tocador.position = onde
 	tocador.unit_size = 9.0
 	tocador.max_distance = 300.0

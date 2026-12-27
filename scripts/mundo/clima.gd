@@ -72,6 +72,7 @@ func ligar(terreno: Terreno, caminhao: Caminhao, camera: CameraJogo, luzes: Arra
 	for i in 3:
 		var t := AudioStreamPlayer.new()
 		t.stream = load("%strovao_%d.wav" % [SONS, i])
+		t.bus = AudioCaminhao.MUNDO
 		add_child(t)
 		_sons["trovao_%d" % i] = t
 	for p: Array in terreno.dados.get("rio", []):
@@ -231,6 +232,7 @@ func _laco(nome: String, tocador: Node) -> Node:
 	som.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	som.loop_end = int(som.get_length() * som.mix_rate)
 	tocador.set("stream", som)
+	tocador.set("bus", AudioCaminhao.MUNDO)
 	tocador.set("volume_db", -80.0)
 	add_child(tocador)
 	tocador.call("play")

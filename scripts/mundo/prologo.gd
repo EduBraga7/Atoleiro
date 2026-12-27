@@ -72,6 +72,9 @@ var _focar: Callable
 var _cfg := ConfigFile.new()
 var _cortes := {}
 var _falas: Array = []
+## Volume dos sons do jogo na cena (dB), por plano, e quanto a fala os abaixa agora.
+var _mundo := {}
+var _abafa := 0.0
 var _plano := ""
 var _comeco := 0.0
 var _termina := 0.0
@@ -102,6 +105,13 @@ func _init() -> void:
 		_cortes[nome] = float(_cfg.get_value("cortes", nome))
 	for nome in _cfg.get_section_keys("falas"):
 		_falas.append(_cfg.get_value("falas", nome))
+	for nome in _cfg.get_section_keys("mundo"):
+		_mundo[nome] = float(_cfg.get_value("mundo", nome))
+
+
+## Saiu da cena por qualquer caminho: o jogo volta a soar no volume dele.
+func _exit_tree() -> void:
+	_volume_do_mundo(0.0)
 
 
 ## `mudar_hora` recebe o índice da hora; `focar`, o nó em volta do qual o capim e o chão ganham detalhe.
@@ -226,6 +236,8 @@ func _transportar() -> void:
 
 ## Passa por todos os planos com a tela preta, para nenhum corte engasgar montando sombra e textura; depois começa.
 func rodar() -> void:
+	# A tela está preta e os planos passam correndo: nada do que soa agora faz sentido.
+	_volume_do_mundo(-80.0)
 	for nome: String in PLANOS:
 		_abrir_plano(nome)
 		_enquadrar(0.0)
@@ -274,6 +286,7 @@ func avancar(dt: float) -> void:
 		_clima.relampejar(RAIOS[_raio][1])
 		_raio += 1
 	_dica.modulate.a = smoothstep(0.6, 1.2, t) * (1.0 - smoothstep(DICA, DICA + 0.6, t))
+	_abaixar(dt)
 	_legenda.text = ""
 	for fala: Array in _falas:
 		if t >= float(fala[0]) and t < float(fala[0]) + _duracao(fala[1]):
@@ -281,6 +294,21 @@ func avancar(dt: float) -> void:
 	if t > titulo + 0.6 and not _fechou and not parado:
 		_fechou = true
 		acabou.emit()
+
+
+## O locutor manda: motor, chuva e água descem antes de ele abrir a boca e voltam quando acaba.
+func _abaixar(dt: float) -> void:
+	var fala := 0.0
+	for f: Array in _falas:
+		if instante >= float(f[0]) - (_mundo["antes"] as float) and instante < float(f[0]) + _duracao(f[1]):
+			fala = _mundo["fala"]
+	_abafa = lerpf(_abafa, fala, 1.0 - exp(-(_mundo["rapidez"] as float) * dt))
+	# O volume do plano muda seco, junto com o corte: suave, o motor da cabine estouraria no primeiro instante.
+	_volume_do_mundo((_mundo.get(_plano, 0.0) as float) + _abafa)
+
+
+func _volume_do_mundo(db: float) -> void:
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(AudioCaminhao.MUNDO), db)
 
 
 ## Tempo de leitura da legenda: o da fala, com folga para quem lê devagar.
@@ -456,6 +484,7 @@ func descobrir() -> void:
 	var t := create_tween().set_parallel()
 	t.tween_property(_preto, "color:a", 0.0, 1.4).set_trans(Tween.TRANS_SINE)
 	t.tween_property(_titulo, "modulate:a", 0.0, 0.9)
+	t.tween_method(_volume_do_mundo, AudioServer.get_bus_volume_db(AudioServer.get_bus_index(AudioCaminhao.MUNDO)), 0.0, 1.4)
 	for tarja in _tarjas:
 		t.tween_property(tarja, "modulate:a", 0.0, 1.8)
 	await t.finished

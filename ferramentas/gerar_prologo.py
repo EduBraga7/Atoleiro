@@ -174,8 +174,8 @@ for canal in range(2):
     molhado = fftconvolve(viola[:, canal] + pads[:, canal] * 0.7 + bate[:, canal] * 0.4, banda(sala[:, canal], 200, 5200))[:N]
     trilha[:, canal] += molhado / (np.abs(molhado).max() + 1e-9) * 0.30
 # A música abaixa para o locutor, e mais ainda na última frase, que cai no trecho mais cheio.
-trilha *= (1.0 - (0.50 + 0.18 * f) * fala)[:, None]
-mix = trilha * 0.62 + voz[:, None] * 0.62
+trilha *= (1.0 - (0.60 + 0.22 * f) * fala)[:, None]
+mix = trilha * 0.62 + voz[:, None] * 0.74
 mix *= curva((0, 1), (DUR - 2.0, 1), (DUR, 0))[:, None]
 mix = np.tanh(mix * 1.15)
 mix = mix / np.abs(mix).max() * 0.88
@@ -184,6 +184,6 @@ subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(
                input=mix.astype("<f4").tobytes(), check=True)
 for nome, ini in C.items():
     k = slice(int(ini * FS), int((ini + 4) * FS))
-    db = [20 * np.log10(np.sqrt((x[k] ** 2).mean()) + 1e-9) for x in (mix, trilha * 0.62, voz[:, None] * 0.62)]
+    db = [20 * np.log10(np.sqrt((x[k] ** 2).mean()) + 1e-9) for x in (mix, trilha * 0.62, voz[:, None] * 0.74)]
     print(f"{nome:9s} {ini:5.1f} s  mistura {db[0]:5.1f} dB  trilha {db[1]:5.1f}  voz {db[2]:5.1f}")
 print(f"{DUR:.1f} s, {(SAIDA / 'prologo.ogg').stat().st_size // 1024} KB")

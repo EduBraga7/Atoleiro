@@ -62,6 +62,8 @@ godot --headless --fixed-fps 120 --path . res://testes/teste_fisica.tscn
 O jogo começa em `cenas/abertura.tscn`; mudou os tempos dela, mude também em `gerar_sons.py`.
 O prólogo (`scripts/mundo/prologo.gd`) roda no mapa de verdade, com tempos e falas em `config/prologo.cfg`: mudou, rode
 `gerar_prologo.py` (e `gerar_voz.py` se mudou fala). Os cortes caem no compasso da música.
+Som do mundo (veículo, clima) toca no barramento `Mundo`; interface e locutor, no `Master`. O prólogo abaixa o `Mundo` por plano
+e durante a fala (`[mundo]` em `prologo.cfg`): efeito novo na cena fica ao menos 12 dB abaixo da voz.
 O mapa do jogo é `cenas/serra.tscn`, feito por `gerar_serra.py` (que põe o Vale de `gerar_vale.py` no meio); depois
 dele rode `gerar_mapa.py` (mapa de papel) e importe. As estradas têm teste próprio, que dirige sozinho:
 `res://testes/teste_rotas.tscn` (`... -- via:norte brejo:brejao`). Mexeu no mapa, na lama, chuva ou piso: rode.
