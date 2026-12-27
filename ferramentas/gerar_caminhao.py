@@ -420,29 +420,31 @@ def carroceria():
 
 
 # ------------------------------------------------------------------ rodas e eixos
-def pneu(x, larg):
+def pneu(x, larg, lameiro=False):
+    """`lameiro`: garra mais alta, mais larga e bem mais espaçada, que sobe pelo ombro."""
     r, m = 0.52, larg / 2
+    fundo = 0.022 if lameiro else 0.0
     perfil = [(-m + 0.035, 0.265), (-m + 0.012, 0.285), (-m - 0.004, 0.34), (-m - 0.006, 0.40), (-m + 0.004, 0.445),
-              (-m + 0.022, 0.478), (-m + 0.05, 0.492), (0, 0.497), (m - 0.05, 0.492), (m - 0.022, 0.478),
+              (-m + 0.022, 0.478 - fundo * 0.6), (-m + 0.05, 0.492 - fundo), (0, 0.497 - fundo), (m - 0.05, 0.492 - fundo), (m - 0.022, 0.478 - fundo * 0.6),
               (m - 0.004, 0.445), (m + 0.006, 0.40), (m + 0.004, 0.34), (m - 0.012, 0.285), (m - 0.035, 0.265)]
     obs = [torno(perfil, "Pneu", 64, angulo=50)]
     for rr in (0.318, 0.425):  # frisos na lateral
         for s in (-1, 1):
             obs.append(torno([(s * (m + 0.001), rr - 0.006), (s * (m + 0.0085), rr), (s * (m + 0.001), rr + 0.006)], "Pneu", 64))
-    N = 22
+    N = 15 if lameiro else 22
     for i in range(N):  # garras em espinha de peixe
         for s in (-1, 1):
             a = math.tau * (i + (0.5 if s > 0 else 0)) / N
-            comp = m + 0.012
+            comp = m + (0.024 if lameiro else 0.012)
             v, f = [], []
             passos = 4
             for j in range(passos + 1):
                 t = j / passos
                 xx = s * (0.012 + t * comp)
-                aa = a + 0.105 * (t ** 0.8)
-                teto = r - 0.004 * t if t < 0.99 else r - 0.016
-                base = 0.47 if t < 0.99 else 0.40
-                meia = 0.036 + 0.010 * t
+                aa = a + (0.20 if lameiro else 0.105) * (t ** 0.8)
+                teto = r + fundo * 0.35 - 0.004 * t if t < 0.99 else r - 0.016
+                base = 0.47 - fundo if t < 0.99 else 0.40 - fundo * 1.5
+                meia = (0.046 if lameiro else 0.036) + 0.010 * t
                 for da, rr in ((-meia, base), (meia, base), (meia * 0.80, teto), (-meia * 0.80, teto)):
                     v.append((xx, rr * math.cos(aa + da), rr * math.sin(aa + da)))
             for j in range(passos):
@@ -490,7 +492,11 @@ def rodas():
                + [cilindro(0.19, 0.12, (-0.07, 0, 0), "Aco", "X", 28)])
     t = juntar("RodaTraseira", pneu(0.165, 0.27) + pneu(-0.165, 0.27) + aro(0.165, 1, 0.27, -0.12) + aro(-0.165, -1, 0.27, -0.12)
                + cubo(0.045, 1) + [cilindro(0.19, 0.10, (-0.20, 0, 0), "Aco", "X", 28)])
-    return d, t
+    dl = juntar("RodaDianteiraLama", pneu(0, 0.32, True) + aro(0, 1, 0.30, 0.10) + cubo(0.10, 1)
+                + [cilindro(0.19, 0.12, (-0.07, 0, 0), "Aco", "X", 28)])
+    tl = juntar("RodaTraseiraLama", pneu(0.168, 0.285, True) + pneu(-0.168, 0.285, True) + aro(0.165, 1, 0.27, -0.12) + aro(-0.165, -1, 0.27, -0.12)
+                + cubo(0.045, 1) + [cilindro(0.19, 0.10, (-0.20, 0, 0), "Aco", "X", 28)])
+    return d, t, dl, tl
 
 
 def eixo_rigido(nome, dx):
@@ -540,13 +546,13 @@ def letreiros():
 corpo = juntar("Corpo", cabine() + capo() + chassi() + carroceria() + letreiros())
 inter = juntar("Interior", interior())
 vol = volante()
-rd, rt = rodas()
+rd, rt, rdl, rtl = rodas()
 ed, et = eixo_rigido("EixoDianteiro", 0.18), eixo_rigido("EixoTraseiro", 0.0)
 # Volante: inclinado, com o eixo de giro no Z local.
 vol.location, vol.rotation_euler = (-0.42, 0.70, 1.757), (math.radians(57), 0, 0)
 
 total = 0
-for o in (corpo, inter, vol, rd, rt, ed, et):
+for o in (corpo, inter, vol, rd, rt, rdl, rtl, ed, et):
     o.data.calc_loop_triangles()
     print(f"{o.name}: {len(o.data.loop_triangles)} triângulos")
 bpy.ops.export_scene.gltf(filepath=str(RAIZ / "assets/modelos/caminhao.glb"), export_apply=True,
@@ -555,11 +561,11 @@ bpy.ops.export_scene.gltf(filepath=str(RAIZ / "assets/modelos/caminhao.glb"), ex
 # ------------------------------------------------------------------ prévia opcional
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 if args:
-    for x, y, src in ((-0.98, 2, rd), (0.98, 2, rd), (-0.92, -2, rt), (0.92, -2, rt)):
+    for x, y, src in ((-0.98, 2, rdl), (0.98, 2, rd), (-0.92, -2, rtl), (0.92, -2, rt)):
         c = src.copy()
         c.location, c.rotation_euler = (x, y, 0.52), (0, 0, math.pi if x < 0 else 0)
         bpy.context.collection.objects.link(c)
-    rd.hide_render = rt.hide_render = True
+    rd.hide_render = rt.hide_render = rdl.hide_render = rtl.hide_render = True
     ed.location, et.location = (0, 2, 0.52), (0, -2, 0.52)
     bpy.ops.mesh.primitive_plane_add(size=60)
     bpy.context.object.data.materials.append(MAT["Interior"])
@@ -573,7 +579,7 @@ if args:
     w.node_tree.nodes["Background"].inputs[1].default_value = 0.12
     cams = {"frente": ((5.2, 7.2, 2.3), (0, 0.4, 1.25), 38), "tras": ((-5.0, -7.6, 2.8), (0, -0.4, 1.2), 38),
             "lado": ((10.5, 0, 1.7), (0, 0, 1.3), 42), "cabine": ((-0.42, 0.18, 2.13), (-0.30, 3, 1.75), 20),
-            "nariz": ((1.6, 5.2, 1.6), (0, 2.6, 1.3), 40)}
+            "pneus": ((-4.2, 3.6, 1.0), (-0.9, 0.6, 0.6), 40), "nariz": ((1.6, 5.2, 1.6), (0, 2.6, 1.3), 40)}
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     bpy.context.collection.objects.link(cam)
     cena.camera = cam

@@ -14,6 +14,7 @@ config/icon="res://assets/icone.png"
 [autoload]
 
 Config="*res://scripts/nucleo/config.gd"
+Carreira="*res://scripts/nucleo/carreira.gd"
 Controles="*res://scripts/nucleo/controles.gd"
 
 [display]

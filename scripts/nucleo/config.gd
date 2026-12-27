@@ -6,6 +6,8 @@ signal recarregada
 const CAMINHO := "res://config/fisica.cfg"
 
 var _dados := ConfigFile.new()
+## Melhorias do caminhão: "secao/chave" -> fator. Ficam por cima do arquivo, nunca dentro dele.
+var _fatores := {}
 
 
 func _enter_tree() -> void:
@@ -31,8 +33,19 @@ func chaves(secao: String) -> PackedStringArray:
 	return _dados.get_section_keys(secao)
 
 
+## Valor em uso: o do arquivo vezes as melhorias compradas.
 func numero(secao: String, chave: String) -> float:
+	return base(secao, chave) * float(_fatores.get(secao + "/" + chave, 1.0))
+
+
+## Valor do arquivo, sem melhorias (é o que o painel de debug mostra e grava).
+func base(secao: String, chave: String) -> float:
 	return float(_dados.get_value(secao, chave))
+
+
+func multiplicar(fatores: Dictionary) -> void:
+	_fatores = fatores
+	recarregada.emit()
 
 
 func lista(secao: String, chave: String) -> PackedFloat32Array:

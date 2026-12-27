@@ -9,6 +9,7 @@ from mathutils import Matrix, Vector
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 CORES = {
+    "Pano": (0.45, 0.03, 0.01, 0.85, 0), "Chama": (1.0, 0.6, 0.2, 0.3, 0),
     "Pintura": (0.012, 0.075, 0.115, 0.25, 0.0), "Creme": (0.72, 0.62, 0.40, 0.3, 0.0),
     "Borracha": (0.018, 0.017, 0.016, 0.85, 0.0), "Pneu": (0.02, 0.019, 0.018, 0.9, 0.0),
     "Aco": (0.05, 0.05, 0.052, 0.5, 0.6), "Cromo": (0.75, 0.75, 0.75, 0.12, 1.0),

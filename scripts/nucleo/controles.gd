@@ -29,6 +29,9 @@ const TECLAS := {
 	"carga": [KEY_K],
 	"cintas": [KEY_L],
 	"alisar": [KEY_F6],
+	# A buzina chama quem recebe e quem entrega: é o jeito do interior.
+	"interagir": [KEY_H, KEY_ENTER, KEY_KP_ENTER],
+	"mapa": [KEY_TAB],
 }
 
 const BOTOES := {
@@ -42,6 +45,7 @@ const BOTOES := {
 	"farol": JOY_BUTTON_DPAD_DOWN,
 	"cambio_modo": JOY_BUTTON_DPAD_LEFT,
 	"buzina": JOY_BUTTON_DPAD_RIGHT,
+	"interagir": JOY_BUTTON_DPAD_RIGHT,
 	"desvirar": JOY_BUTTON_BACK,
 	"pausa": JOY_BUTTON_START,
 	"guincho": JOY_BUTTON_RIGHT_STICK,
@@ -118,6 +122,7 @@ func sair() -> void:
 	_saindo = true
 	var arvore := get_tree()
 	arvore.paused = false
+	arvore.call_group(Carreira.GRUPO_SALVAR, "salvar_ja")
 	if arvore.current_scene != null:
 		arvore.unload_current_scene()
 	# Relógio de verdade, não o do jogo: o áudio não segue o tempo simulado.

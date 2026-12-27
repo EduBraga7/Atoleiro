@@ -247,4 +247,27 @@ for p in (3.1, 9.8):
         i = int((p + k * 0.27) * FS)
         noite[i:i + l] += 0.10 * np.sin(2 * np.pi * np.cumsum(f * (1 + 0.12 * np.sin(np.pi * u))) / FS) * np.hanning(l)
 gravar("noite", laco(noite, 0.5), 0.5)
+
+# ---------------------------------------------------------------- etapa 4: papel, carimbo, caixa e turbina
+
+n = int(0.42 * FS)  # folha virando
+env = np.interp(np.arange(n) / FS, [0, 0.03, 0.14, 0.22, 0.30, 0.42], [0, 0.8, 0.25, 1.0, 0.3, 0])
+gravar("papel", (banda(ruido(0.42), 1800, 11000) + graos(0.42, 700, 2500, 9000, (0.001, 0.004), 2)[:n] * 0.5) * env, 0.45)
+y = np.zeros(int(0.5 * FS))  # carimbo na mesa de madeira
+for ini, vol in ((0.0, 0.35), (0.13, 1.0)):
+    c = batida(135, 2.2, 0.3, 0.9) + 0.35 * batida(520, 5, 0.3, 0.5)
+    i = int(ini * FS)
+    y[i:i + len(c)] += c * vol
+gravar("carimbo", y, 0.8)
+y = np.zeros(int(1.1 * FS))  # gaveta e sineta da caixa registradora
+for ini, f, q, vol in ((0.0, 420, 4, 0.7), (0.05, 260, 3, 0.8), (0.16, 2093, 90, 0.8), (0.16, 4310, 80, 0.3), (0.34, 180, 3, 0.7)):
+    c = batida(f, q, 0.7, 0.2)
+    i = int(ini * FS)
+    y[i:i + len(c)] += (c * vol)[:len(y) - i]
+gravar("caixa", y, 0.6)
+D = 2.0  # assobio da turbina: tom fino que treme, com o ar por trás
+t = np.arange(int(D * FS)) / FS
+fase = 2 * np.pi * np.cumsum(2600 * (1 + 0.004 * banda(ruido(D), 0, 9) * 20)) / FS
+turbina = np.sin(fase) + 0.35 * np.sin(2.01 * fase) + 0.5 * banda(ruido(D), 1800, 5200) / 0.4
+gravar("turbina", laco(turbina, 0.3), 0.4)
 print("ok", sum(f.stat().st_size for f in SAIDA.glob("*.wav")) // 1024, "KB em", len(list(SAIDA.glob("*.wav"))), "arquivos")

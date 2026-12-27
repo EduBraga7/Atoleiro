@@ -121,7 +121,7 @@ func _criar_ajuste(a: Array) -> Control:
 
 func _atualizar_rotulos() -> void:
 	for chave: String in _rotulos:
-		var v := Config.numero(chave.get_slice("/", 0), chave.get_slice("/", 1))
+		var v := Config.base(chave.get_slice("/", 0), chave.get_slice("/", 1))
 		(_rotulos[chave][0] as HSlider).set_value_no_signal(v)
 		(_rotulos[chave][1] as Label).text = String.num(v, 0 if absf(v) >= 100.0 else 3)
 

@@ -11,20 +11,24 @@ const VERMELHO := Color("e2503a")
 const F_FORTE := preload("res://assets/fontes/barlow_condensed_700.woff2")
 const F_MEDIA := preload("res://assets/fontes/barlow_condensed_500.woff2")
 
+## Marcadas com * só existem na pista de teste e no passeio livre; com +, só na carreira.
 const AJUDA := [
+	["+H", "Buzinar: chama quem carrega e descarrega", "D-pad dir."], ["+Tab", "Mapa", "Pausa > Mapa"], ["+Backspace", "Pedir resgate", "Back"],
 	["W / S", "Acelerar / frear e ré", "RT / LT"], ["A / D", "Virar", "Analógico esq."],
 	["Espaço", "Freio de mão", "A"], ["Q", "4x4", "X"], ["E", "Bloqueio de diferencial", "B"],
 	["R", "Reduzida (quase parado)", "D-pad cima"], ["Shift / Ctrl", "Marcha + / −", "RB / LB"],
 	["G", "Câmbio automático / manual", "D-pad esq."], ["C", "Câmera externa / cabine", "Y"],
 	["Mouse", "Olhar e zoom", "Analógico dir."], ["F / H", "Farol / buzina", "D-pad baixo / dir."],
 	["V", "Guincho: mirar, prender, soltar", "Apertar R"], ["X / Z", "Recolher / soltar cabo", "Apertar L / D-pad baixo"],
-	["K", "Trocar ou recolher a carga", "—"], ["L", "Apertar as cintas", "—"],
-	["N", "Mudar a hora do dia", "—"], ["M", "Mudar o tempo: seco, garoa, temporal", "—"], ["Backspace", "Desvirar o caminhão", "Back"],
-	["1 a 9", "Ir para um obstáculo", "—"], ["F3 / F5", "Painel de física / recarregar", "—"],
-	["F6", "Alisar o chão (apaga os sulcos)", "—"],
+	["*K", "Trocar ou recolher a carga", "—"], ["+K", "Recolher a carga caída", "—"], ["L", "Apertar as cintas", "—"],
+	["*N", "Mudar a hora do dia", "—"], ["*M", "Mudar o tempo: seco, garoa, temporal", "—"], ["*Backspace", "Desvirar o caminhão", "Back"],
+	["*1 a 9", "Ir para um lugar", "—"], ["F3 / F5", "Painel de física / recarregar", "—"],
+	["*F6", "Alisar o chão (apaga os sulcos)", "—"],
 	["Esc", "Pausa", "Start"]]
 
 var caminhao: Caminhao
+## Só na carreira (scripts/mundo/jornada.gd).
+var jornada: Jornada
 
 var _painel: Control
 var _avisos: Array[Dictionary] = []
@@ -33,6 +37,8 @@ var _dica := ""
 var _tempo_titulo := 0.0
 var _mostra_ajuda := false
 var _lembrete := 9.0
+var _dinheiro_antes := 0
+var _tempo_dinheiro := 0.0
 var _fundo := StyleBoxFlat.new()
 
 
@@ -73,6 +79,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 func _process(dt: float) -> void:
 	_tempo_titulo = maxf(0.0, _tempo_titulo - dt)
 	_lembrete = maxf(0.0, _lembrete - dt)
+	_tempo_dinheiro = maxf(0.0, _tempo_dinheiro - dt)
 	for a in _avisos:
 		a["tempo"] -= dt
 	_avisos = _avisos.filter(func(a: Dictionary) -> bool: return a["tempo"] > 0.0)
@@ -100,6 +107,8 @@ func _desenhar() -> void:
 	_desenhar_carga(tela)
 	_desenhar_guincho(tela)
 	_desenhar_avisos(tela)
+	if jornada != null:
+		_desenhar_jornada(tela)
 	if _mostra_ajuda:
 		_desenhar_ajuda(tela)
 	elif _lembrete > 0.0:
@@ -240,21 +249,63 @@ func _desenhar_avisos(tela: Vector2) -> void:
 	if caminhao.transmissao.afogado:
 		fixo = "Motor afogado: água acima da admissão"
 	elif caminhao.transmissao.combustivel <= 0.0:
-		fixo = "Sem combustível"
+		fixo = "Sem combustível" if jornada == null else "Sem combustível: peça resgate na pausa"
 	elif caminhao.global_basis.y.y < 0.35:
-		fixo = "Tombou! Backspace desvira"
+		fixo = "Tombou! %s %s" % ["Back" if Controles.usando_controle else "Backspace", "desvira" if jornada == null else "chama o resgate"]
 	if fixo != "":
 		_escrever(fixo, Vector2(tela.x * 0.5, tela.y - 160), 34, VERMELHO, F_FORTE, HORIZONTAL_ALIGNMENT_CENTER, 900)
 
 
+## Para onde ir (seta pela rota marcada), o quanto falta, a carga avariada e o convite para buzinar.
+func _desenhar_jornada(tela: Vector2) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or _mostra_ajuda:
+		return
+	var levando := Carreira.atual != ""
+	var c := Vector2(92, 92)
+	_painel.draw_circle(c, 40.0, Color(0.05, 0.035, 0.03, 0.42))
+	var aqui := Vector2(caminhao.global_position.x, caminhao.global_position.z)
+	var rumo := (jornada.proximo - aqui).angle() - Vector2(-camera.global_basis.z.x, -camera.global_basis.z.z).angle() - PI * 0.5
+	var f := Vector2.from_angle(rumo)
+	var lado := f.orthogonal()
+	_painel.draw_colored_polygon(PackedVector2Array([c + f * 27.0, c - f * 17.0 + lado * 17.0, c - f * 8.0, c - f * 17.0 - lado * 17.0]),
+		TERRA if levando else CREME)
+	_escrever((Carreira.entrega(Carreira.atual, "destino") as String) if levando else "Cooperativa", Vector2(148, 88), 32, CREME, F_FORTE)
+	var falta := "%d m" % snappedi(roundi(jornada.falta), 10) if jornada.falta < 1000.0 else ("%.1f km" % (jornada.falta / 1000.0)).replace(".", ",")
+	if jornada.falta > 20.0:
+		_escrever(falta, Vector2(148, 120), 25, Color(CREME, 0.8))
+	if Carreira.dano > 0.02:
+		_escrever("avaria %d%%" % roundi(Carreira.dano * 100.0), Vector2(250, 120), 25, AMBAR if Carreira.dano < 0.4 else VERMELHO)
+	if _dinheiro_antes != Carreira.dinheiro:
+		_dinheiro_antes = Carreira.dinheiro
+		_tempo_dinheiro = 5.0
+	if _tempo_dinheiro > 0.0:
+		_escrever(Carreira.reais(Carreira.dinheiro), Vector2(54, 176), 30, Color(CREME if Carreira.dinheiro >= 0 else VERMELHO, minf(1.0, _tempo_dinheiro)), F_FORTE)
+	var convite := jornada.convite()
+	if convite != "":
+		var p := Vector2(tela.x * 0.5, tela.y - 112.0)
+		var largura := F_FORTE.get_string_size(convite, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+		var tecla := ("D-pad dir." if Controles.usando_controle else "H") if jornada.pode_interagir() and convite.begins_with("Buzine") else ""
+		var tl := F_FORTE.get_string_size(tecla, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x + 24.0 if tecla != "" else 0.0
+		_painel.draw_style_box(_fundo, Rect2(p.x - (largura + tl) * 0.5 - 26.0, p.y - 40.0, largura + tl + 52.0 + (12.0 if tecla != "" else 0.0), 62.0))
+		var x := p.x - (largura + tl) * 0.5
+		if tecla != "":
+			_painel.draw_rect(Rect2(x, p.y - 28.0, tl, 38.0), CREME)
+			_painel.draw_string(F_FORTE, Vector2(x + 12.0, p.y + 1.0), tecla, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("2b1a12"))
+			x += tl + 14.0
+		_escrever(convite, Vector2(x, p.y + 2.0), 30, CREME, F_FORTE)
+
+
 func _desenhar_ajuda(tela: Vector2) -> void:
-	var alt := AJUDA.size() * 32.0 + 96.0
+	var linhas := AJUDA.filter(func(l: Array) -> bool:
+		return not (l[0] as String).begins_with("+" if jornada == null else "*"))
+	var alt := linhas.size() * 32.0 + 96.0
 	var r := Rect2(44, (tela.y - alt) * 0.5, 720, alt)
 	_painel.draw_rect(r, Color(0.05, 0.035, 0.03, 0.78))
 	_escrever("CONTROLES", r.position + Vector2(28, 50), 34, TERRA, F_FORTE)
 	var y := r.position.y + 90.0
-	for linha: Array in AJUDA:
-		_escrever(linha[0], Vector2(r.position.x + 28, y), 24, CREME, F_FORTE)
+	for linha: Array in linhas:
+		_escrever((linha[0] as String).trim_prefix("+").trim_prefix("*"), Vector2(r.position.x + 28, y), 24, CREME, F_FORTE)
 		_escrever(linha[1], Vector2(r.position.x + 170, y), 24, Color(CREME, 0.85))
 		_escrever(linha[2], Vector2(r.end.x - 28, y), 22, Color(CREME, 0.55), F_MEDIA, HORIZONTAL_ALIGNMENT_RIGHT, 240)
 		y += 32.0

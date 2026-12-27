@@ -34,6 +34,12 @@ var nome := ""
 var aperto := 1.0
 ## Quanto as cintas estão sendo exigidas agora (1 = no limite).
 var exigencia := 0.0
+## Quanto a carga está sacudindo, em g, fora o peso normal.
+var trepidacao := 0.0
+## 0 = não estraga, 1 = quebra fácil (telha).
+var fragilidade := 0.0
+## Na carreira a carga vem da cooperativa: o botão só recolhe o que caiu.
+var troca_livre := true
 
 var _caminhao: Caminhao
 var _volumes: Array[Volume] = []
@@ -74,6 +80,11 @@ func _configurar() -> void:
 
 func total() -> int:
 	return _volumes.size()
+
+
+## Peso (kg) de uma carga do catálogo, sem carregar.
+func peso_de(qual: String) -> float:
+	return float(_catalogo.get_value(qual, "massa")) * (_catalogo.get_value(qual, "lugares") as Array).size()
 
 
 func presos() -> int:
@@ -121,6 +132,9 @@ func acionar() -> void:
 		avisou.emit("%d %s de volta na carroceria" % [soltos, "volume" if soltos == 1 else "volumes"]
 			+ (" (%d longe)" % longe if longe > 0 else ""))
 		return
+	if not troca_livre:
+		avisou.emit("Carga toda a bordo" if tipo != "" and longe == 0 else ("Nada caído por perto" if longe > 0 else "Sem carga"))
+		return
 	var n := TIPOS.find(tipo) + 1
 	carregar(TIPOS[n] if n < TIPOS.size() else "")
 	avisou.emit("%s: %s t" % [nome, _toneladas(total() * _massa)] if tipo != "" else "Carroceria vazia")
@@ -163,6 +177,7 @@ func carregar(novo: String) -> void:
 		nome = _catalogo.get_value(tipo, "nome")
 		_massa = _catalogo.get_value(tipo, "massa")
 		_atrito = _catalogo.get_value(tipo, "atrito")
+		fragilidade = _catalogo.get_value(tipo, "fragilidade")
 		_linhas_cinta = PackedFloat32Array(_catalogo.get_value(tipo, "cintas"))
 		var tam: Array = _catalogo.get_value(tipo, "tamanho")
 		_tamanho = Vector3(tam[0], tam[1], tam[2])
@@ -193,6 +208,36 @@ func recolher() -> void:
 	aperto = 1.0
 	_ao_mudar()
 	amarrou.emit()
+
+
+## Para guardar: tipo, aperto e onde está cada volume (no caminhão ou solto no mundo).
+func estado() -> Dictionary:
+	var lista: Array = []
+	for v in _volumes:
+		lista.append([v.corpo != null, em_numeros(v.corpo.global_transform if v.corpo != null else v.onde)])
+	return {"tipo": tipo, "aperto": aperto, "volumes": lista}
+
+
+func restaurar(e: Dictionary) -> void:
+	carregar(e.get("tipo", ""))
+	var lista: Array = e.get("volumes", [])
+	for i in mini(lista.size(), _volumes.size()):
+		var onde := de_numeros(lista[i][1])
+		if lista[i][0]:
+			_soltar(_volumes[i], onde)
+		else:
+			_prender(_volumes[i], onde)
+	aperto = float(e.get("aperto", 1.0))
+	_ao_mudar()
+
+
+static func em_numeros(t: Transform3D) -> Array:
+	var q := t.basis.get_rotation_quaternion()
+	return [t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w]
+
+
+static func de_numeros(n: Array) -> Transform3D:
+	return Transform3D(Basis(Quaternion(n[3], n[4], n[5], n[6]).normalized()), Vector3(n[0], n[1], n[2]))
 
 
 func _desfazer(v: Volume) -> void:
@@ -228,32 +273,39 @@ func soltar_cintas() -> void:
 	for v in _volumes:
 		if v.corpo != null:
 			continue
-		var malha: Mesh = v.visual.mesh if v.visual != null else null
 		var onde := estado.transform * v.onde
-		_desfazer(v)
-		v.corpo = VolumeCarga.new()
-		v.corpo.preparar(_massa, _forma, _giro_forma, _atrito, malha)
-		_caminhao.get_parent().add_child(v.corpo)
-		v.corpo.global_transform = onde
+		_soltar(v, onde)
 		v.corpo.linear_velocity = estado.linear_velocity + estado.angular_velocity.cross(onde.origin - centro)
 		v.corpo.angular_velocity = estado.angular_velocity
-		v.corpo.reset_physics_interpolation()
-		v.corpo.bateu.connect(func(f: float, p: Vector3) -> void: bateu.emit(f, p))
 	aperto = 0.0
 	exigencia = 0.0
 	_ao_mudar()
 	rompeu.emit()
 
 
+## Vira corpo solto, parado, naquele lugar do mundo.
+func _soltar(v: Volume, onde: Transform3D) -> void:
+	_desfazer(v)
+	v.corpo = VolumeCarga.new()
+	var malha: Mesh = Objetos.malha(_catalogo.get_value(tipo, "modelo")) if DisplayServer.get_name() != "headless" else null
+	v.corpo.preparar(_massa, _forma, _giro_forma, _atrito, malha)
+	_caminhao.get_parent().add_child(v.corpo)
+	v.corpo.global_transform = onde
+	v.corpo.reset_physics_interpolation()
+	v.corpo.bateu.connect(func(f: float, p: Vector3) -> void: bateu.emit(f, p))
+
+
 ## Esquece o movimento anterior: depois de um teletransporte a diferença seria um tranco falso.
 func zerar_tranco() -> void:
 	_tem_antes = false
 	_aparente = Vector3(0.0, G, 0.0)
+	trepidacao = 0.0
 
 
 ## Mede o que a carga "sente" e desgasta a cinta. Chamado pelo caminhão a cada passo.
 func acompanhar(estado: PhysicsDirectBodyState3D, dt: float) -> void:
 	if tipo == "" or presos() == 0:
+		trepidacao = 0.0
 		return
 	var t := estado.transform
 	var meio := t * Vector3(0.0, 1.8, 2.0)
@@ -265,6 +317,7 @@ func acompanhar(estado: PhysicsDirectBodyState3D, dt: float) -> void:
 	var sente := t.basis.inverse() * ((v - _vel_antes) / dt + Vector3.UP * G)
 	_vel_antes = v
 	_aparente = _aparente.lerp(sente, minf(1.0, dt / (_p["cinta_atraso"] as float)))
+	trepidacao = (_aparente - t.basis.inverse() * Vector3(0.0, G, 0.0)).length() / G
 	# O atrito no assoalho segura uma parte; o resto, ou a carga querendo voar, fica com a cinta.
 	var de_lado := Vector2(_aparente.x, _aparente.z).length()
 	var apoio := maxf(0.0, _aparente.y) * (_p["atrito_assoalho"] as float)

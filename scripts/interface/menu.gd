@@ -1,19 +1,72 @@
 extends Node3D
 ## Menu inicial: o caminhão parado na cooperativa e a câmera rodando devagar em volta.
 
+const FRASE := "A entrega é fácil. O difícil é a estrada."
+
 var _tempo := 0.0
 
 @onready var _camera: Camera3D = $Camera
 @onready var _pista: Node3D = $Pista
+@onready var _caixa: VBoxContainer = $Interface/Caixa
+@onready var _frase: Label = $Interface/Frase
 
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var caixa := $Interface/Caixa as VBoxContainer
-	for item: Array in [["Vale do Barreiro", _abrir.bind("res://cenas/vale.tscn")], ["Pista de teste", _abrir.bind("res://cenas/pista.tscn")], [Qualidade.texto(), _qualidade], ["Tela cheia", _tela], ["Sair", Controles.sair]]:
-		caixa.add_child(BotaoMenu.criar(item[0], item[1]))
-	(caixa.get_child(0) as Button).grab_focus()
+	Carreira.desativar()
+	_montar()
 	_camera.make_current()
+
+
+func _montar() -> void:
+	var itens: Array = []
+	if Carreira.existe():
+		itens.append(["Continuar", _continuar])
+	itens += [["Nova carreira", _nova], ["Passeio livre", _livre.bind("res://cenas/vale.tscn")],
+		["Pista de teste", _livre.bind("res://cenas/pista.tscn")], [Qualidade.texto(), _qualidade], ["Tela cheia", _tela],
+		["Sair", Controles.sair]]
+	_listar(itens)
+
+
+func _listar(itens: Array) -> void:
+	for b in _caixa.get_children():
+		_caixa.remove_child(b)
+		b.queue_free()
+	for item: Array in itens:
+		_caixa.add_child(BotaoMenu.criar(item[0], item[1]))
+	(_caixa.get_child(0) as Button).grab_focus()
+
+
+func _continuar() -> void:
+	if Carreira.carregar():
+		_abrir("res://cenas/vale.tscn")
+	else:
+		_frase.text = "O jogo salvo está estragado. Comece uma nova carreira."
+
+
+## Já existe carreira salva: pergunta antes de apagar.
+func _nova() -> void:
+	if Carreira.existe():
+		_frase.text = "Começar de novo apaga a carreira salva."
+		_listar([["Voltar", _desistir_nova], ["Apagar e começar", _comecar]])
+	else:
+		_comecar()
+
+
+func _desistir_nova() -> void:
+	_frase.text = FRASE
+	_montar()
+
+
+func _comecar() -> void:
+	Carreira.apagar()
+	Carreira.nova()
+	_abrir("res://cenas/vale.tscn")
+
+
+func _livre(cena: String) -> void:
+	Carreira.desativar()
+	_abrir(cena)
 
 
 func _process(dt: float) -> void:
@@ -28,8 +81,8 @@ func _process(dt: float) -> void:
 
 
 func _abrir(cena: String) -> void:
-	($Interface/Caixa as Control).hide()
-	($Interface/Frase as Label).text = "Abrindo a estrada..."
+	_caixa.hide()
+	_frase.text = "Abrindo a estrada..."
 	# Dois quadros para o aviso aparecer antes de o carregamento prender a tela.
 	await get_tree().process_frame
 	await get_tree().process_frame

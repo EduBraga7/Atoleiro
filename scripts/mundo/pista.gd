@@ -8,6 +8,7 @@ extends Node3D
 var _pontos: Array = []
 var _perto := -1
 var _ultimo := 0
+var _jornada: Jornada
 
 @onready var terreno: Terreno = $Terreno
 @onready var caminhao: Caminhao = $Caminhao
@@ -55,6 +56,11 @@ func _ready() -> void:
 		camera.set_process_unhandled_input(false)
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if Carreira.ativa:
+		_jornada = Jornada.new()
+		add_child(_jornada)
+		_jornada.ligar(terreno, caminhao, clima, camera, hud, mudar_hora)
+		pausa.ligar(_jornada)
 
 
 func ajustar_qualidade() -> void:
@@ -83,14 +89,18 @@ func _unhandled_input(evento: InputEvent) -> void:
 	elif evento.is_action_pressed("recarregar"):
 		hud.avisar("Física recarregada" if Config.recarregar() else "Erro em fisica.cfg (veja o console)")
 	elif evento.is_action_pressed("desvirar"):
-		caminhao.desvirar()
+		if _jornada != null:
+			caminhao.pediu_resgate.emit()
+		else:
+			caminhao.desvirar()
+	elif _jornada != null:
+		# Teletransporte, hora e tempo na mão são da pista de teste e do passeio livre.
+		return
 	elif evento.is_action_pressed("alisar"):
 		terreno.sulcos.alisar()
 		hud.avisar("Chão alisado")
 	elif evento.is_action_pressed("hora"):
-		hora = (hora + 1) % Clima.HORAS.size()
-		_aplicar_hora()
-		caminhao.farol = hora == Clima.NOITE
+		mudar_hora((hora + 1) % Clima.HORAS.size())
 		hud.avisar(Clima.HORAS[hora]["nome"])
 	elif evento.is_action_pressed("tempo"):
 		hud.avisar(clima.proximo_tempo())
@@ -98,6 +108,12 @@ func _unhandled_input(evento: InputEvent) -> void:
 		var n := (evento as InputEventKey).physical_keycode - KEY_1
 		if n >= 0 and n < _pontos.size():
 			_ir_para(n)
+
+
+func mudar_hora(nova: int) -> void:
+	hora = nova
+	_aplicar_hora()
+	caminhao.farol = hora == Clima.NOITE
 
 
 func voltar_ao_ultimo() -> void:

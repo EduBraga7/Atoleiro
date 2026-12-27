@@ -27,13 +27,16 @@ const MATERIAIS := {
 	"Amarelo": [Color("c98a1e"), 0.45, 0.0, 0.5, 0.0, 0.4],
 	"Miolo": [Color("b98a58"), 0.8, 0.0, 0.0, 0.6, 0.3],
 	"Vidro": [Color("10171a"), 0.08, 0.0, 0.8, 0.0, 0.0],
+	"Pano": [Color("b3341c"), 0.9, 0.0, 0.0, 0.0, 0.0],
 	"Mostrador": [Color("e6dcc0"), 0.5, 0.0, 0.6, 0.0, 0.1],
 }
 
 var _caminhao: Caminhao
 var _materiais := {}
 var _cubos: Array[Node3D] = []
-var _giros: Array[Node3D] = []
+var _giros: Array[MeshInstance3D] = []
+## As rodas do modelo ficam escondidas e servem de molde.
+var _modelos_roda := {}
 var _eixo_d: Node3D
 var _eixo_t: Node3D
 var _volante: Node3D
@@ -53,8 +56,10 @@ func _ready() -> void:
 	var modelo := (load(MODELO) as PackedScene).instantiate() as Node3D
 	add_child(modelo)
 	_vestir(modelo)
-	var frente := modelo.get_node("RodaDianteira") as Node3D
-	var tras := modelo.get_node("RodaTraseira") as Node3D
+	for nome: String in ["RodaDianteira", "RodaTraseira", "RodaDianteiraLama", "RodaTraseiraLama"]:
+		var molde := modelo.get_node(nome) as MeshInstance3D
+		molde.hide()
+		_modelos_roda[nome] = molde
 	_eixo_d = modelo.get_node("EixoDianteiro")
 	_eixo_t = modelo.get_node("EixoTraseiro")
 	_volante = modelo.get_node("Volante")
@@ -62,17 +67,26 @@ func _ready() -> void:
 	for i in 4:
 		var cubo := Node3D.new()
 		add_child(cubo)
-		var giro := (frente if i < 2 else tras).duplicate() as Node3D
-		giro.transform = Transform3D.IDENTITY
+		var giro := MeshInstance3D.new()
 		cubo.add_child(giro)
 		_cubos.append(cubo)
 		_giros.append(giro)
-	frente.queue_free()
-	tras.queue_free()
+	_calcar()
+	Carreira.melhorou.connect(func(_id: String) -> void: _calcar())
 	_criar_luzes()
 	var relogios := Mostradores.new()
 	relogios.caminhao = _caminhao
 	add_child(relogios)
+
+
+## Põe o pneu original ou o lameiro, conforme a oficina.
+func _calcar() -> void:
+	var fim := "Lama" if Carreira.ativa and Carreira.tem("pneu") else ""
+	for i in 4:
+		var origem := _modelos_roda[("RodaDianteira" if i < 2 else "RodaTraseira") + fim] as MeshInstance3D
+		_giros[i].mesh = origem.mesh
+		for s in origem.mesh.get_surface_count():
+			_giros[i].set_surface_override_material(s, origem.get_surface_override_material(s))
 
 
 ## Material do caminhão pelo nome; as cargas usam os mesmos.

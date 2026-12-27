@@ -4,6 +4,9 @@ extends CanvasLayer
 
 signal voltar_ponto
 
+var _caixa: VBoxContainer
+var _jornada: Jornada
+
 
 func _ready() -> void:
 	layer = 10
@@ -23,9 +26,35 @@ func _ready() -> void:
 	titulo.add_theme_font_size_override("font_size", 76)
 	titulo.add_theme_color_override("font_color", Color("eadfc2"))
 	caixa.add_child(titulo)
-	for item: Array in [["Continuar", fechar], ["Voltar ao último ponto", _voltar], [Qualidade.texto(), _qualidade], ["Menu inicial", _menu],
-			["Sair do jogo", Controles.sair]]:
-		caixa.add_child(BotaoMenu.criar(item[0], item[1]))
+	_caixa = caixa
+	_montar()
+
+
+func _montar() -> void:
+	for b in _caixa.get_children():
+		if b is Button:
+			b.queue_free()
+			_caixa.remove_child(b)
+	var itens: Array = [["Continuar", fechar]]
+	if _jornada != null:
+		itens += [["Mapa", _abrir_tela.bind("abrir_mapa")], ["Pedir resgate", _abrir_tela.bind("abrir_resgate")]]
+	else:
+		itens += [["Voltar ao último ponto", _voltar]]
+	itens += [[Qualidade.texto(), _qualidade], ["Salvar e ir ao menu" if _jornada != null else "Menu inicial", _menu],
+		["Salvar e sair" if _jornada != null else "Sair do jogo", Controles.sair]]
+	for item: Array in itens:
+		_caixa.add_child(BotaoMenu.criar(item[0], item[1]))
+
+
+## Na carreira a pausa ganha mapa e resgate.
+func ligar(jornada: Jornada) -> void:
+	_jornada = jornada
+	_montar()
+
+
+func _abrir_tela(qual: String) -> void:
+	fechar()
+	_jornada.call(qual)
 
 
 func abrir() -> void:
@@ -59,4 +88,6 @@ func _qualidade() -> void:
 
 func _menu() -> void:
 	get_tree().paused = false
+	get_tree().call_group(Carreira.GRUPO_SALVAR, "salvar_ja")
+	Carreira.desativar()
 	get_tree().change_scene_to_file("res://cenas/menu.tscn")

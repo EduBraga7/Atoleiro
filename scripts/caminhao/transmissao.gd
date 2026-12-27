@@ -45,11 +45,15 @@ func configurar() -> void:
 		for chave in Config.chaves(secao):
 			var v: Variant = Config.valor(secao, chave)
 			if v is float or v is int:
-				_p[chave] = float(v)
+				_p[chave] = Config.numero(secao, chave)
 
 
 func encher_tanque() -> void:
 	combustivel = _p["tanque_litros"]
+
+
+func tanque() -> float:
+	return _p["tanque_litros"]
 
 
 func fracao_combustivel() -> float:
@@ -200,7 +204,7 @@ func passo(rodas: Array[Roda], pedal: float, sentido: int, freios: PackedFloat32
 	torque_motor = soma_motor / SUBPASSOS
 	torque_embreagem = soma_embreagem / SUBPASSOS
 	esforco = clampf(torque_motor / maxf(torque_disponivel(rpm), 1.0), 0.0, 1.0)
-	_consumir(tem_forca, dt)
+	_consumir(tem_forca, absf(velocidade) * dt, dt)
 
 
 func _igualar(a: Roda, b: Roda, forca: float) -> void:
@@ -252,9 +256,10 @@ func _escolher_marcha(rodas: Array[Roda], sentido: int, velocidade: float) -> vo
 		trocar(alvo)
 
 
-func _consumir(ligado: bool, dt: float) -> void:
+func _consumir(ligado: bool, metros: float, dt: float) -> void:
 	if not ligado:
 		return
 	var kw := maxf(0.0, torque_motor * _giro_motor) / 1000.0 + potencia_extra
 	var litros_hora := (_p["marcha_lenta_lh"] as float) + kw * (_p["litros_por_kwh"] as float)
-	combustivel = maxf(0.0, combustivel - litros_hora * (_p["escala"] as float) * dt / 3600.0)
+	combustivel = maxf(0.0, combustivel - litros_hora * (_p["escala"] as float) * dt / 3600.0
+		- metros * (_p["litros_por_100m"] as float) * 0.01)

@@ -19,6 +19,9 @@ const CAMADAS := 192
 const ALCANCE_VOLTA := 100.0
 const QUADROS_REVISAO := 30
 const PASSO_GARRA := 0.21
+## Lado do pedaço guardado (células da física) e assinatura do arquivo.
+const PEDACO := 64
+const MARCA := 0x53554C31
 
 var textura: Texture2DArray
 ## Um pixel por bloco: camada do bloco em `textura` + 1, ou 0 se não está na placa.
@@ -35,6 +38,8 @@ var _camada_de := {}
 var _livres: Array[int] = []
 var _mapa_indice: Image
 var _revisao := 0
+## Pedaços do mapa da física já pisados, para guardar só o que mudou.
+var _pisados := {}
 
 
 func preparar(metros: float, com_visual: bool) -> void:
@@ -65,6 +70,53 @@ func alisar() -> void:
 			_sujos.append(bloco)
 
 
+## Guarda o chão num arquivo: só os pedaços pisados, comprimidos.
+func gravar(caminho: String) -> bool:
+	var f := FileAccess.open_compressed(caminho, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	if f == null:
+		return false
+	f.store_32(MARCA)
+	f.store_32(_lado)
+	f.store_32(_pisados.size())
+	for p: int in _pisados:
+		f.store_32(p)
+		for linha in PEDACO:
+			var de := (p / 4096 * PEDACO + linha) * _lado + p % 4096 * PEDACO
+			f.store_buffer(_fundo.slice(de, de + PEDACO).to_byte_array())
+	f.store_32(_bytes.size())
+	for bloco: int in _bytes:
+		f.store_32(bloco)
+		f.store_buffer(_bytes[bloco])
+	return f.get_error() == OK
+
+
+func ler(caminho: String) -> bool:
+	if not FileAccess.file_exists(caminho):
+		return false
+	var f := FileAccess.open_compressed(caminho, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	if f == null or f.get_32() != MARCA or f.get_32() != _lado:
+		return false
+	for n in f.get_32():
+		var p := f.get_32()
+		_pisados[p] = true
+		for linha in PEDACO:
+			var de := (p / 4096 * PEDACO + linha) * _lado + p % 4096 * PEDACO
+			var valores := f.get_buffer(PEDACO * 4).to_float32_array()
+			if valores.size() != PEDACO or de + PEDACO > _fundo.size():
+				return false
+			for i in PEDACO:
+				_fundo[de + i] = valores[i]
+	for n in f.get_32():
+		var bloco := f.get_32()
+		var dados := f.get_buffer(LADO_BLOCO * LADO_BLOCO * 4)
+		if dados.size() != LADO_BLOCO * LADO_BLOCO * 4:
+			return false
+		# Sem janela não há textura para receber o desenho.
+		if textura != null:
+			_bytes[bloco] = dados
+	return true
+
+
 ## Profundidade gravada (m) naquele ponto, interpolada.
 func fundo(x: float, z: float) -> float:
 	var fx := (x + _meio) / CELULA_FISICA - 0.5
@@ -87,6 +139,9 @@ func cavar(centro: Vector2, frente: Vector2, meia: float, comprido: float, prof:
 	var x1 := mini(_lado - 1, int((centro.x + r + _meio) / CELULA_FISICA))
 	var z0 := maxi(0, int((centro.y - r + _meio) / CELULA_FISICA))
 	var z1 := mini(_lado - 1, int((centro.y + r + _meio) / CELULA_FISICA))
+	for pz in range(z0 / PEDACO, z1 / PEDACO + 1):
+		for px in range(x0 / PEDACO, x1 / PEDACO + 1):
+			_pisados[pz * 4096 + px] = true
 	for iz in range(z0, z1 + 1):
 		var dz := (iz + 0.5) * CELULA_FISICA - _meio - centro.y
 		for ix in range(x0, x1 + 1):

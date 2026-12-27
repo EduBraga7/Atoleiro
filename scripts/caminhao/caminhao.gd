@@ -4,6 +4,8 @@ extends RigidBody3D
 ## Frente = -Z. Origem no chão, no meio entre os eixos.
 
 signal avisou(texto: String)
+## Na carreira, desvirar é serviço pago: quem ouve abre a tela de resgate.
+signal pediu_resgate
 
 const GRUPO := &"caminhao"
 const DENSIDADE_AGUA := 1000.0

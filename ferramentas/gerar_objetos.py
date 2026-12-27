@@ -211,7 +211,42 @@ def gancho():
     return juntar("Gancho", obs)
 
 
-for faz in (sacas, telhas, tora, gerador, ancora, gancho):
+def baliza():
+    """Estaca de descarga: caibro lascado, pano vermelho amarrado e lampião. Origem no chão, pano para +X."""
+    obs = [loft([[(x + 0.02 * z, y, z) for x, y in ret_redondo(l, l, 0.008, 2)] for z, l in ((-0.4, 0.062), (0.7, 0.060), (1.42, 0.056), (1.50, 0.040))], "Madeira", chanfro=0.003)]
+    nx, nz = 14, 9
+    v, f = [], []
+    for lado in (-0.002, 0.002):
+        for i in range(nx + 1):
+            for j in range(nz + 1):
+                u, w = i / nx, j / nz
+                x = 0.05 + u * 0.46
+                onda = 0.045 * math.sin(u * 7.5 + w * 1.6) * u + 0.02 * math.sin(u * 15 + w * 4) * u
+                z = 1.38 - w * 0.30 * (1 - 0.12 * u) - 0.13 * u ** 1.6
+                v.append((x, onda + lado, z))
+    n = (nx + 1) * (nz + 1)
+    for i in range(nx):
+        for j in range(nz):
+            a, b, c, d = i * (nz + 1) + j, (i + 1) * (nz + 1) + j, (i + 1) * (nz + 1) + j + 1, i * (nz + 1) + j + 1
+            f += [(a, d, c, b), (n + a, n + b, n + c, n + d)]
+    obs.append(malha("pano", v, f, "Pano", angulo=80))
+    for z in (1.36, 1.10):
+        obs.append(tubo([(0.031 + 0.041 * math.cos(t), 0.041 * math.sin(t), z + 0.004 * math.sin(3 * t)) for t in [2 * math.pi * i / 16 for i in range(16)]], 0.006, "Pano", fechado=True, res=6))
+    # Lampião de querosene pendurado num prego, do lado oposto ao pano.
+    obs.append(cilindro(0.006, 0.16, (-0.06, 0, 1.20), "Aco", "X", 8, 0.001))
+    c = -0.125
+    obs.append(tubo([(c + 0.055 * math.cos(t), 0, 1.055 + 0.15 * math.sin(t)) for t in [math.pi * i / 12 for i in range(13)]], 0.003, "Aco", res=6))
+    obs.append(cilindro(0.058, 0.055, (c, 0, 0.90), "Amarelo", "Z", 24, 0.012))
+    obs.append(cilindro(0.040, 0.14, (c, 0, 0.995), "Chama", "Z", 20, 0.018))
+    obs.append(cilindro(0.046, 0.022, (c, 0, 1.073), "Amarelo", "Z", 24, 0.006))
+    obs.append(cilindro(0.024, 0.035, (c, 0, 1.10), "Aco", "Z", 16, 0.006))
+    for a in range(4):
+        t = math.pi / 4 + a * math.pi / 2
+        obs.append(cilindro(0.0028, 0.16, (c + 0.046 * math.cos(t), 0.046 * math.sin(t), 1.0), "Aco", "Z", 6, 0))
+    return juntar("Baliza", obs)
+
+
+for faz in (sacas, telhas, tora, gerador, ancora, gancho, baliza):
     ob = faz()
     print(ob.name, [round(d, 2) for d in ob.dimensions], len(ob.data.polygons))
 bpy.ops.export_scene.gltf(filepath=str(SAIDA), export_apply=True, export_yup=True)

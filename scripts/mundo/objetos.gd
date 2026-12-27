@@ -29,6 +29,17 @@ static func esquecer() -> void:
 	_malhas.clear()
 
 
+## Vidro do lampião: brilha sozinho, mais de noite (a luz de verdade é da baliza).
+static func _chama() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(1.0, 0.78, 0.45)
+	m.roughness = 0.2
+	m.emission_enabled = true
+	m.emission = Color(1.0, 0.55, 0.18)
+	m.emission_energy_multiplier = 1.6
+	return m
+
+
 static func _carregar() -> void:
 	var materiais := {}
 	for m: String in TEXTURADOS:
@@ -52,8 +63,11 @@ static func _carregar() -> void:
 			var original := copia.surface_get_material(s)
 			var nome := original.resource_name if original != null else "Aco"
 			if not materiais.has(nome):
-				# Volume no alto da carroceria: a origem dele fica bem acima do barro.
-				materiais[nome] = VisualCaminhao.criar_material(nome, 1.4)
+				if nome == "Chama":
+					materiais[nome] = _chama()
+				else:
+					# Volume no alto da carroceria: a origem dele fica bem acima do barro.
+					materiais[nome] = VisualCaminhao.criar_material(nome, 1.4)
 			copia.surface_set_material(s, materiais[nome])
 		_malhas[String(no.name)] = copia
 	cena.free()

@@ -16,6 +16,9 @@ var _engate: AudioStreamPlayer3D
 var _freio_ar: AudioStreamPlayer3D
 var _impacto: AudioStreamPlayer3D
 var _buzina: AudioStreamPlayer3D
+## Assobio da turbina: só toca com o motor melhorado na oficina.
+var _turbina: AudioStreamPlayer3D
+var _sopro := 0.0
 var _esforco := 0.0
 var _espera_pancada := 0.0
 var _espera_rangido := 2.0
@@ -48,6 +51,7 @@ func _ready() -> void:
 	_impacto = _criar("impacto", false, Vector3(0, 1, 0))
 	_buzina = _criar("buzina", true, Vector3(0, 2.8, -0.6))
 	_buzina.stop()
+	_turbina = _criar("turbina", true, Vector3(0, 1.3, -1.8))
 	_guincho = _criar("guincho", true, Guincho.TAMBOR)
 	for i in 3:
 		_cabos.append(_criar("cabo_%d" % i, false, Guincho.SAIDA_FRENTE))
@@ -96,6 +100,7 @@ func _process(dt: float) -> void:
 	_tocar_motor(dt)
 	_tocar_pneus(dt)
 	_tocar_eventos(dt)
+	_tocar_turbina(dt)
 	_tocar_guincho(dt)
 
 
@@ -167,6 +172,14 @@ func _tocar_pneus(dt: float) -> void:
 		if nome == "lama":
 			tom = 0.85 + 0.35 * clampf(giro_max / 8.0, 0.0, 1.0)
 		_ajustar(_lacos[nome], _volume[nome], tom)
+
+
+func _tocar_turbina(dt: float) -> void:
+	var tr := _caminhao.transmissao
+	var alvo := clampf((tr.rpm - 1000.0) / 1500.0, 0.0, 1.0) * _esforco if Carreira.tem("motor") else 0.0
+	# A turbina demora a pegar giro e demora mais ainda a perder.
+	_sopro = lerpf(_sopro, alvo, 1.0 - exp(-(2.6 if alvo > _sopro else 1.4) * dt))
+	_ajustar(_turbina, _sopro * 0.3, 0.55 + 0.95 * _sopro)
 
 
 func _tocar_eventos(dt: float) -> void:
