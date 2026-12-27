@@ -18,6 +18,8 @@ func _levar(nome: String, kmh: float, limite: float, volta := false, carga := "s
 	var rota: Array = (_dados["rotas"][nome] as Array).map(func(p: Array) -> Vector2: return Vector2(p[0], p[1]))
 	if volta:
 		rota.reverse()
+	# Larga do segundo ponto: no primeiro, a traseira fica fora da estrada e pode nascer dentro do barranco.
+	rota = rota.slice(1)
 	var d: Vector2 = rota[1] - rota[0]
 	# Assentado na encosta, como o jogo faz: a prumo numa ladeira ele nasceria com a traseira enterrada.
 	_c.reposicionar(Transform3D(Basis.looking_at(Vector3(d.x, 0.0, d.y), _terreno.normal(rota[0].x, rota[0].y)),
