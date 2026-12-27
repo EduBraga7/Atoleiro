@@ -1,0 +1,28 @@
+name: Godot
+description: Instala a Godot e deixa os assets importados (guardados em cache enquanto não mudarem).
+
+inputs:
+  versao:
+    description: Versão publicada, como 4.8-stable
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Instalar a Godot
+      shell: bash
+      run: |
+        nome="Godot_v${{ inputs.versao }}_linux.x86_64"
+        curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" \
+          "https://github.com/godotengine/godot/releases/download/${{ inputs.versao }}/$nome.zip"
+        unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+        mv "$RUNNER_TEMP/godot/$nome" "$RUNNER_TEMP/godot/godot"
+        echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+    - uses: actions/cache@v4
+      with:
+        path: .godot
+        key: importado-${{ inputs.versao }}-${{ hashFiles('assets/**', 'project.godot') }}
+        restore-keys: importado-${{ inputs.versao }}-
+    - name: Importar assets
+      shell: bash
+      run: godot --headless --path . --import

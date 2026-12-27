@@ -1,0 +1,59 @@
+name: Testes
+
+on:
+  push:
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GODOT: "4.8-stable"
+
+jobs:
+  importar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/godot
+        with:
+          versao: ${{ env.GODOT }}
+
+  testes:
+    needs: importar
+    name: ${{ matrix.nome }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nome: "Física: Tropeiro", cena: teste_fisica, args: "--veiculo=tropeiro" }
+          - { nome: "Física: Mutuca", cena: teste_fisica, args: "--veiculo=mutuca" }
+          - { nome: "Física: Boiadeiro", cena: teste_fisica, args: "--veiculo=boiadeiro" }
+          - { nome: "Física: Carrapato", cena: teste_fisica, args: "--veiculo=carrapato" }
+          - { nome: "Física: Jatobá", cena: teste_fisica, args: "--veiculo=jatoba" }
+          - { nome: "Física: Cascudo", cena: teste_fisica, args: "--veiculo=cascudo" }
+          - { nome: "Física: Carcará", cena: teste_fisica, args: "--veiculo=carcara" }
+          - { nome: "Estradas", cena: teste_rotas, args: "" }
+          - { nome: "Carreira", cena: teste_carreira, args: "" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/godot
+        with:
+          versao: ${{ env.GODOT }}
+      - name: Rodar ${{ matrix.cena }}
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --fixed-fps 120 --path . "res://testes/${{ matrix.cena }}.tscn" -- ${{ matrix.args }} 2>&1 | tee saida.txt
+          # Erro de script não derruba o processo: sem isto um caso que nem rodou passaria.
+          ! grep -E "SCRIPT ERROR|Parse Error" saida.txt
