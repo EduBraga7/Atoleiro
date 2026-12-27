@@ -170,8 +170,10 @@ cada evento e ao sair, sempre por arquivo temporário: queda de luz não estraga
 ## 8. Câmera, som e interface
 Externa livre e cabine, com o motorista ao volante: as mãos acompanham o giro e trocam de pega, o corpo sente tranco e
 ladeira, e de ré ele olha o retrovisor. Na câmera de cabine a cabeça some e ficam os braços. Veículo parado
-tem a cabine vazia. HUD mínimo: velocidade, marcha, rotação, tração, combustível, rumo e distância da rota. As telas são papel de cooperativa: nota, carimbo e mapa desenhado. Motor muda
-com o esforço; pneu, lama, suspensão, guincho e chuva têm som próprio.
+tem a cabine vazia.
+
+HUD mínimo: velocidade, marcha, rotação, tração, combustível, rumo e distância da rota. As telas são papel de cooperativa:
+nota, carimbo e mapa desenhado. Motor muda com o esforço; pneu, lama, suspensão, guincho e chuva têm som próprio.
 
 ## 9. Meta técnica
 60 FPS em 1080p em RX 7600 + Ryzen 7 5700X. Três níveis de imagem (`scripts/nucleo/qualidade.gd`):
