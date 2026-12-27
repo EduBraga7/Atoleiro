@@ -133,6 +133,7 @@ godot --headless --fixed-fps 120 --path . res://testes/teste_carreira.tscn
 | [`shaders/`](shaders) | terreno, lama, água, vegetação, chuva |
 | [`ferramentas/`](ferramentas) | geradores de modelos, terreno, sons e trilha (Python e Blender) |
 | [`testes/`](testes) | física, estradas, carreira, captura de fotos e a filmagem do trailer |
+| [`site/`](site) | página de divulgação em Next.js, com a lama que guarda rastro em WebGL |
 | [`docs/`](docs) | [design](docs/GDD.md), [arquitetura](docs/ARQUITETURA.md) e [origem dos assets](docs/CREDITOS.md) |
 
 ## Créditos e autoria

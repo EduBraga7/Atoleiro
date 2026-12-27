@@ -16,6 +16,7 @@ Leia antes de mexer. Design em `docs/GDD.md`; origem de assets em `docs/CREDITOS
 | `shaders/` | `.gdshader` e `.gdshaderinc` |
 | `assets/` | modelos, texturas, sons, terreno (gerados ou com licença livre) |
 | `ferramentas/` | geradores offline (Python/Blender) — a fonte dos assets próprios |
+| `site/` | página de divulgação em Next.js; o Godot ignora a pasta (`.gdignore`) |
 | `testes/` | testes de física sem janela |
 
 ## Código
@@ -79,6 +80,8 @@ de cada, para conferir) e `ferramentas/montar_trailer.py` junta com trilha, locu
 O `.exe` sai de `ferramentas/empacotar.py` (precisa dos modelos de exportação da Godot). Arquivo lido por `FileAccess` só entra no
 pacote se estiver no `include_filter` de `export_presets.cfg`; `res://` é só leitura no jogo exportado. O workflow `Versão Windows`
 monta e abre o jogo num Windows; etiqueta `v*` publica em Releases.
+O site (`site/`, uso no README de lá) tira vídeos e imagens do jogo com `gerar_midia_site.py`; os números de `site/dados/` repetem as
+fichas e o GDD: mudou veículo, serviço ou tamanho do download, mude lá também.
 Sem erro nem aviso no console, **também com janela**: shader e som não rodam em modo headless. Mudou visual: tire screenshot e olhe.
 
 ## Commits

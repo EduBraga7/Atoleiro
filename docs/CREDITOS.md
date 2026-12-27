@@ -26,6 +26,8 @@ Tudo que está no jogo é próprio (gerado pelos scripts de `ferramentas/`) ou t
 | `assets/terreno/vale/*` | próprio, `ferramentas/gerar_vale.py` | do projeto |
 | `assets/fontes/alfa_slab_one.woff2` | Alfa Slab One, JM Solé, via `@fontsource/alfa-slab-one` 6.0.0 | SIL OFL 1.1 |
 | `assets/fontes/barlow_condensed_*.woff2` | Barlow Condensed, Tribby Type Co., via `@fontsource/barlow-condensed` 6.0.0 | SIL OFL 1.1 |
+| `site/fontes/barlow-*.woff2` | Barlow, Tribby Type Co., via `@fontsource/barlow` | SIL OFL 1.1 |
+| `site/public/*` | vídeos e imagens do próprio jogo, `ferramentas/gerar_midia_site.py` e `testes/caminhao_de_cima.gd` | as mesmas de cima |
 
 Feito por **Eduardo Braga** com a [Godot Engine](https://godotengine.org) (licença MIT,
 [godotengine.org/license](https://godotengine.org/license)).
