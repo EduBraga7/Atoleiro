@@ -2,8 +2,9 @@
 
 Entregas offroad no interior do Brasil. Godot 4.8, Forward+, Jolt, GDScript.
 
-**Estado:** etapa 5. Três veículos (Mutuca, Tropeiro e Boiadeiro), oficina e bombas de diesel no mapa,
-três entregas e dois serviços extras no Vale do Barreiro, rotas à escolha, melhorias, resgate e salvamento.
+**Estado:** etapa 6. Mapa de 2 × 2 km com vale, cidade, represa, serra, chapada e brejão; 7 veículos que ficam
+de verdade no mundo; 25 serviços (fretes, socorros e obras) em 8 quadros; exploração com névoa, mirantes, 22
+esconderijos e veículos abandonados para recuperar.
 
 - **Nova carreira / Continuar:** o jogo. Salva sozinho a cada 20 s, em cada evento e ao sair.
 - **Passeio livre:** o mesmo mapa sem dinheiro, com hora, tempo e carga na mão.
@@ -19,10 +20,11 @@ F1 no jogo mostra todos.
 
 | Tecla | Controle | Ação |
 |---|---|---|
-| H | D-pad direita | buzinar parado: cooperativa, oficina, bomba de diesel e entrega |
-| Tab | Pausa > Mapa | mapa com a rota marcada |
+| H | D-pad direita | buzinar parado: quadro de serviços, oficina, bomba, entrega, achado, ou socorrer o veículo ao lado |
+| Tab | Pausa > Mapa | mapa: rota, lugares, frota (passar para outro volante) e marcar um ponto |
+| B | Pausa | cravar ou recolher a sapata: o veículo não sai do lugar enquanto puxa outro |
 | Backspace | Back | pedir resgate (nos modos livres, desvira) |
-| V | apertar analógico direito | mirar, prender e soltar o guincho |
+| V | apertar analógico direito | mirar, prender e soltar o guincho (árvore, ancoragem ou outro veículo) |
 | X / Z | apertar analógico esquerdo / D-pad baixo | recolher / soltar cabo |
 | K | — | recolher a carga caída (parado); nos modos livres, trocar a carga |
 | L | — | apertar as cintas (parado) |

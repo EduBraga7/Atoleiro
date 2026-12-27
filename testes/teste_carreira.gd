@@ -237,10 +237,10 @@ func _t_frota() -> void:
 	var visto := Carreira.explorado()
 	Carreira.salvar()
 	Carreira.nova()
-	_conferir(Carreira.explorado() == 0.0 and Carreira.carregar() and Config.veiculo == "mutuca" and Carreira.tem("motor") and Carreira.frota.size() == 3 and Carreira.frota["tropeiro"]["melhorias"] == ["pneu"],
+	_conferir(Carreira.explorado() < visto - 0.02 and Carreira.carregar() and Config.veiculo == "mutuca" and Carreira.tem("motor") and Carreira.frota.size() == 3 and Carreira.frota["tropeiro"]["melhorias"] == ["pneu"],
 		"frota inteira volta do disco")
 	_conferir(Carreira.obras == ["ponte"] and Carreira.conhecida("corrente") and is_equal_approx(Carreira.explorado(), visto) and Carreira.vista(Vector2(100, -300), 2048.0)
-		and not Carreira.vista(Vector2(-700, 700), 2048.0), "obras, achados e neblina também (%.0f%% do mapa)" % (visto * 100.0))
+		and not Carreira.vista(Vector2(700, 700), 2048.0), "obras, achados e neblina também (%.0f%% do mapa)" % (visto * 100.0))
 	# Carreiras gravadas nas versões anteriores.
 	for velha: Dictionary in [
 			{"versao": 1, "dinheiro": 1234, "melhorias": ["motor"], "feitas": {"cafe": 2}, "atual": "", "mundo": {"diesel": 41.5, "sujeira": 0.3}},
@@ -473,7 +473,7 @@ func _t_explorar() -> void:
 	await _abrir()
 	await _esperar(1.0)
 	var antes := Carreira.explorado()
-	_conferir(antes > 0.0 and antes < 0.03, "começa vendo só em volta (%.1f%%)" % (antes * 100.0))
+	_conferir(antes > 0.03 and antes < 0.08, "começa vendo só o Vale (%.1f%%)" % (antes * 100.0))
 	var dinheiro := Carreira.dinheiro
 	var conhecia := Carreira.conhecidos.size()
 	_por_em(_j.onde_fica("m_capela"), _c)

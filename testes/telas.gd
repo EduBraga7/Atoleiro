@@ -1,7 +1,8 @@
 extends Node
 ## Fotografa as telas da carreira. Com "3d" desenha o mundo atrás (lento sem GPU).
 ##   godot --path . --fixed-fps 10 res://testes/telas.tscn -- pasta [3d] tela ...
-## telas: fretes, fretes_mutuca, oficina, veiculos, patio, bomba, andamento, mapa, resgate, quadro_cheio, noite, recibo, recibo_ruim, estrada, convite, tombado, ajuda, pausa, menu, menu_novo
+## telas: inicio, quadro, quadro_cheio, quadro_cidade, andamento, oficina, oficina_conserto, oficina_veiculos, bomba, mapa, mapa_frota,
+##   apoio, carcaca, achado, socorro, cabo, noite, estrada, convite, recibo, recibo_ruim, resgate, tombado, ajuda, pausa, menu, menu_novo
 
 var _mundo: Node3D
 var _j: Jornada
@@ -54,16 +55,22 @@ func _passar(quadros: int) -> void:
 		await RenderingServer.frame_post_draw
 
 
+## Carreira já andada: dinheiro, serviços feitos, frota, achados e pedaços do mapa abertos.
+func _andada() -> void:
+	Carreira.dinheiro = 11850
+	Carreira.feitas = {"cafe": 3, "vet": 1, "telhas": 2, "feira": 1, "remedio": 1, "gerador": 1, "toras": 1, "racao": 1, "leiteiro": 1}
+	Carreira.por_pecas(4)
+	for id: String in ["boiadeiro", "carrapato"]:
+		Carreira.ganhar_veiculo(id, 40.0)
+	Carreira.melhorias = ["pneu", "motor"]
+
+
 func _preparar(tela: String) -> void:
-	if tela in ["oficina", "veiculos", "bomba", "fretes_mutuca"]:
-		Carreira.dinheiro = 3650
-		Carreira.feitas = {"cafe": 1}
-		Carreira.melhorias = ["pneu"]
-	if tela in ["andamento", "recibo", "recibo_ruim", "estrada", "convite", "mapa"]:
-		Carreira.feitas = {"cafe": 1}
-	if tela in ["quadro_cheio", "noite"]:
-		Carreira.feitas = {"cafe": 1, "telhas": 1}
-		Carreira.melhorias = ["pneu", "motor", "guincho"]
+	if tela not in ["quadro", "inicio", "ajuda", "pausa", "resgate", "tombado"]:
+		_andada()
+	if tela in ["apoio", "carcaca", "achado", "cabo"]:
+		Carreira.dirigir("mutuca")
+		Carreira.por_no_galao(20.0)
 	_mundo = (load("res://cenas/serra.tscn") as PackedScene).instantiate() as Node3D
 	(_mundo.get_node("Ambiente") as WorldEnvironment).environment.sky.radiance_size = Sky.RADIANCE_SIZE_32
 	add_child(_mundo)
@@ -72,41 +79,64 @@ func _preparar(tela: String) -> void:
 	c.jogador = false
 	await _passar(3)
 	match tela:
+		"inicio":
+			pass
 		"noite":
 			_j.aceitar("gerador", 0)
 			_por(c, _j.destino() + Vector2(-9, -9))
 			c.sujeira = 0.6
 			await _passar(20)
-		"fretes", "quadro_cheio":
-			_j._abrir(TelaCooperativa.new(_j))
-		"fretes_mutuca":
-			Carreira.comprar_veiculo("mutuca")
-			_j._abrir(TelaCooperativa.new(_j))
-		"oficina", "veiculos":
-			var t := TelaOficina.new(_j)
+		"quadro", "quadro_cheio":
+			_j._abrir(TelaQuadro.new(_j, "cooperativa"))
+		"quadro_cidade":
+			_j._abrir(TelaQuadro.new(_j, "cidade"))
+		"oficina", "oficina_conserto", "oficina_veiculos":
+			c.avaria = 0.37
+			var t := TelaOficina.new(_j, "oficina")
 			_j._abrir(t)
-			if tela == "veiculos":
+			if tela != "oficina":
 				await _passar(2)
-				t.ir_para(1)
-		"patio":
-			var cam := _mundo.get_node("Camera") as CameraJogo
-			cam.set_process(false)
-			cam.global_position = Vector3(-157.5, c.global_position.y + 1.7, 179.5)
-			cam.look_at(Vector3(-155.1, c.global_position.y + 1.3, 187.8))
+				t.ir_para(1 if tela == "oficina_conserto" else 2)
 		"bomba":
 			_j._abrir(TelaBomba.new(_j, "vereda"))
 		"andamento":
 			_j.aceitar("telhas", 0)
-			_j._abrir(TelaCooperativa.new(_j))
-		"mapa":
-			_j.aceitar("cafe", 0)
-			_por(c, Vector2(-150, 40))
+			_j._abrir(TelaQuadro.new(_j, "cooperativa"))
+		"mapa", "mapa_frota":
+			for p: Vector2 in [Vector2(-270, 420), Vector2(-617, 240), Vector2(110, 140), Vector2(-150, -340), Vector2(330, 250), Vector2(50, 600)]:
+				_j.exploracao.call("_marcar", p, 260.0)
+			_j.aceitar("telhas", 0)
+			_por(c, _j.onde_fica("bomba_vila") + Vector2(-60, 30))
 			await _passar(10)
-			_j.abrir_mapa()
+			if tela == "mapa":
+				_j.abrir_mapa()
+			else:
+				_j.abrir_frota()
 		"estrada":
 			_j.aceitar("cafe", 0)
-			_por(c, Vector2(-158, 20))
+			_por(c, Vector2(-540, 560))
 			Carreira.dano = 0.12
+		"socorro", "cabo":
+			_j.aceitar("vet", 0)
+			var v := _j.socorrido()
+			var frente := -v.global_basis.z
+			c.reposicionar(v.global_transform.translated(frente * 13.0 + Vector3.UP * 0.4))
+			await _passar(6)
+			if tela == "cabo":
+				c.alternar_sapata()
+				c.guincho.prender_em(v, true)
+			(_mundo.get_node("Camera") as CameraJogo).encaixar()
+			await _passar(6)
+		"apoio", "carcaca":
+			var outro: Caminhao = _j.comboio.frota["tropeiro"]
+			if tela == "carcaca":
+				outro = _j.comboio.outros["c_olaria"]
+			else:
+				outro.avaria = 0.6
+				outro.transmissao.combustivel = 4.0
+			_j._abrir(TelaApoio.new(_j, outro))
+		"achado":
+			_j._abrir(TelaAchado.new(_j, _j.exploracao.abrir("e_norte")))
 		"resgate", "tombado":
 			_j.aceitar("cafe", 0)
 			c.reposicionar(c.global_transform.rotated_local(Vector3.BACK, 1.5).translated(Vector3.UP * 1.4))

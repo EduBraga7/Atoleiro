@@ -29,10 +29,13 @@ Leia antes de mexer. Design em `docs/GDD.md`; origem de assets em `docs/CREDITOS
 - Eixos: frente do caminhão é **-Z**, direita **+X**, cima **+Y**.
 - Não use `VehicleBody3D`.
 
-- Física lê sempre `Config.numero` (já com as melhorias); `Config.base` é o valor do arquivo.
-- Medida ou ponto de um veículo vem da ficha (`Config.ficha`, `Config.ponto`), nunca do código. Trocar de veículo é
-  `Config.vestir`; quem depende dele se refaz no sinal `vestiu`.
-- Regra de dinheiro mora em `Carreira`; o que acontece no mapa, em `Jornada`; tela só mostra e chama.
+- Há vários veículos no mundo ao mesmo tempo. Física lê `ficha.numero` do **próprio** veículo (já com as melhorias
+  dele); `Config.numero` é só o de quem o jogador dirige, para HUD, câmera e telas.
+- Medida ou ponto de um veículo vem da ficha (`ficha.medida`, `ficha.ponto`), nunca do código.
+- Regra de dinheiro mora em `Carreira`; o que acontece no mapa, em `Jornada`; os veículos no mundo, em `Comboio`;
+  névoa, mirantes, esconderijos e carcaças, em `Exploracao`; tela só mostra e chama.
+- Veículo parado sem motorista dorme (`Caminhao.dormir`): quem mexer nele chama `acordar()`.
+- Lugar da carga na carroceria é calculado (`Carroceria.lugares`), não escrito: carga nova só pede peso e tamanho.
 
 ## Visual
 - Realista estilizado: proporção e material reais, cor levemente mais rica. Nada de low poly
@@ -52,12 +55,13 @@ Quadro ≤ 16 ms, física ≤ 2 ms por passo, vegetação só em MultiMesh com d
 godot --headless --path . --import
 godot --headless --fixed-fps 120 --path . res://testes/teste_fisica.tscn
 ```
-As estradas do Vale têm teste próprio, que dirige sozinho: `res://testes/teste_rotas.tscn`. Mexeu em
-`gerar_vale.py` ou nos valores de lama, chuva ou piso: rode.
-A carreira também se joga sozinha: `res://testes/teste_carreira.tscn` (entregas, dinheiro, melhorias,
-resgate, salvamento). Mexeu em `entregas.cfg`, consumo ou `carreira.gd`: rode.
-Os mesmos testes de física valem para cada veículo: `... -- --veiculo=mutuca` (ou `boiadeiro`). Mexeu em
-`config/veiculos/` ou na física: rode os três.
+O mapa do jogo é `cenas/serra.tscn`, feito por `gerar_serra.py` (que põe o Vale de `gerar_vale.py` no meio); depois
+dele rode `gerar_mapa.py` (mapa de papel) e importe. As estradas têm teste próprio, que dirige sozinho:
+`res://testes/teste_rotas.tscn` (`... -- via:norte brejo:brejao`). Mexeu no mapa, na lama, chuva ou piso: rode.
+A carreira também se joga sozinha: `res://testes/teste_carreira.tscn` (entregas, socorro, exploração, frota,
+melhorias, resgate, salvamento). Mexeu em `entregas.cfg`, consumo ou `carreira.gd`: rode.
+Os mesmos testes de física valem para cada veículo: `... -- --veiculo=mutuca`
+(`boiadeiro`, `carrapato`, `jatoba`, `cascudo`, `carcara`). Mexeu em `config/veiculos/` ou na física: rode os sete.
 Dá para rodar só alguns casos: `... -- lama_funda_4x4 paredao_4x4`.
 Para fotos: `testes/captura.tscn` (mundo) e `testes/telas.tscn` (telas da carreira); uso no topo do script.
 Sem erro nem aviso no console, **também com janela**: shader e som não rodam em modo headless. Mudou visual: tire screenshot e olhe.

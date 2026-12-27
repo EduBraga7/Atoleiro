@@ -25,14 +25,26 @@ encarar entregas piores.
 | Marcha | Reduzida: força, lenta | Normal: embalo, risco de cavar |
 
 ## 3. Veículos
-| Veículo | Tração | Vazio | Leva | Tanque | Preço | Para quê |
+| Veículo | Tração | Vazio | Leva até | Tanque | Como se consegue | Para quê |
 |---|---|---|---|---|---|---|
-| **Mutuca 300**, picape cabine simples | 4x4 | 1,8 t | 2 sacas, 1 pilha de telha ou 10 caixas | 60 L | R$ 2.600 | passa leve onde caminhão atola, bebe menos da metade |
-| **Tropeiro 1400**, o primeiro | 4x4 | 6,2 t | até 5 t | 120 L | — | faz de tudo |
-| **Boiadeiro 2600**, cara-chata | 6x6 | 11,2 t | até 7,3 t | 260 L | R$ 7.800 | carga grande; bebe quase o dobro e é largo para a ponte |
+| **Tropeiro 1400**, o primeiro | 4x4 | 6,2 t | 5,2 t | 120 L | é seu | faz de tudo |
+| **Mutuca 300**, picape de apoio | 4x4 | 1,8 t | 0,8 t | 60 L | é sua | socorrer, desatolar os outros e explorar |
+| **Boiadeiro 2600**, cara-chata | 6x6 | 11,2 t | 12 t | 260 L | oficina, R$ 7.800 | carga grande; bebe o dobro |
+| **Cascudo 2200**, caçamba | 6x4 | 10,4 t | 11 t | 220 L | oficina, R$ 6.900 | brita solta e obra; vazio, patina |
+| **Carrapato**, jipe | 4x4 | 1,1 t | 0,35 t | 42 L | abandonado na olaria | entra em toda trilha, quase não bebe |
+| **Jatobá 90**, trator florestal | 4x4 | 5,2 t | — | 120 L | abandonado no eucaliptal | o melhor guincho e a sapata mais firme |
+| **Carcará 8x8**, ex-patrulha | 8x8 | 14,2 t | 14 t | 340 L | abandonado no Brejão | leva tudo por onde ninguém passa |
 
-Cada um tem a própria ficha em `config/veiculos/`: eixos, peso, motor, marchas, tanque, guincho e onde vai
-cada carga. O que a ficha não diz vale o de `config/fisica.cfg`. Melhorias, diesel e barro são de cada um.
+Cada um tem a própria ficha em `config/veiculos/`: eixos, peso, motor, marchas, tanque, guincho e carroceria.
+O que a ficha não diz vale o de `config/fisica.cfg`. Melhorias, diesel, avaria e barro são de cada um.
+
+**A frota mora no mundo.** Veículo largado fica onde parou, com a carga, o cabo e a sapata como estavam. Pelo mapa
+passa-se para o volante de outro a qualquer hora. É assim que um tira o outro do buraco.
+
+### O carro de apoio
+A Mutuca prende o cabo no para-choque de outro veículo, crava a **sapata** para não ser arrastada e puxa; quem está
+no volante do atolado ajuda com o motor. Também leva **peças** (tiram avaria) e **galões** (diesel onde não há bomba).
+Mecânica maior pede mais peças.
 
 **Tropeiro 1400:** bicudo 4x4 fictício, dois eixos, rodado duplo atrás, carroceria de madeira com filetes pintados
 à mão. ~6,2 t vazio, até 5 t de carga.
@@ -82,17 +94,26 @@ quebra fácil; tora não quebra. O desconto sai no recibo.
 **Resgate:** o Tião do reboque desvira, puxa até o último trecho firme, leva à cooperativa ou traz
 diesel. Vale fiado: sempre existe saída, só custa.
 
-## 6. Mundo da primeira versão (etapa 3)
-Um mapa pequeno e caprichado, de 512 × 512 m: **Vale do Barreiro**. Cooperativa, rio raso, vilarejo
-calçado, capela no alto do morro e posto de saúde no fundo da mata. Placas indicam cada saída.
+## 6. Mundo
+Um mapa de **2 × 2 km**, a **Serra do Jacu**, com mais de 15 km de estrada em volta do Vale do Barreiro.
 
-| Estrada | Tamanho | O que pede (caminhão com 1,5 t) |
+| Região | O que tem | O que pede |
 |---|---|---|
-| Longa, pela ponte de madeira | 690 m | 4x2 no seco, 4x4 na chuva; gasta cerca de 25% mais diesel |
-| Curta, pelo vau e pelo brejo | 310 m | 4x4, bloqueio e reduzida; no temporal, guincho |
-| Subida da Capela | 320 m | rampa de até 19% com valetas de enxurrada |
-| Estrada do posto | 220 m | pedra solta e curvas fechadas |
-| Atalho do brejo | 210 m | o pior trecho: guincho quase certo |
+| Vale do Barreiro | cooperativa, oficina, posto, vilarejo, capela | aprender: vau, brejo curto e subida |
+| São Bento da Serra | cidade calçada, matriz, hospital, oficina, bomba | estrada boa, diesel para a distância |
+| Fazenda Boa Vista e Chapada | cafezal, tulha, curral, campo aberto | rampa longa; pela Ponte Alta encurta |
+| Serra da Onça | pedreira, torre de rádio, trilhas | subida forte, pedra e queda de barreira |
+| Represa e Porto do Jacu | barragem, vila de pescador | peso e vento, volta do lago fechada |
+| Estação Velha | trilho morto, armazém | longe de tudo |
+| Brejão | o pior atoleiro da região | guincho, companhia e paciência |
+
+**Obras mudam o mapa:** a brita conserta a **Ponte Alta** (cidade à fazenda cai de 1,5 km para 650 m) e as ferramentas
+abrem a **queda de barreira** da volta do lago. Até lá, a estrada está fechada mesmo.
+
+**Exploração:** o mapa de papel começa coberto de névoa, menos no Vale. Dirigir abre um pedaço; subir num dos 7
+**mirantes** abre muito e marca o que há em volta. Há 22 **esconderijos** (dinheiro, peças, diesel, mapas e 7 melhorias
+que a oficina não vende antes de achadas) e 6 **veículos largados**: três voltam a andar com peças e diesel e
+entram para a frota; três são sucata com prêmio.
 
 **Clima:** firme, garoa e temporal. O chão encharca em cerca de um minuto: a terra fica lisa, os
 atoleiros mais fundos, e a chuva lava o caminhão. Valores em `[chuva]` de `config/fisica.cfg`.
@@ -100,35 +121,32 @@ atoleiros mais fundos, e a chuva lava o caminhão. Valores em `[chuva]` de `conf
 **Serviços à beira do asfalto:** o Posto Vereda (diesel a R$ 6,20) e a Oficina do Nivaldo, com os outros
 veículos parados no pátio. No vilarejo há uma bomba só, mais cara (R$ 7,10): é o preço de não ter enchido antes.
 
-## 7. Entregas e economia
-| # | Entrega | Peso | Frete | Rotas (diesel da ida) | Lição |
-|---|---|---|---|---|---|
-| 1 | Café até a venda do vilarejo | 1,4 t | R$ 900 | ponte 16 L · vau 13 L | direção e lama rasa |
-| 2 | Telhas para a capela do morro | 3 t | R$ 1.500 | subida 19 L | reduzida e carga frágil, com garoa |
-| 3 | Gerador para o posto de saúde | 4,5 t | R$ 3.200 | ponte 28 L · vau 23 L · atalho 18 L | tudo junto, à noite, no temporal |
+## 7. Serviços e economia
+São **25 serviços em 8 quadros**: cooperativa, cidade, fazenda, serraria, olaria, pedreira, porto e estação. Cada um
+tem quem pede, o porquê, tempo, hora e duas rotas com diesel e risco. Um abre o outro; ninguém trava a carreira.
 
-| extra | Feira na praça | 0,4 t | R$ 1.100 | ponte 7 L · vau 5 L | só a Mutuca: leve e frágil |
-| extra | Toras para a serraria | 7,3 t | R$ 3.900 | ponte 22 L · por cima 32 L | só o Boiadeiro: peso e freio |
+| Tipo | Exemplo | Como se ganha |
+|---|---|---|
+| Frete (20) | Café para a venda, R$ 900 · A turbina, R$ 9.000 | levar inteiro; o frete é por volume e o que falta desconta |
+| Socorro (5) | A picape do veterinário, R$ 650 · Sumiu no Brejão, R$ 5.200 | achar o atolado, puxar até chão firme, abastecer e consertar |
+| Obra (2 dos fretes) | Brita para a Ponte Alta | além do frete, abre a estrada para sempre |
 
-Uma entrega abre a próxima; os extras abrem com o veículo e não travam a carreira. O frete é por volume: quem
-leva mais recebe mais. Repetir paga 70%. Volume perdido desconta o valor dele. O consumo soma o
-esforço do motor e a distância: a volta longa bebe mais, e patinar também custa.
+Repetir um frete paga 70%; socorro não se repete. O consumo soma esforço e distância: patinar também custa.
 
 | Melhoria | Preço | Efeito |
 |---|---|---|
-| Pneu lameiro | R$ 1.200 | +25% de tração na lama, cava menos, segura menos no asfalto; o desenho do pneu muda |
+| Pneu lameiro | R$ 1.200 | +25% de tração na lama, +8% na terra |
 | Motor com turbina | R$ 1.700 | +30% de torque, com assobio próprio |
 | Guincho pesado | R$ 1.500 | +50% de força e +33% de cabo |
+| *Achadas no mapa:* corrente, respiro alto, tanque reserva, peito de aço, roldana dupla, caixa de tora, bagageiro | R$ 350 a 900 | lama, vau, autonomia, pancada, guincho, reduzida e socorro |
 
-Preços do Tropeiro; na Mutuca as peças custam 60%, no Boiadeiro 160%. As três entregas pagam as três
-melhorias dele, ou um Boiadeiro mais adiante com repetições e extras: a escolha é do jogador. Diesel e resgate valem
-fiado; oficina, não. Valores em `config/entregas.cfg`.
+Preços do Tropeiro; cada veículo tem o seu multiplicador. Diesel e resgate valem fiado; oficina, não. Valores em
+`config/entregas.cfg`.
 
-**Onde:** buzinar parado na cooperativa abre o quadro de fretes e rotas; na oficina, melhorias e
-veículos; na bomba, o diesel. Só se troca de veículo sem carga. Quatro
+**Onde:** buzinar parado abre o que houver ali: quadro, oficina, bomba, entrega, achado ou o veículo ao lado. Quatro
 balizas com lanterna marcam a descarga. Depois da nota, dá para voltar dirigindo ou dormir na boleia.
 
-**Salvamento:** um arquivo por jogador, com frota, carga, clima e sulcos do chão. Grava a cada 20 s, em
+**Salvamento:** um arquivo por jogador, com frota e onde cada veículo ficou, carga, névoa, achados, obras, clima e sulcos do chão. Grava a cada 20 s, em
 cada evento e ao sair, sempre por arquivo temporário: queda de luz não estraga a carreira.
 
 ## 8. Câmera, som e interface
@@ -146,3 +164,4 @@ alta, média e baixa, que mexem em resolução 3D, reflexos, oclusão, neblina, 
 3. Mapa e visual final ✔
 4. Entregas, dinheiro, upgrades, salvamento ✔ ← *primeira versão completa*
 5. Três veículos, oficina e bombas no mapa, serviços extras ✔
+6. Mapa de 2 × 2 km, 7 veículos no mundo, socorro, exploração e 25 serviços ✔

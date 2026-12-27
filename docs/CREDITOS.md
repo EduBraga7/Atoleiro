@@ -4,7 +4,7 @@ Tudo que está no jogo é próprio (gerado pelos scripts de `ferramentas/`) ou t
 
 | Asset | Origem | Licença |
 |---|---|---|
-| `assets/modelos/caminhao.glb`, `mutuca.glb`, `boiadeiro.glb` | próprios, `ferramentas/gerar_caminhao.py`, `gerar_mutuca.py` e `gerar_boiadeiro.py` (peças comuns em `pecas_caminhao.py`) | do projeto |
+| `assets/modelos/caminhao.glb`, `mutuca.glb`, `boiadeiro.glb`, `carrapato.glb`, `jatoba.glb`, `cascudo.glb`, `carcara.glb` | próprios, `ferramentas/gerar_caminhao.py` e um `gerar_<nome>.py` por veículo (peças comuns em `pecas_caminhao.py`) | do projeto |
 | `assets/texturas/veiculos/*` | próprias, fotos tiradas no jogo com `testes/captura.tscn` | do projeto |
 | `assets/modelos/objetos.glb` (cargas, ancoragem, gancho, baliza) | próprio, `ferramentas/gerar_objetos.py` | do projeto |
 | `assets/modelos/pedras.glb` | próprio, `ferramentas/gerar_pedras.py` | do projeto |
@@ -12,13 +12,14 @@ Tudo que está no jogo é próprio (gerado pelos scripts de `ferramentas/`) ou t
 | `assets/modelos/rasteiras.glb`, `assets/texturas/rasteiras_*` | plantas do [Poly Haven](https://polyhaven.com), `ferramentas/gerar_rasteiras.py`: Fern 02, Calathea Orbifolia 01, Anthurium Botany 01, Pachira Aquatica 01 | CC0 |
 | `assets/modelos/construcoes.glb` e `.json` (casas, capela, posto, oficina, bomba, ponte, postes, placas) | próprio, `ferramentas/gerar_construcoes.py` | do projeto |
 | `assets/texturas/filete.png`, `nuvem.png`, `ruido.png`, `assets/icone.png` | próprio, `ferramentas/gerar_pinturas.py` | do projeto |
-| `assets/texturas/mapa_vale.png`, `papel.png` | próprio, `ferramentas/gerar_mapa.py`, a partir do terreno do jogo | do projeto |
+| `assets/texturas/mapa_serra.webp`, `papel.png` | próprio, `ferramentas/gerar_mapa.py`, a partir do terreno do jogo | do projeto |
 | `assets/texturas/pisos/*` | [Poly Haven](https://polyhaven.com), cor ajustada por `ferramentas/baixar_texturas.py`: Red Dirt Mud 01 (terra), Brown Mud 03 (lama), Rock Face 03 (pedra), Asphalt Pit Lane (asfalto), Forrest Ground 01 (grama), Japanese Camphor Bark (casca), Hessian 230 (juta), Clay Plaster (telha), Forest Leaves 03 (folhiço), Mossy Cobblestone (calçamento), Worn Corrugated Iron (zinco), Weathered Planks (tábua), Large Red Bricks (tijolo), Painted Plaster Wall (reboco), Palm Tree Bark (palmeira) e os troncos das árvores acima | CC0 |
 | `assets/sons/*` | próprio, sintetizado por `ferramentas/gerar_sons.py` (sem gravação) | do projeto |
 | `assets/terreno/pista/*` | próprio, `ferramentas/gerar_pista.py` | do projeto |
+| `assets/terreno/serra/*` | próprio, `ferramentas/gerar_serra.py` e `gerar_serra_objetos.py`, com o Vale no meio | do projeto |
 | `assets/terreno/vale/*` | próprio, `ferramentas/gerar_vale.py` | do projeto |
 | `assets/fontes/alfa_slab_one.woff2` | Alfa Slab One, JM Solé, via `@fontsource/alfa-slab-one` 6.0.0 | SIL OFL 1.1 |
 | `assets/fontes/barlow_condensed_*.woff2` | Barlow Condensed, Tribby Type Co., via `@fontsource/barlow-condensed` 6.0.0 | SIL OFL 1.1 |
 
-Os veículos Tropeiro, Mutuca e Boiadeiro, o Posto Vereda e a Oficina do Nivaldo são fictícios e não reproduzem
+Os sete veículos, os lugares, o Posto Vereda e a Oficina do Nivaldo são fictícios e não reproduzem
 modelo nem marca real.

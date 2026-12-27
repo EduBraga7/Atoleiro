@@ -38,6 +38,9 @@ func _montar() -> void:
 	var itens: Array = [["Continuar", fechar]]
 	if _jornada != null:
 		itens += [["Mapa", _abrir_tela.bind("abrir_mapa")], ["Pedir resgate", _abrir_tela.bind("abrir_resgate")]]
+		# No controle não sobra botão para a sapata: ela mora aqui.
+		if _jornada.caminhao().forca_sapata() > 0.0:
+			itens.insert(2, ["Recolher a sapata" if _jornada.caminhao().ancorado else "Cravar a sapata", _sapata])
 	else:
 		itens += [["Voltar ao último ponto", _voltar], [texto_veiculo(), _veiculo]]
 	itens += [[Qualidade.texto(), _qualidade], ["Salvar e ir ao menu" if _jornada != null else "Menu inicial", _menu],
@@ -60,6 +63,11 @@ static func texto_veiculo() -> String:
 func _veiculo() -> void:
 	get_parent().call("trocar_veiculo")
 	(get_viewport().gui_get_focus_owner() as Button).text = texto_veiculo()
+
+
+func _sapata() -> void:
+	fechar()
+	_jornada.caminhao().alternar_sapata()
 
 
 func _abrir_tela(qual: String) -> void:

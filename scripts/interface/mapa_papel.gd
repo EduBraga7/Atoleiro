@@ -21,13 +21,13 @@ var jornada: Jornada
 var metros := 2048.0
 var centro := Vector2.ZERO:
 	set(v):
-		centro = v
+		centro = _limitar(v)
 		_arrumar()
 ## 1 = o mapa inteiro cabe na altura da janela.
 var zoom := 1.0:
 	set(v):
 		zoom = v
-		_arrumar()
+		_encaixar()
 var rota := PackedVector2Array():
 	set(v):
 		rota = v
@@ -70,8 +70,8 @@ func _init(da_jornada: Jornada) -> void:
 
 
 func _ready() -> void:
-	resized.connect(_arrumar)
-	_arrumar()
+	resized.connect(_encaixar)
+	_encaixar()
 
 
 ## Metros -> pixels de tela, com o zoom de agora.
@@ -79,13 +79,23 @@ func _escala() -> float:
 	return size.y / metros * zoom
 
 
+## O papel nunca descola da borda da janela.
+func _limitar(p: Vector2) -> Vector2:
+	if size.y < 1.0:
+		return p
+	var folga := ((Vector2.ONE * metros * _escala() - size) * 0.5 / _escala()).max(Vector2.ZERO)
+	return p.clamp(-folga, folga)
+
+
+## Mudou o zoom ou a janela: o centro tem outro limite.
+func _encaixar() -> void:
+	centro = centro
+
+
 func _arrumar() -> void:
 	if size.y < 1.0:
 		return
 	var lado := metros * _escala()
-	var folga := (Vector2.ONE * lado - size) * 0.5 / _escala()
-	centro.x = clampf(centro.x, -maxf(0.0, folga.x), maxf(0.0, folga.x))
-	centro.y = clampf(centro.y, -maxf(0.0, folga.y), maxf(0.0, folga.y))
 	for t: TextureRect in [_folha, _nevoa]:
 		t.size = Vector2.ONE * lado
 		t.position = size * 0.5 - (centro + Vector2.ONE * metros * 0.5) * _escala()
@@ -167,8 +177,18 @@ func _desenhar() -> void:
 	var nomes: Array = []
 	for id: String in jornada.lugares:
 		_lugar(id, jornada.lugares[id], nomes)
+	# Nome que cairia em cima de outro desce uma linha; sem lugar, fica de fora até o zoom abrir espaço.
+	nomes.sort_custom(func(a: Array, b: Array) -> bool: return a[2] > b[2])
+	var ocupado: Array[Rect2] = []
 	for n: Array in nomes:
-		_nome(n[0], n[1], n[2])
+		var tam := Papel.F_FORTE.get_string_size(n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, n[2])
+		for linha in 2:
+			var p: Vector2 = n[1] + Vector2(0, linha * 25.0)
+			var r := Rect2(p - Vector2(tam.x * 0.5, n[2]), Vector2(tam.x, n[2] + 2.0))
+			if not ocupado.any(func(o: Rect2) -> bool: return o.intersects(r)):
+				ocupado.append(r)
+				_nome(n[0], p, n[2])
+				break
 	_outros()
 	if destino != Vector2.INF:
 		var d := no_papel(destino)

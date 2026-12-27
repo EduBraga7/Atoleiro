@@ -12,6 +12,8 @@ const VERSAO := 3
 const GRUPO_SALVAR := &"salvar_ao_sair"
 ## Casas do mapa que a neblina cobre, por lado.
 const CASAS := 64
+## Lado do mapa em metros (o mesmo de pista.json).
+const LADO_MAPA := 2048.0
 
 ## Os testes apontam para outro arquivo, para não tocar no jogo de quem joga.
 var arquivo := "user://carreira.json"
@@ -110,6 +112,8 @@ func nova() -> void:
 	achados = []
 	nevoa = PackedByteArray()
 	nevoa.resize(CASAS * CASAS)
+	for c: Array in valor("exploracao", "conhecido"):
+		desvendar(Vector2(c[0], c[1]), c[2], LADO_MAPA)
 	mundo = {}
 	_zerar_servico()
 	ativar()

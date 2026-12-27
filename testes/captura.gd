@@ -74,6 +74,8 @@ func _rodar() -> void:
 			camera.set("_distancia", float(c[5]))
 			camera.set("_dist_real", float(c[5]))
 		(pista.get_node("Debug") as PainelDebug).mostrar(c.size() > 8)
+		# ATOLEIRO_LIMPA=1 tira o painel: é assim que saem as fotos das fichas dos veículos.
+		(pista.get_node("Hud") as CanvasLayer).visible = OS.get_environment("ATOLEIRO_LIMPA") == ""
 		camera.set("_giro", caminhao.global_rotation.y + deg_to_rad(float(c[3])))
 		camera.set("_inclina", deg_to_rad(float(c[4])))
 		camera.set("_parado", -100.0)
