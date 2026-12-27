@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/interface/menu.gd" id="1"]
-[ext_resource type="PackedScene" path="res://cenas/pista.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://cenas/vale.tscn" id="2"]
 [ext_resource type="FontFile" path="res://assets/fontes/alfa_slab_one.woff2" id="3"]
 [ext_resource type="FontFile" path="res://assets/fontes/barlow_condensed_500.woff2" id="4"]
 
@@ -73,4 +73,4 @@ offset_bottom = -40.0
 theme_override_colors/font_color = Color(0.918, 0.875, 0.761, 0.5)
 theme_override_fonts/font = ExtResource("4")
 theme_override_font_sizes/font_size = 22
-text = "Etapa 2: guincho, sulcos e carga"
+text = "Etapa 3: o Vale do Barreiro"

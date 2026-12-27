@@ -31,6 +31,8 @@ func _ready() -> void:
 		($Rasteiras as Rasteiras).foco = caminhao
 		($Agua as Node3D).position.y = terreno.nivel_agua
 	($Arvores as Arvores).criar(dados["arvores"])
+	if DisplayServer.get_name() != "headless":
+		($Horizonte as Horizonte).plantar($Arvores as Arvores)
 	($Ancoragens as Ancoragens).criar(dados["ancoras"])
 	Arvores.ligar_guincho(caminhao.guincho, dados["arvores"])
 	caminhao.guincho.adicionar_pontos(($Ancoragens as Ancoragens).pontos, Ancoragens.RAIO, false)

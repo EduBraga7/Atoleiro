@@ -1,5 +1,5 @@
 extends Node3D
-## Menu inicial: o caminhão parado na pista e a câmera rodando devagar em volta.
+## Menu inicial: o caminhão parado na cooperativa e a câmera rodando devagar em volta.
 
 var _tempo := 0.0
 
@@ -10,7 +10,7 @@ var _tempo := 0.0
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var caixa := $Interface/Caixa as VBoxContainer
-	for item: Array in [["Pista de teste", _jogar], ["Tela cheia", _tela], ["Sair", Controles.sair]]:
+	for item: Array in [["Vale do Barreiro", _abrir.bind("res://cenas/vale.tscn")], ["Pista de teste", _abrir.bind("res://cenas/pista.tscn")], ["Tela cheia", _tela], ["Sair", Controles.sair]]:
 		caixa.add_child(BotaoMenu.criar(item[0], item[1]))
 	(caixa.get_child(0) as Button).grab_focus()
 	_camera.make_current()
@@ -27,8 +27,13 @@ func _process(dt: float) -> void:
 	_camera.h_offset = -1.7
 
 
-func _jogar() -> void:
-	get_tree().change_scene_to_file("res://cenas/pista.tscn")
+func _abrir(cena: String) -> void:
+	($Interface/Caixa as Control).hide()
+	($Interface/Frase as Label).text = "Abrindo a estrada..."
+	# Dois quadros para o aviso aparecer antes de o carregamento prender a tela.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	get_tree().change_scene_to_file(cena)
 
 
 func _tela() -> void:

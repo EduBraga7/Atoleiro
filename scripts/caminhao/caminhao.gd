@@ -32,6 +32,8 @@ var _terreno: Terreno
 var _freios := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 var _pressao_freio := 0.0
 var _sentido := 1
+## Recém-colocado no lugar: fica no freio até o primeiro comando, mesmo em ladeira.
+var _estacionado := false
 var _d := {}
 var _f := {}
 var _barra_d := 0.0
@@ -238,7 +240,8 @@ func _pedais(dt: float) -> float:
 		pedal = cmd_acelerar
 	# Sem comando, segura sozinho quando está quase parado ou voltando para trás na ladeira.
 	var solto := cmd_acelerar < 0.05 and cmd_frear < 0.05 and not guincho.puxando()
-	var segurar := solto and (absf(velocidade) < 0.4 or velocidade * _sentido < 0.0)
+	_estacionado = _estacionado and solto
+	var segurar := solto and (_estacionado or absf(velocidade) < 0.4 or velocidade * _sentido < 0.0)
 	freando = freio > 0.05
 	_pressao_freio = move_toward(_pressao_freio, freio, dt / _f["tempo_resposta"])
 	var frente: float = _pressao_freio * _f["torque_dianteiro"]
@@ -312,6 +315,7 @@ func reposicionar(destino: Transform3D) -> void:
 	carroceria.zerar_tranco()
 	angulo_volante = 0.0
 	_sentido = 1
+	_estacionado = true
 	for r in rodas:
 		r.zerar()
 	reset_physics_interpolation()

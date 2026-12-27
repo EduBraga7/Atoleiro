@@ -60,6 +60,11 @@ func _rodar() -> void:
 			camera.global_position = eixo * de
 			camera.look_at(eixo * para)
 			camera.fov = 56.0
+			# Longe do caminhão o detalhe do chão e do capim segue a câmera.
+			var livre_foco: Node3D = camera if c[5].begins_with("M") else caminhao
+			(pista.get_node("Terreno/Malha") as MalhaTerreno).foco = livre_foco
+			(pista.get_node("Capim") as Capim).foco = livre_foco
+			(pista.get_node("Rasteiras") as Rasteiras).foco = livre_foco
 		camera.cabine = c[5] == "cab"
 		if not camera.cabine and not livre:
 			camera.set("_distancia", float(c[5]))

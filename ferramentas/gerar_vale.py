@@ -83,8 +83,9 @@ base = base + (leito - base) * suave(largura_rio + 4.5, largura_rio - 2.5, rio.d
 # ---------------------------------------------------------------- estradas
 longa = Caminho(grade, [
     (-128, 140, 0), (-140, 112, 0), (-152, 78, 0), (-146, 40, 0), (-160, 4, 0), (-150, -40, 0), (-120, -74, 0), (-96, -108, 0),
-    (-62, -138, 0), (-28, -152, 0), (-6, -154, 0), (18, -152, 0), (52, -140, 0), (84, -148, 0), (118, -134, 0), (134, -104, 0),
-    (128, -74, 0), (146, -52, 0), (150, -30, 0), (150, 4, 0), (148, 34, 0)], suavizar=30, banda=28)
+    (-64, -140, 0)] + [(x, -153.5, 0) for x in range(-32, 24, 4)] + [
+    (52, -143, 0), (84, -148, 0), (118, -134, 0), (134, -104, 0),
+    (128, -74, 0), (146, -52, 0), (150, -30, 0), (150, 4, 0), (148, 34, 0)], suavizar=12, banda=28)  # muitos pontos em fila: a ponte é reta, a estrada também tem de ser
 curta = Caminho(grade, [
     (-139, 114, 0), (-112, 106, 0), (-84, 92, 0), (-58, 72, 0), (-34, 66, 0), (-4, 62, 0), (18, 58, 0), (40, 64, 0), (62, 56, 0), (82, 58, 0),
     (102, 44, 0), (122, 32, 0), (149, 26, 0)], suavizar=12, banda=28)
@@ -94,7 +95,7 @@ subida = Caminho(grade, [
 posto = Caminho(grade, [
     (148, 30, 0), (158, 58, 0), (190, 74, 0), (214, 98, 0), (206, 126, 0), (176, 128, 0), (164, 146, 0), (180, 164, 0), (188, 168, 0)], suavizar=12, banda=28)
 atalho = Caminho(grade, [
-    (24, 60, 0), (34, 84, 0), (50, 108, 0), (72, 134, 0), (98, 146, 0), (124, 142, 0), (146, 150, 0), (167, 150, 0)], suavizar=10, banda=28)
+    (24, 60, 0), (34, 84, 0), (50, 108, 0), (72, 134, 0), (98, 146, 0), (112, 150, 0), (126, 164, 0), (143, 176, 0), (162, 177, 0), (178, 165, 0)], suavizar=10, banda=28)
 asfalto_e = Caminho(grade, [(-262, 168, 0), (-226, 172, 0), (-190, 176, 0), (-158, 168, 0), (-137, 150, 0), (-130, 139, 0)], suavizar=4, banda=28)
 
 ALT_PONTE = 2.7
@@ -115,14 +116,15 @@ def alt_em(c, x, z):
     return c.y[c.perto(x, z)]
 
 
-curta.assentar(grade, solo, [(-139, 114, alt_em(longa, -139, 114)), (-20, 64, 1.0), (-4, 62, -0.58), (10, 60, 0.55), (40, 64, 0.5), (62, 56, 0.42), (82, 58, 0.6),
+curta.assentar(grade, solo, [(-139, 114, alt_em(longa, -139, 114)), (-130, 112, alt_em(longa, -139, 114) + 0.5), (-20, 64, 1.0), (-4, 62, -0.58), (10, 60, 0.55), (40, 64, 0.5), (62, 56, 0.42), (82, 58, 0.6),
                             (149, 26, alt_em(longa, 149, 26))], 0.15, 8)
 subida.assentar(grade, solo, [(-156, -14, alt_em(longa, -156, -14)), (-188, -176, 41.5), (-206, -178, 41.5)], 0.19, 10)
 posto.assentar(grade, solo, [(148, 30, alt_em(longa, 148, 30)), (180, 164, 17.0), (188, 168, 17.0)], 0.15, 10)
-atalho.assentar(grade, solo, [(24, 60, alt_em(curta, 24, 60)), (72, 134, 0.6), (98, 146, 0.35), (124, 142, 0.6), (167, 150, alt_em(posto, 167, 150))], 0.21, 8)
+atalho.assentar(grade, solo, [(24, 60, alt_em(curta, 24, 60)), (72, 134, 0.6), (98, 146, 0.35), (106, 148, 0.6), (178, 165, alt_em(posto, 178, 163))], 0.23, 8)
 
 MEIA = 2.9
-vias = ((subida, 1.0), (posto, 1.0), (atalho, 0.9), (curta, 1.0), (longa, 1.08), (asfalto_e, 1.15))
+# A última pintada manda no encontro: o atalho vem antes, senão o aterro dele corta a estrada do posto.
+vias = ((subida, 1.0), (atalho, 0.9), (posto, 1.0), (curta, 1.0), (longa, 1.08), (asfalto_e, 1.15))
 alt = base.copy()
 fora_ponte = suave(10.5, 14.5, np.abs(longa.ao_longo - s_ponte))
 treme = 0.6 * largo(7, 2)
@@ -191,14 +193,13 @@ def atoleiro(c, a, b, fundo, folga=6, meia=4.2):
     lama = np.maximum(lama, fundo * c.trecho(a, b, folga) * suave(meia + 1.8, meia - 0.8, c.dist + franja))
 
 atoleiro(curta, (20, 58), (50, 62), 0.72)
-atoleiro(curta, (56, 58), (86, 57), 0.96)
+atoleiro(curta, (56, 58), (84, 57), 0.76)
 atoleiro(curta, (-70, 82), (-48, 69), 0.42)
 atoleiro(atalho, (30, 78), (44, 100), 0.55)
-atoleiro(atalho, (70, 132), (126, 143), 1.0, 7, 4.8)
+atoleiro(atalho, (70, 132), (106, 148), 1.0, 7, 4.8)
 atoleiro(longa, (-150, 62), (-146, 44), 0.30)
 atoleiro(longa, (60, -140), (80, -148), 0.34)
 atoleiro(posto, (207, 90), (213, 112), 0.38)
-atoleiro(subida, (-150, -98), (-146, -112), 0.30)
 lama = np.maximum(lama, molhado * np.clip(0.45 + 0.9 * largo(6, 3), 0, 0.9) * suave(0.9, 0.3, alt))
 manchas = np.clip(largo(10, 3) * 1.7 - 0.7, 0, 1) * pista
 lama = np.maximum(lama, 0.24 * manchas * suave(30, 12, alt))
@@ -432,7 +433,9 @@ ex = (ex[::2, ::2] + ex[1::2, ::2] + ex[::2, 1::2] + ex[1::2, 1::2]) / 4
 (SAIDA / "pista.json").write_text(json.dumps(
     dict(lado=LADO, celula=CELULA, nivel_agua=NIVEL_AGUA, altura_max=round(float(alt.max()), 1), pontos=pontos, pedras=pedras, arvores=arvores, ancoras=ancoras, rasteiras=rasteiras,
          construcoes=construcoes, cercas=cercas, postes=postes,
-         rio=[[round(float(rio.x[i]), 1), round(float(rio.z[i]), 1)] for i in range(0, 4000, 80)]), ensure_ascii=False))
+         rio=[[round(float(rio.x[i]), 1), round(float(rio.z[i]), 1)] for i in range(0, 4000, 80)],
+         rotas={n: [[round(float(c.x[i]), 1), round(float(c.z[i]), 1)] for i in np.searchsorted(c.s, np.arange(3, c.s[-1] - 1, 6))]
+                for n, c in (("longa", longa), ("curta", curta), ("subida", subida), ("posto", posto), ("atalho", atalho))}), ensure_ascii=False))
 
 for n, c in (("longa", longa), ("curta", curta), ("subida", subida), ("posto", posto), ("atalho", atalho)):
     r = np.gradient(c.y, c.s)

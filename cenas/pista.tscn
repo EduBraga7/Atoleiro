@@ -222,7 +222,7 @@ material = SubResource("terreno")
 script = ExtResource("3")
 material = SubResource("pedra")
 
-[node name="Arvores" type="StaticBody3D" parent="."]
+[node name="Arvores" type="Node3D" parent="."]
 script = ExtResource("4")
 material_folha = SubResource("folha")
 material_longe = SubResource("longe")

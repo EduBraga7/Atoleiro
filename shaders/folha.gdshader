@@ -39,10 +39,15 @@ void fragment() {
 	}
 	vec4 t = texture(folhas, UV);
 	float mip = max(length(dFdx(UV)), length(dFdy(UV))) * 2048.0;
-	ALPHA = t.a * (1.0 + clamp(log2(max(mip, 1.0)), 0.0, 5.0) * 0.30);
+	ALPHA = t.a * (1.0 + clamp(log2(max(mip, 1.0)), 0.0, 5.0) * 0.17);
 	// Folha entre a lente e o caminhão atrapalha dirigir: desmancha perto da câmera.
 	if (!IN_SHADOW_PASS && n >= smoothstep(2.5, 6.0, -VERTEX.z)) {
 		discard;
+	}
+	if (!IN_SHADOW_PASS) {
+		// Cartão visto de quina vira um caco sem folha: some antes disso.
+		vec3 plano = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+		ALPHA *= smoothstep(0.10, 0.42, abs(dot(plano, normalize(VERTEX))));
 	}
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
 	ALPHA_ANTIALIASING_EDGE = 0.3;

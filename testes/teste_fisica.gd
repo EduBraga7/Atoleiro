@@ -7,6 +7,7 @@ var _casos := ["parado", "arrancada", "frenagem", "curva", "ladeira", "lama_rasa
 	"tombar", "volta", "sulco",
 	"guincho_atolado", "guincho_paredao", "guincho_limites", "carga_peso", "carga_toras", "carga_gerador", "carga_estrada", "carga_lama"]
 var _falhas := 0
+var _mapa := "res://assets/terreno/pista"
 var _mundo: Node3D
 var _terreno: Terreno
 var _c: Caminhao
@@ -18,7 +19,7 @@ func _ready() -> void:
 
 
 func _rodar() -> void:
-	_dados = JSON.parse_string(FileAccess.get_file_as_string("res://assets/terreno/pista/pista.json"))
+	_dados = JSON.parse_string(FileAccess.get_file_as_string(_mapa + "/pista.json"))
 	var pedidos := Array(OS.get_cmdline_user_args())
 	_rastro = pedidos.has("--rastro")
 	pedidos.erase("--rastro")
@@ -26,6 +27,7 @@ func _rodar() -> void:
 		_mundo = Node3D.new()
 		add_child(_mundo)
 		_terreno = Terreno.new()
+		_terreno.pasta = _mapa
 		_mundo.add_child(_terreno)
 		var pedras := Pedras.new()
 		_mundo.add_child(pedras)
@@ -38,6 +40,13 @@ func _rodar() -> void:
 		ancoras.criar(_dados["ancoras"])
 		_c.guincho.adicionar_pontos(ancoras.pontos, Ancoragens.RAIO, false)
 		Arvores.ligar_guincho(_c.guincho, _dados["arvores"])
+		if _dados.has("construcoes"):
+			var casas := Construcoes.new()
+			_mundo.add_child(casas)
+			casas.criar(_dados)
+			var mata := Arvores.new()
+			_mundo.add_child(mata)
+			mata.criar(_dados["arvores"])
 		_c.avisou.connect(func(t: String) -> void: print("       aviso: " + t))
 		await get_tree().physics_frame
 		await call("_t_" + caso)

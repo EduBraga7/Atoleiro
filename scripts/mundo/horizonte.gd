@@ -4,8 +4,14 @@ extends MeshInstance3D
 
 const POR_LADO := 128
 const ANEIS := 44
+## Árvores em foto na encosta de fora: quantas, até que anel, e quanto de cada espécie de arvores.gd.
+const ARVORES := 6500
+const ANEL_ARVORES := 14.0
+const ESPECIES := [0.42, 0.24, 0.0, 0.16, 0.10, 0.08]
 
 @export var material_mata: Material
+
+var _verts: PackedVector3Array
 
 
 func criar(terreno: Terreno) -> void:
@@ -50,4 +56,39 @@ func criar(terreno: Terreno) -> void:
 	st.generate_normals()
 	mesh = st.commit()
 	material_override = material_mata
+	_verts = verts
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Sem isto a mata acabaria numa linha reta na borda do mapa.
+func plantar(arvores: Arvores) -> void:
+	var sorte := RandomNumberGenerator.new()
+	sorte.seed = 14
+	var volta := POR_LADO * 4
+	var falha := FastNoiseLite.new()
+	falha.frequency = 0.012
+	var lista: Array[Array] = []
+	for e in ESPECIES.size():
+		lista.append([])
+	for n in ARVORES:
+		var kf := pow(sorte.randf(), 0.75) * ANEL_ARVORES + 0.15
+		var u := sorte.randf() * volta
+		var k := int(kf)
+		var i := int(u)
+		var a := _verts[k * volta + i].lerp(_verts[k * volta + (i + 1) % volta], u - i)
+		var b := _verts[(k + 1) * volta + i].lerp(_verts[(k + 1) * volta + (i + 1) % volta], u - i)
+		var p := a.lerp(b, kf - k)
+		# Pasto e clareira entre as manchas de mata.
+		if falha.get_noise_2d(p.x, p.z) < -0.18:
+			continue
+		var r := sorte.randf()
+		var e := 0
+		while e < ESPECIES.size() - 1 and r > ESPECIES[e]:
+			r -= ESPECIES[e]
+			e += 1
+		var base := Basis(Vector3.UP, sorte.randf() * TAU).scaled(Vector3.ONE * sorte.randf_range(0.85, 1.35))
+		lista[e].append(Transform3D(base, p - Vector3.UP * 0.4))
+	for e in lista.size():
+		if not lista[e].is_empty():
+			arvores.por_longe(lista[e], e, Vector2.ZERO)
+	_verts.clear()

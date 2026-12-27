@@ -1,5 +1,5 @@
 class_name Arvores
-extends StaticBody3D
+extends Node3D
 ## Mata em três níveis de detalhe, com colisão só no tronco.
 ##
 ## Perto: malha cheia. Meia distância: malha leve, que também faz a sombra de todas. Longe: placa
@@ -44,9 +44,10 @@ static func ligar_guincho(guincho: Guincho, lista: Array) -> void:
 
 
 func criar(lista: Array) -> void:
-	collision_layer = Terreno.CAMADA_OBSTACULO
-	collision_mask = 0
 	var blocos := {}
+	# Um corpo por quadra: a cada forma nova o Jolt remonta o corpo todo, e com três mil troncos num
+	# só o mapa demorava segundos a mais para abrir.
+	var corpos := {}
 	for a: Array in lista:
 		var esc := float(a[3])
 		var tipo := int(a[5])
@@ -59,9 +60,17 @@ func criar(lista: Array) -> void:
 		forma.radius = RAIOS[tipo] * esc
 		forma.height = 5.0
 		# Dono de forma em vez de nó: são milhares de troncos.
-		var dono := create_shape_owner(self)
-		shape_owner_add_shape(dono, forma)
-		shape_owner_set_transform(dono, Transform3D(Basis.IDENTITY, _tronco(a) + Vector3.UP * 2.3))
+		var quadra := Vector2i(chave.x, chave.y)
+		if not corpos.has(quadra):
+			var novo := StaticBody3D.new()
+			novo.collision_layer = Terreno.CAMADA_OBSTACULO
+			novo.collision_mask = 0
+			add_child(novo)
+			corpos[quadra] = novo
+		var corpo: StaticBody3D = corpos[quadra]
+		var dono := corpo.create_shape_owner(corpo)
+		corpo.shape_owner_add_shape(dono, forma)
+		corpo.shape_owner_set_transform(dono, Transform3D(Basis.IDENTITY, _tronco(a) + Vector3.UP * 2.3))
 	if DisplayServer.get_name() == "headless":
 		return
 	_desenhar(blocos)

@@ -22,10 +22,10 @@ SAIDA = Path(__file__).resolve().parent / ".cache/mata"
 LADO = 512
 ALCANCE_SOMBRA = [0.1]
 # escala no jogo, raio do galho fotografado (m no original), cartões perto/longe, faces do tronco e dos
-# galhos, menor galho mantido (m no original)
+# galhos, menor galho mantido (m no original); ralo = parte das folhas que entra na foto
 RECEITA = {
-    "tree_small_02": dict(escala=3.0, raio=0.52, cartoes=(250, 80), tronco=(2200, 420), galhos=(1900, 200), minimo=0.30),
-    "jacaranda_tree": dict(escala=0.68, raio=1.0, fatia=0.22, solda=(0.10, 0.40), cartoes=(330, 100), tronco=(2200, 450), galhos=(2200, 300), minimo=2.0),
+    "tree_small_02": dict(escala=3.0, raio=0.52, ralo=0.62, cartoes=(250, 80), tronco=(2200, 420), galhos=(1900, 200), minimo=0.30),
+    "jacaranda_tree": dict(escala=0.68, raio=1.0, fatia=0.22, ralo=0.12, gravetos=0.4, solda=(0.10, 0.40), cartoes=(330, 100), tronco=(2200, 450), galhos=(2200, 300), minimo=2.0),
     "island_tree_02": dict(escala=2.1, raio=0.42, cartoes=(230, 75), tronco=(2400, 450), galhos=(1700, 200), minimo=0.45),
 }
 
@@ -244,9 +244,12 @@ def principal(nome):
         rel = (folhas - c) @ ax.T
         borda = 1 + 0.22 * np.sin(np.arctan2(rel[:, 1], rel[:, 0]) * 3 + j) + 0.10 * np.sin(np.arctan2(rel[:, 1], rel[:, 0]) * 7)
         perto = (np.hypot(rel[:, 0], rel[:, 1]) < r["raio"] * 0.86 * borda) & (np.abs(rel[:, 2]) < r["raio"] * r.get("fatia", 0.55))
+        # Copa fechada vira placa maciça no cartão: tira folhas até aparecer céu entre os ramos.
+        perto &= np.random.default_rng(50 + j).random(len(perto)) < r.get("ralo", 1.0)
         f1 = folha["f"][perto[rot]]
         relg = (mg - c) @ ax.T
-        f2 = galho["f"][(np.hypot(relg[:, 0], relg[:, 1]) < r["raio"] * 0.72) & (np.abs(relg[:, 2]) < r["raio"] * 0.5)]
+        f2 = galho["f"][(np.hypot(relg[:, 0], relg[:, 1]) < r["raio"] * 0.72) & (np.abs(relg[:, 2]) < r["raio"] * 0.5)
+                         & (np.random.default_rng(70 + j).random(kg) < r.get("gravetos", 1.0))[rg]]
         # Enquadra o que existe de fato, senão a borda corta folhas ao meio.
         q = (folha["p"][np.unique(f1)] - c) @ ax.T
         meio2, tam = (q.min(0) + q.max(0)) / 2, float(np.ptp(q[:, :2], 0).max()) * 1.03
