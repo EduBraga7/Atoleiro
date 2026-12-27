@@ -1,0 +1,59 @@
+name: Versão Windows
+
+# Monta o .exe e o abre num Windows de verdade. Com etiqueta v*, publica o .zip em Releases.
+on:
+  push:
+    tags: ["v*"]
+    branches: ["**"]
+    paths: ["export_presets.cfg", "ferramentas/empacotar.py", "ferramentas/pacote/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSAO: "4.8-stable"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar a Godot e o modelo de exportação
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/$GODOT_VERSAO/Godot_v$GODOT_VERSAO"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o godot.zip "${base}_win64.exe.zip"
+          curl -fsSL --retry 3 -o modelos.zip "${base}_export_templates.tpz"
+          unzip -q godot.zip -d godot
+          destino="$APPDATA/Godot/export_templates/${GODOT_VERSAO/-/.}"
+          mkdir -p "$destino"
+          unzip -q -j modelos.zip "templates/windows_release_x86_64*" templates/version.txt -d "$destino"
+          rm modelos.zip
+          echo "GODOT=$(cygpath -m "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSAO}_win64_console.exe")" >> "$GITHUB_ENV"
+      - name: Importar assets
+        run: '"$GODOT" --headless --path . --import'
+      - name: Empacotar
+        run: python ferramentas/empacotar.py Windows
+      - name: Abrir o jogo e fotografar
+        shell: pwsh
+        run: ./ferramentas/pacote/abrir_no_windows.ps1 export/ATOLEIRO-*-Windows.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fotos-windows
+          path: fotos/
+          retention-days: 7
+      - name: Publicar
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" export/ATOLEIRO-*-Windows.zip --title "ATOLEIRO $GITHUB_REF_NAME" --notes-file ferramentas/pacote/LEIA-ME.txt

@@ -1,0 +1,37 @@
+ATOLEIRO
+A entrega é fácil. O difícil é a estrada.
+Um jogo de Eduardo Braga.
+
+COMO JOGAR
+  1. Extraia a pasta inteira do .zip (botão direito > Extrair tudo).
+  2. Abra ATOLEIRO.exe. Não precisa instalar nada.
+
+O WINDOWS AVISOU QUE "PROTEGEU O COMPUTADOR"?
+  O jogo ainda não tem assinatura digital paga, e o Windows avisa sobre
+  todo programa assim. Só siga se recebeu o arquivo de quem você confia:
+  clique em "Mais informações" e depois em "Executar assim mesmo".
+
+O QUE PRECISA
+  Windows 10 ou 11 de 64 bits, 8 GB de memória e placa de vídeo com
+  Vulkan ou DirectX 12, com o driver em dia.
+  A primeira abertura demora mais: o jogo prepara as imagens para a sua placa.
+
+ESTÁ LENTO?
+  No menu ou na pausa, troque "Imagem" para Média ou Baixa.
+
+CONTROLES (F1 no jogo mostra todos; controle de videogame também funciona)
+  W A S D ou setas   dirigir
+  Espaço             freio de mão (e pula a abertura)
+  C                  trocar a câmera
+  H                  buzinar parado: serviços, oficina, posto, entregar
+  Tab                mapa
+  V, depois X / Z    prender o guincho, recolher / soltar o cabo
+  Esc                pausa
+
+ONDE FICA O JOGO SALVO
+  %APPDATA%\Godot\app_userdata\ATOLEIRO
+  O jogo salva sozinho. Baixar uma versão nova não apaga a carreira.
+
+ALGO DEU ERRADO?
+  Mande para o Eduardo o arquivo "logs\godot.log" que fica nessa mesma pasta,
+  com o nome da sua placa de vídeo e o que você estava fazendo.

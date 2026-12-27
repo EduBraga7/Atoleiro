@@ -59,9 +59,11 @@ func _ready() -> void:
 		coluna.add_child(_criar_ajuste(ajuste))
 	var botoes := HBoxContainer.new()
 	coluna.add_child(botoes)
-	_botao(botoes, "Gravar", func() -> void:
-		if Config.gravar():
-			caminhao.avisou.emit("Ajustes gravados"))
+	# Grava em config/, que no jogo exportado está fechada dentro do executável.
+	if OS.has_feature("editor"):
+		_botao(botoes, "Gravar", func() -> void:
+			if Config.gravar():
+				caminhao.avisou.emit("Ajustes gravados"))
 	_botao(botoes, "Desfazer (F5)", func() -> void: Config.recarregar())
 	_linhas = MeshInstance3D.new()
 	_linhas.mesh = _malha

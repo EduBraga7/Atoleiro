@@ -19,8 +19,14 @@ static func nivel() -> int:
 		var cfg := ConfigFile.new()
 		# Na primeira vez o arquivo não existe: vale o padrão.
 		var _erro := cfg.load(ARQUIVO)
-		_nivel = clampi(int(cfg.get_value("imagem", "qualidade", 0)), 0, NIVEIS.size() - 1)
+		_nivel = clampi(int(cfg.get_value("imagem", "qualidade", _sugerido())), 0, NIVEIS.size() - 1)
 	return _nivel
+
+
+## Sem escolha salva: vídeo integrado (notebook) começa no nível leve, senão o próprio menu engasga antes da troca.
+static func _sugerido() -> int:
+	var integrado := RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU
+	return NIVEIS.size() - 1 if integrado else 0
 
 
 static func atual() -> Dictionary:
