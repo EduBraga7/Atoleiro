@@ -13,14 +13,14 @@ const F_MEDIA := preload("res://assets/fontes/barlow_condensed_500.woff2")
 
 ## Marcadas com * só existem na pista de teste e no passeio livre; com +, só na carreira.
 const AJUDA := [
-	["+H", "Buzinar: cooperativa, oficina, bomba e entrega", "D-pad dir."], ["+Tab", "Mapa", "Pausa > Mapa"], ["+Backspace", "Pedir resgate", "Back"],
+	["+H", "Buzinar: serviço, oficina, bomba, apoio, achado", "D-pad dir."], ["+Tab / T", "Mapa e troca de veículo", "Pausa > Mapa"], ["+Backspace", "Pedir resgate", "Back"],
 	["W / S", "Acelerar / frear e ré", "RT / LT"], ["A / D", "Virar", "Analógico esq."],
 	["Espaço", "Freio de mão", "A"], ["Q", "Tração em todas as rodas", "X"], ["E", "Bloqueio de diferencial", "B"],
 	["R", "Reduzida (quase parado)", "D-pad cima"], ["Shift / Ctrl", "Marcha + / −", "RB / LB"],
 	["G", "Câmbio automático / manual", "D-pad esq."], ["C", "Câmera externa / cabine", "Y"],
 	["Mouse", "Olhar e zoom", "Analógico dir."], ["F / H", "Farol / buzina", "D-pad baixo / dir."],
 	["V", "Guincho: mirar, prender, soltar", "Apertar R"], ["X / Z", "Recolher / soltar cabo", "Apertar L / D-pad baixo"],
-	["*K", "Trocar ou recolher a carga", "—"], ["+K", "Recolher a carga caída", "—"], ["L", "Apertar as cintas", "—"],
+	["B", "Sapata: ancorar para guinchar", "Pausa > Sapata"], ["*K", "Trocar ou recolher a carga", "—"], ["+K", "Recolher a carga caída", "—"], ["L", "Apertar as cintas", "—"],
 	["*N", "Mudar a hora do dia", "—"], ["*M", "Mudar o tempo: seco, garoa, temporal", "—"], ["*Backspace", "Desvirar o caminhão", "Back"],
 	["*T", "Trocar de veículo", "Na pausa"], ["*1 a 9", "Ir para um lugar", "—"], ["F3 / F5", "Painel de física / recarregar", "—"],
 	["*F6", "Alisar o chão (apaga os sulcos)", "—"],
@@ -53,6 +53,8 @@ func _ready() -> void:
 
 
 func ligar(alvo: Caminhao) -> void:
+	if caminhao != null and is_instance_valid(caminhao) and caminhao.avisou.is_connected(avisar):
+		caminhao.avisou.disconnect(avisar)
 	caminhao = alvo
 	alvo.avisou.connect(avisar)
 
@@ -105,6 +107,7 @@ func _desenhar() -> void:
 	var tela := _painel.size
 	_desenhar_mostrador(tela - Vector2(190, 178))
 	_desenhar_carga(tela)
+	_desenhar_avaria(tela)
 	_desenhar_guincho(tela)
 	_desenhar_avisos(tela)
 	if jornada != null:
@@ -144,7 +147,7 @@ func _desenhar_mostrador(c: Vector2) -> void:
 		HORIZONTAL_ALIGNMENT_CENTER, 200)
 
 	var itens := [[tr.texto_tracao(), tr.quatro_por_quatro, VERDE], ["BLOQUEIO", tr.bloqueio, AMBAR],
-		["REDUZIDA", tr.reduzida, AMBAR], ["FREIO", caminhao.cmd_freio_mao, VERMELHO]]
+		["REDUZIDA", tr.reduzida, AMBAR], ["SAPATA" if caminhao.ancorado else "FREIO", caminhao.ancorado or caminhao.cmd_freio_mao, VERMELHO]]
 	var y := c.y - 62.0
 	_painel.draw_style_box(_fundo, Rect2(c.x - raio - 268.0, y - 38.0, 250.0, 190.0))
 	for item: Array in itens:
@@ -161,6 +164,14 @@ func _desenhar_mostrador(c: Vector2) -> void:
 	_painel.draw_rect(Rect2(barra.position, Vector2(barra.size.x * f, barra.size.y)), CREME if f > 0.2 else VERMELHO)
 	_escrever("DIESEL  %d L" % roundi(tr.combustivel), Vector2(c.x - raio - 48.0, y + 25.0), 19, Color(CREME, 0.75),
 		F_MEDIA, HORIZONTAL_ALIGNMENT_RIGHT, 200)
+
+
+## Mecânica avariada: só aparece quando há o que consertar.
+func _desenhar_avaria(tela: Vector2) -> void:
+	if caminhao.avaria < 0.01:
+		return
+	var cor := AMBAR if caminhao.avaria < 0.5 else VERMELHO
+	_escrever("MECÂNICA  −%d%%" % roundi(caminhao.avaria * 100.0), Vector2(tela.x - 344.0, tela.y - 364.0 if caminhao.carroceria.tipo != "" else tela.y - 262.0), 21, cor, F_FORTE, HORIZONTAL_ALIGNMENT_RIGHT, 250)
 
 
 ## Carga: quantos volumes a bordo e o aperto das cintas.
@@ -263,6 +274,7 @@ func _desenhar_jornada(tela: Vector2) -> void:
 	if camera == null or _mostra_ajuda:
 		return
 	var levando := Carreira.atual != ""
+	var socorrido := jornada.socorrido()
 	var c := Vector2(92, 92)
 	_painel.draw_circle(c, 40.0, Color(0.05, 0.035, 0.03, 0.42))
 	var aqui := Vector2(caminhao.global_position.x, caminhao.global_position.z)
@@ -271,17 +283,22 @@ func _desenhar_jornada(tela: Vector2) -> void:
 	var lado := f.orthogonal()
 	_painel.draw_colored_polygon(PackedVector2Array([c + f * 27.0, c - f * 17.0 + lado * 17.0, c - f * 8.0, c - f * 17.0 - lado * 17.0]),
 		TERRA if levando else CREME)
-	_escrever((Carreira.entrega(Carreira.atual, "destino") as String) if levando else "Cooperativa", Vector2(148, 88), 32, CREME, F_FORTE)
+	_escrever(jornada.nome_alvo(), Vector2(148, 88), 32, CREME, F_FORTE)
 	var falta := "%d m" % snappedi(roundi(jornada.falta), 10) if jornada.falta < 1000.0 else ("%.1f km" % (jornada.falta / 1000.0)).replace(".", ",")
 	if jornada.falta > 20.0:
 		_escrever(falta, Vector2(148, 120), 25, Color(CREME, 0.8))
 	if Carreira.dano > 0.02:
 		_escrever("avaria %d%%" % roundi(Carreira.dano * 100.0), Vector2(250, 120), 25, AMBAR if Carreira.dano < 0.4 else VERMELHO)
+	if socorrido != null:
+		var falta_ := jornada.falta_socorro()
+		_escrever("Falta: %s" % ", ".join(falta_) if not falta_.is_empty() else "Pronto: solte o cabo e buzine", Vector2(54, 160), 25, AMBAR if not falta_.is_empty() else VERDE, F_FORTE)
 	if _dinheiro_antes != Carreira.dinheiro:
 		_dinheiro_antes = Carreira.dinheiro
 		_tempo_dinheiro = 5.0
 	if _tempo_dinheiro > 0.0:
-		_escrever(Carreira.reais(Carreira.dinheiro), Vector2(54, 176), 30, Color(CREME if Carreira.dinheiro >= 0 else VERMELHO, minf(1.0, _tempo_dinheiro)), F_FORTE)
+		_escrever(Carreira.reais(Carreira.dinheiro), Vector2(54, 200), 30, Color(CREME if Carreira.dinheiro >= 0 else VERMELHO, minf(1.0, _tempo_dinheiro)), F_FORTE)
+	if jornada.zona == Jornada.Zona.APOIO or caminhao.avaria > 0.0:
+		_escrever("%d %s   %d L no galão" % [Carreira.pecas(), "peça" if Carreira.pecas() == 1 else "peças", roundi(Carreira.galao())], Vector2(48, tela.y - 84), 24, Color(CREME, 0.85), F_FORTE)
 	var convite := jornada.convite()
 	if convite != "":
 		var p := Vector2(tela.x * 0.5, tela.y - 112.0)

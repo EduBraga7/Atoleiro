@@ -157,7 +157,22 @@ for q in (("norte", (-505, 60), (-480, -30), 5.8), ("norte", (-400, -125), (-330
     cercas.append(cerca(*q))
 cercas += [linha([(-187, -293), (-187, -275), (-160, -275)]), linha([(-250, -330), (-262, -372), (-240, -384)])]
 cercas = [c for c in cercas if len(c) > 1]
-postes = [[[*muda(*p[:3]), p[3]] for p in l] for l in dados_vale["postes"]]
+
+
+def fora_da_estrada(p, folga=3.4):
+    """Poste ou ancoragem que caiu numa estrada: vai para o lado livre mais perto."""
+    x, y, z = p[:3]
+    if livre_via(x, z, folga):
+        return [x, y, z, p[3]]
+    for d in np.arange(0.5, 9, 0.5):
+        for a in np.radians(np.arange(0, 360, 30)):
+            nx, nz = x + d * np.cos(a), z + d * np.sin(a)
+            if livre_via(nx, nz, folga) and M.ler(np.minimum(predios, patios), nx, nz) > 1.0:
+                return [round(float(nx), 2), round(na(nx, nz), 2), round(float(nz), 2), p[3]]
+    raise SystemExit(f"poste sem lugar em {x} {z}")
+
+
+postes = [[fora_da_estrada([*muda(*p[:3]), p[3]]) for p in l] for l in dados_vale["postes"]]
 
 
 def posteacao(nome, a, b, lado, passo_=36.0):
@@ -171,6 +186,9 @@ def posteacao(nome, a, b, lado, passo_=36.0):
 
 postes += [posteacao(*q) for q in (("asfalto", (-1000, 610), (-700, 588), 6.5), ("norte", (-498, 230), (-160, -325), -6.2), ("leste", (-225, 490), (74, 175), 6.4), ("rua_direita", (82, 130), (268, 130), 4.7, 31), ("represa", (290, 118), (470, -240), -6.4), ("beira_lago", (480, -440), (655, -565), 6.4),
                                     ("porto", (662, -566), (788, -566), 4.6, 31), ("serraria", (-84, 440), (40, 588), 6.2), ("estacao", (410, 24), (820, 104), 6.4), ("olaria", (-795, 580), (-802, 60), 6.2))]
+# Ancoragem cravada na beira de uma estrada pode ter ficado no meio de outra que passa ali.
+for a in ancoras:
+    a[:3] = fora_da_estrada(a, 3.0)[:3]
 porteiras = []
 for nome, x, z, d in (("chapada", 104, -426, 5.9), ("leste", -45, 374, -5.9), ("olaria", -838, 200, 5.9), ("estacao", 520, 35, 5.9), ("sul", -160, 749, -5.9), ("represa", 350, 70, 5.9)):
     ax, az, r = E[nome].ao_lado(x, z, d)
@@ -236,17 +254,9 @@ for id_, x, z, r in (("e_grota", -297, -556, 20), ("e_garimpo", 381, -639, 160),
     L[id_] = lugar("", x, z, r, "esconderijo", 7)
 
 
-def carcaca(id_, nome_via, x, z, d, giro):
-    ax, az, r = E[nome_via].ao_lado(x, z, d)
+for id_, (via_, x, z, d, giro, _) in CARCACAS.items():
+    ax, az, r = E[via_].ao_lado(x, z, d)
     L[id_] = lugar("", ax, az, r + giro, "carcaca", 9)
-
-
-carcaca("c_brejao", "brejao", 596, 418, 7.5, 24)
-carcaca("c_olaria", "olaria_serra", -800, -72, 7.0, 160)
-carcaca("c_chapada", "chapada", 205, -432, -7.0, 200)
-carcaca("c_volta", "volta_brejo", 478, 712, 7.0, 30)
-carcaca("c_vau", "vau_norte", -78, -8, 7.5, 15)
-carcaca("c_eucalipto", "eucalipto", 168, 470, 7.0, 190)
 for id_, nome_via, x, z, volta in (("r_norte", "norte", -350, -183, False), ("r_leste", "leste", 18, 283, False), ("r_represa", "represa", 440, -40, False), ("r_brejao", "brejao", 530, 368, False), ("r_sul", "sul", -290, 768, False), ("r_serra", "serra", -615, -313, False), ("r_lago", "volta_lago", 962, -345, False), ("r_estacao", "estacao", 575, 54, False), ("r_chapada", "chapada", 30, -437, False)):
     L[id_] = lugar("", *na_via(nome_via, x, z, volta), tipo="atolado", raio=9)
 for q in L.values():

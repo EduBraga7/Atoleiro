@@ -13,7 +13,8 @@ signal amarrou
 signal bateu(forca: float, onde: Vector3)
 
 const CATALOGO := "res://config/cargas.cfg"
-const TIPOS: Array[String] = ["sacas", "telhas", "toras", "gerador", "caixas"]
+const TIPOS: Array[String] = ["sacas", "telhas", "toras", "gerador", "caixas", "remedio", "racao", "radio", "ferramentas", "vigas", "tijolos",
+	"bigbag", "cascalho", "cimento", "sino", "turbina", "tambores"]
 const G := 9.81
 
 
@@ -27,6 +28,8 @@ class Volume:
 
 
 static var _catalogo := _ler_catalogo()
+## "carga/veiculo" -> {lugares, cintas} já arrumados.
+static var _arrumadas := {}
 
 var tipo := ""
 var nome := ""
@@ -59,6 +62,8 @@ var _p := {}
 var _vel_antes := Vector3.ZERO
 var _aparente := Vector3(0.0, G, 0.0)
 var _tem_antes := false
+## Brita solta na caçamba: não tem cinta para apertar nem para ceder, só derrama se tombar.
+var _granel := false
 var _cintas: MeshInstance3D
 
 
@@ -108,7 +113,55 @@ static func lugares(qual: String, veiculo := "") -> Array:
 static func _do_veiculo(qual: String, chave: String, veiculo := "") -> Array:
 	if veiculo == "":
 		veiculo = Config.veiculo
-	return _catalogo.get_value(qual, chave if veiculo == Config.PADRAO else "%s_%s" % [chave, veiculo], [])
+	var linha := chave if veiculo == Config.PADRAO else "%s_%s" % [chave, veiculo]
+	if _catalogo.has_section_key(qual, linha):
+		return _catalogo.get_value(qual, linha)
+	var nome_ := "%s/%s" % [qual, veiculo]
+	if not _arrumadas.has(nome_):
+		_arrumadas[nome_] = _arrumar(qual, veiculo)
+	return _arrumadas[nome_][chave]
+
+
+## Carga sem lugar escrito para este veículo: enche a carroceria em fileiras, do meio para as pontas, até o peso que ele leva.
+static func _arrumar(qual: String, veiculo: String) -> Dictionary:
+	var nada := {"lugares": [], "cintas": []}
+	var tam: Array = _catalogo.get_value(qual, "tamanho")
+	var massa := float(_catalogo.get_value(qual, "massa"))
+	var z: Array = Config.ficha("carga_z", veiculo)
+	var largo := float(Config.ficha("meia_largura", veiculo)) * 2.0 - 0.10
+	var comprido := float(z[1]) - float(z[0])
+	var limite := mini(int(_catalogo.get_value(qual, "maximo", 99)), floori(float(Config.ficha("carga_max", veiculo)) / massa))
+	if _catalogo.get_value(qual, "granel", false) != Config.ficha("cacamba", veiculo) and _catalogo.get_value(qual, "granel", false):
+		return nada
+	var roda: bool = _catalogo.get_value(qual, "forma") == "cilindro"
+	var folga := 0.01 if roda else 0.04
+	var colunas := floori((largo + folga) / (float(tam[0]) + folga))
+	# Carga comprida pode passar um pouco da tampa.
+	var fileiras := floori((comprido + float(_catalogo.get_value(qual, "sobra", 0.0)) + folga) / (float(tam[2]) + folga))
+	if colunas < 1 or fileiras < 1 or limite < 1:
+		return nada
+	var meio := (float(z[0]) + float(z[1])) * 0.5
+	if fileiras == 1 and float(tam[2]) > comprido:
+		# Encostada na frente, sobrando só atrás.
+		meio = float(z[0]) + float(tam[2]) * 0.5 + 0.02
+	var ordem: Array = range(fileiras)
+	ordem.sort_custom(func(a: int, b: int) -> bool: return absf(a - (fileiras - 1) * 0.5) < absf(b - (fileiras - 1) * 0.5))
+	var lista: Array = []
+	var cintas := {}
+	for camada in int(_catalogo.get_value(qual, "camadas", 1)):
+		var nesta := colunas - (camada if roda else 0)
+		var y := float(Config.ficha("assoalho", veiculo)) + float(tam[1]) * 0.5 + float(tam[1]) * camada * (0.87 if roda else 1.0) + 0.005
+		for f: int in ordem:
+			# Só fileira inteira: metade de uma pende para um lado. A última que não cabe toda vai no centro.
+			var cabem := mini(nesta, limite - lista.size())
+			if cabem < 1:
+				break
+			var cz := meio + (f - (fileiras - 1) * 0.5) * (float(tam[2]) + folga)
+			for c in cabem:
+				lista.append([(c - (cabem - 1) * 0.5) * (float(tam[0]) + folga), y, cz])
+			for d: float in ([0.0] if float(tam[2]) < 1.7 else [-0.3, 0.3]):
+				cintas[snappedf(cz + d * float(tam[2]), 0.01)] = true
+	return {"lugares": lista, "cintas": [] if _catalogo.get_value(qual, "granel", false) else cintas.keys()}
 
 
 func total() -> int:
@@ -222,6 +275,7 @@ func carregar(novo: String) -> void:
 		_massa = _catalogo.get_value(tipo, "massa")
 		_atrito = _catalogo.get_value(tipo, "atrito")
 		fragilidade = _catalogo.get_value(tipo, "fragilidade")
+		_granel = _catalogo.get_value(tipo, "granel", false)
 		_linhas_cinta = PackedFloat32Array(_do_veiculo(tipo, "cintas", _caminhao.ficha.id))
 		var tam: Array = _catalogo.get_value(tipo, "tamanho")
 		_tamanho = Vector3(tam[0], tam[1], tam[2])
@@ -362,6 +416,11 @@ func acompanhar(estado: PhysicsDirectBodyState3D, dt: float) -> void:
 	_vel_antes = v
 	_aparente = _aparente.lerp(sente, minf(1.0, dt / (_p["cinta_atraso"] as float)))
 	trepidacao = (_aparente - t.basis.inverse() * Vector3(0.0, G, 0.0)).length() / G
+	if _granel:
+		if t.basis.y.y < 0.35:
+			soltar_cintas()
+			avisou.emit("%s: derramou tudo!" % nome)
+		return
 	# O atrito no assoalho segura uma parte; o resto, ou a carga querendo voar, fica com a cinta.
 	var de_lado := Vector2(_aparente.x, _aparente.z).length()
 	var apoio := maxf(0.0, _aparente.y) * (_p["atrito_assoalho"] as float)

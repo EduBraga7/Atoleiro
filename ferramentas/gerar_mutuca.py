@@ -62,17 +62,6 @@ def cabine():
     return obs
 
 
-def arco(s, y, x0, x1, r, z, mat, esp=0.03, ini=-8, fim=188):
-    """Aba de para-lama em volta da roda."""
-    secs = []
-    for i in range(25):
-        a = math.radians(ini + (fim - ini) * i / 24)
-        c, n = math.cos(a), math.sin(a)
-        secs.append([(s * x, y + c * (r + h), z + n * (r + h)) for x, h in
-                     ((x0, 0), (x1 - 0.015, 0.0), (x1, 0.012), (x1, esp + 0.006), (x1 - 0.02, esp + 0.018), (x0, esp + 0.03))])
-    return loft(secs, mat, nome="aba", angulo=50)
-
-
 def frente():
     obs = []
     # Capô estreito e alto entre os para-lamas, à moda dos jipes antigos

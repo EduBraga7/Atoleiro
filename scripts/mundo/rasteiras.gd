@@ -23,10 +23,15 @@ var _fila: Array[Vector2i] = []
 var _espera := 0.0
 
 
+## Parada até ter terreno: sem janela ninguém chama `criar`.
+func _ready() -> void:
+	set_process(false)
+
+
 func criar(terreno: Terreno) -> void:
 	if not terreno.dados.has("lugares"):
-		set_process(false)
 		return
+	set_process(true)
 	_terreno = terreno
 	terreno.ligar_material(material)
 	material.set_shader_parameter("alcance", ALCANCE)

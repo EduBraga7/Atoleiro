@@ -69,6 +69,8 @@ const VER_MEDIO := 700.0
 var luzes: Array[Light3D] = []
 
 var _lugares: Dictionary = {}
+var _info := {}
+var _malhas := {}
 ## Peças que só existem antes ou depois de uma obra: {nos: Array[Node3D], corpo, ate, desde}
 var _de_obra: Array[Dictionary] = []
 
@@ -80,6 +82,8 @@ func criar(dados: Dictionary) -> void:
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DADOS))
 	var com_visual := DisplayServer.get_name() != "headless"
 	var malhas := _carregar() if com_visual else {}
+	_info = info
+	_malhas = malhas
 	var postes: Array = []
 	for linha: Array in dados["postes"]:
 		for p: Array in linha:
@@ -120,6 +124,17 @@ func mostrar_obras(prontas: Array) -> void:
 				no.visible = existe
 
 
+## Um objeto a mais, fora dos dados do mapa. Devolve o corpo, com o desenho dentro.
+func avulso(tipo: String, t: Transform3D) -> StaticBody3D:
+	var corpo := _colidir(_info[tipo]["caixas"], t)
+	if not _malhas.is_empty():
+		var no := MeshInstance3D.new()
+		no.mesh = _malhas[tipo]
+		no.visibility_range_end = VER_PEQUENO
+		corpo.add_child(no)
+	return corpo
+
+
 func _colidir(caixas: Array, t: Transform3D) -> StaticBody3D:
 	var corpo := StaticBody3D.new()
 	corpo.collision_layer = Terreno.CAMADA_OBSTACULO
@@ -158,7 +173,7 @@ func _desenhar(malha: Mesh, tipo: String, t: Transform3D, i: int, lampadas: Arra
 		var frase: String = troca.get(tipo, d[0]) if primeiro else d[0]
 		primeiro = false
 		if frase.contains("%s"):
-			frase = frase % ("R$ %.2f" % Carreira.preco_litro(Carreira.bomba_perto(Vector2(t.origin.x, t.origin.z)))).replace(".", ",")
+			frase = frase % ("R$ %.2f" % Carreira.preco_litro(_lugar_perto(t.origin, "bomba"))).replace(".", ",")
 		_escrever(t, frase, d[1], d[2], FONTE, d[3])
 	if c.has("texto"):
 		var linhas := (c["texto"] as String).split("|")
@@ -169,12 +184,12 @@ func _desenhar(malha: Mesh, tipo: String, t: Transform3D, i: int, lampadas: Arra
 			_escrever(t, linhas[1], Vector3(0, 1.24, -0.095), 0.0030, FONTE_FINA, TINTA_ESCURA)
 
 
-func _lugar_perto(p: Vector3) -> String:
+func _lugar_perto(p: Vector3, tipo := "") -> String:
 	var melhor := ""
 	var menor := 60.0
 	for id: String in _lugares:
 		var l: Dictionary = _lugares[id]
-		if ["base", "oficina", "bomba", "ponto"].has(l["tipo"]):
+		if l["tipo"] == tipo or (tipo == "" and ["base", "oficina", "bomba", "ponto"].has(l["tipo"])):
 			var d := Vector2(p.x - l["x"], p.z - l["z"]).length()
 			if d < menor:
 				menor = d

@@ -317,6 +317,23 @@ func _cochilar(dt: float) -> void:
 		dormir()
 
 
+## O jogador desceu: fica no freio de mão, com o cabo como estiver.
+func largar() -> void:
+	jogador = false
+	cmd_acelerar = 0.0
+	cmd_frear = 0.0
+	cmd_volante = 0.0
+	cmd_freio_mao = true
+	guincho.comando = 0.0
+	guincho.cancelar_mira()
+
+
+func assumir() -> void:
+	acordar()
+	jogador = true
+	cmd_freio_mao = false
+
+
 func velocidade_total() -> float:
 	return linear_velocity.length() + angular_velocity.length()
 

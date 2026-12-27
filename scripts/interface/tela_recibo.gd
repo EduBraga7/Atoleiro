@@ -18,16 +18,16 @@ func montar() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	folha.add_child(v)
-	v.add_child(Papel.texto("NOTA DE ENTREGA", 52, Papel.TINTA, Papel.F_TITULO))
+	v.add_child(Papel.texto("SOCORRO PRESTADO" if Carreira.e_socorro(id) else "NOTA DE ENTREGA", 52, Papel.TINTA, Papel.F_TITULO))
 	v.add_child(Papel.texto("%s  ·  %s" % [Carreira.entrega(id, "nome"), Carreira.entrega(id, "quem")], 27, Papel.TINTA_FRACA))
 	v.add_child(Papel.risco())
-	v.add_child(Papel.linha("Frete combinado", Carreira.reais(_conta["frete"])))
+	v.add_child(Papel.linha("Combinado" if Carreira.e_socorro(id) else "Frete combinado", Carreira.reais(_conta["frete"])))
 	if int(_conta["perdidos"]) > 0:
 		v.add_child(Papel.linha("Faltou %d %s" % [_conta["perdidos"], "volume" if int(_conta["perdidos"]) == 1 else "volumes"],
 			Carreira.reais(-int(_conta["perda"])), 28, Papel.TERRA))
 	if int(_conta["avaria"]) > 0:
 		v.add_child(Papel.linha("Carga avariada (%d%%)" % roundi(float(_conta["dano"]) * 100.0), Carreira.reais(-int(_conta["avaria"])), 28, Papel.TERRA))
-	elif int(_conta["perdidos"]) == 0:
+	elif int(_conta["perdidos"]) == 0 and not Carreira.e_socorro(id):
 		v.add_child(Papel.linha("Carga inteira e sem avaria", "✓" if Papel.F_FORTE.has_char(0x2713) else "OK", 28, Papel.VERDE))
 	v.add_child(Papel.risco())
 	v.add_child(Papel.linha("RECEBIDO", Carreira.reais(_conta["total"]), 42, Papel.TINTA, Papel.F_FORTE))
@@ -40,16 +40,20 @@ func montar() -> void:
 	espaco.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(espaco)
 	v.add_child(Papel.texto("“%s”" % Carreira.entrega(id, "obrigado"), 29, Papel.TINTA, Papel.F_MEDIA, true))
+	var novos: Array = _conta["novos"]
 	if _conta["fim"]:
-		v.add_child(Papel.texto("O vale está atendido. As entregas continuam no quadro, e a estrada só piora.", 27, Papel.VERDE, Papel.F_FORTE, true))
-	elif _conta["primeira"]:
-		v.add_child(Papel.texto("Tem entrega nova no quadro da cooperativa.", 27, Papel.VERDE, Papel.F_FORTE, true))
+		v.add_child(Papel.texto("A serra inteira está atendida. Os fretes continuam nos quadros, e a estrada só piora.", 27, Papel.VERDE, Papel.F_FORTE, true))
+	elif not novos.is_empty():
+		var onde := {}
+		for n: String in novos:
+			onde[Carreira.valor("quadro_" + (Carreira.entrega(n, "de") as String), "nome")] = true
+		v.add_child(Papel.texto("Serviço novo em: %s." % ", ".join(onde.keys()), 27, Papel.VERDE, Papel.F_FORTE, true))
 	var seguir := Papel.botao("Seguir dirigindo", fechar)
 	v.add_child(seguir)
 	v.add_child(Papel.botao("Dormir na boleia e acordar na cooperativa  (−%d L)" % roundi(jornada.diesel_volta()),
 		func() -> void: fechar_e("Dormindo na boleia", jornada.dormir)))
 	seguir.grab_focus.call_deferred()
-	var carimbo := Papel.carimbo("ENTREGUE")
+	var carimbo := Papel.carimbo("SALVO" if Carreira.e_socorro(id) else "ENTREGUE")
 	raiz.add_child(carimbo)
 	carimbo.position = Vector2(1110, 590)
 	carimbo.pivot_offset = Vector2.ZERO

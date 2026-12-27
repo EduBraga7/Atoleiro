@@ -51,6 +51,10 @@ var _clarao := 0.0
 var _cfg := {}
 
 
+func seguir(caminhao: Caminhao) -> void:
+	_caminhao = caminhao
+
+
 func ligar(terreno: Terreno, caminhao: Caminhao, camera: CameraJogo, luzes: Array[Light3D]) -> void:
 	_terreno = terreno
 	_caminhao = caminhao

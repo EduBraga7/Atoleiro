@@ -30,6 +30,11 @@ const MATERIAIS := {
 	"Pano": [Color("b3341c"), 0.9, 0.0, 0.0, 0.0, 0.0],
 	"Tomate": [Color("a51d10"), 0.3, 0.0, 0.5, 0.0, 0.0],
 	"Folha": [Color("4c6a24"), 0.7, 0.0, 0.0, 0.0, 0.0],
+	"Isopor": [Color("dadbd8"), 0.6, 0.0, 0.0, 0.0, 0.2],
+	"Bronze": [Color("a8752f"), 0.34, 1.0, 0.0, 0.0, 0.5],
+	"Verde": [Color("2c4a38"), 0.42, 0.0, 0.5, 0.0, 0.5],
+	"Azul": [Color("245a86"), 0.45, 0.0, 0.5, 0.0, 0.6],
+	"Lona": [Color("4b5136"), 0.88, 0.0, 0.0, 0.0, 0.2],
 	"Mostrador": [Color("e6dcc0"), 0.5, 0.0, 0.6, 0.0, 0.1],
 }
 
@@ -118,12 +123,16 @@ static func _abrir_modelo(id: String, materiais: Dictionary) -> Node3D:
 	return modelo
 
 
-## Veículo parado no pátio da oficina: só o modelo, apoiado nas molas, sem física nem luz.
-static func estatico(id: String, lameiro: bool) -> Node3D:
+## Veículo parado no pátio da oficina ou largado no mato: só o modelo, apoiado nas molas, sem física nem luz.
+static func estatico(id: String, lameiro: bool, pintura := "", sujo := 0.06) -> Node3D:
 	var materiais := _criar_materiais(id)
 	for m: Material in materiais.values():
 		if m is ShaderMaterial:
-			(m as ShaderMaterial).set_shader_parameter("sujeira", 0.06)
+			(m as ShaderMaterial).set_shader_parameter("sujeira", sujo)
+	if pintura != "":
+		(materiais["Pintura"] as ShaderMaterial).set_shader_parameter("cor", Color(pintura))
+		(materiais["Pintura"] as ShaderMaterial).set_shader_parameter("desgaste", 1.0)
+		(materiais["Pintura"] as ShaderMaterial).set_shader_parameter("verniz", 0.0)
 	var modelo := _abrir_modelo(id, materiais)
 	var eixos: Array = Config.ficha("eixos", id)
 	# Vazio e parado, o cubo fica à altura do raio do pneu, menos o amasso da borracha.

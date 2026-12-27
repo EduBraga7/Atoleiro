@@ -1,5 +1,5 @@
 extends Node3D
-## Um mapa (pista de teste ou Vale do Barreiro): monta o cenário, liga caminhão, câmera e interface.
+## Um mapa (pista de teste ou a serra): monta o cenário, liga caminhão, câmera e interface.
 
 @export var hora := 0
 ## No menu a pista é só cenário: sem HUD, sem comando e sem capturar o mouse.
@@ -29,10 +29,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		($Horizonte as Horizonte).criar(terreno)
 		($Capim as Capim).criar(terreno, ($Capim as Capim).material_override as ShaderMaterial)
-		($Capim as Capim).foco = caminhao
-		(terreno.get_node("Malha") as MalhaTerreno).foco = caminhao
 		($Rasteiras as Rasteiras).criar(terreno)
-		($Rasteiras as Rasteiras).foco = caminhao
 		($Agua as Node3D).position.y = terreno.nivel_agua
 		_aguas.append(($Agua as MeshInstance3D).material_override as ShaderMaterial)
 		_encher_lagos()
@@ -52,10 +49,9 @@ func _ready() -> void:
 		add_child(patio)
 		patio.ligar(terreno)
 	clima.ligar(terreno, caminhao, camera, ($Construcoes as Construcoes).luzes)
-	hud.ligar(caminhao)
-	debug.caminhao = caminhao
-	camera.alvo = caminhao
-	_ir_para(0)
+	assumir(caminhao)
+	if not Carreira.ativa:
+		_ir_para(0)
 	_aplicar_hora()
 	caminhao.farol = hora == Clima.NOITE
 	add_to_group(Qualidade.GRUPO)
@@ -72,8 +68,26 @@ func _ready() -> void:
 	if Carreira.ativa:
 		_jornada = Jornada.new()
 		add_child(_jornada)
-		_jornada.ligar(terreno, caminhao, clima, camera, hud, mudar_hora)
+		_jornada.ligar(terreno, caminhao, clima, $Construcoes, amarras, hud, mudar_hora, assumir)
 		pausa.ligar(_jornada)
+	else:
+		# No passeio livre as obras já estão prontas: o mapa todo aberto.
+		var obras: Dictionary = dados.get("obras", {})
+		($Construcoes as Construcoes).mostrar_obras(obras.values())
+
+
+## Câmera, HUD, clima e detalhe do chão passam a seguir este veículo.
+func assumir(c: Caminhao) -> void:
+	caminhao = c
+	hud.ligar(c)
+	debug.caminhao = c
+	camera.alvo = c
+	camera.encaixar()
+	clima.seguir(c)
+	if DisplayServer.get_name() != "headless":
+		($Capim as Capim).foco = c
+		(terreno.get_node("Malha") as MalhaTerreno).foco = c
+		($Rasteiras as Rasteiras).foco = c
 
 
 ## Represa: outra altura de água, parada e mais limpa que a do rio.
@@ -179,7 +193,7 @@ func _process(_dt: float) -> void:
 	var pos := caminhao.global_position
 	for i in _pontos.size():
 		var p: Dictionary = _pontos[i]
-		if i != _perto and Vector2(pos.x - p["x"], pos.z - p["z"]).length() < 6.0:
+		if i != _perto and absf(pos.x - p["x"]) < 6.0 and Vector2(pos.x - p["x"], pos.z - p["z"]).length() < 6.0:
 			_perto = i
 			_ultimo = i
 			hud.anunciar(p["nome"], p["dica"])

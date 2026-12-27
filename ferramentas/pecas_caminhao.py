@@ -306,6 +306,79 @@ def eixo_rigido(nome, dx, k=1.0):
     return ob
 
 
+# ------------------------------------------------------------------ peças soltas
+def arco(s, y, x0, x1, r, z, mat, esp=0.03, ini=-8, fim=188):
+    """Aba de para-lama em volta da roda."""
+    secs = []
+    for i in range(25):
+        a = math.radians(ini + (fim - ini) * i / 24)
+        c, n = math.cos(a), math.sin(a)
+        secs.append([(s * x, y + c * (r + h), z + n * (r + h)) for x, h in
+                     ((x0, 0), (x1 - 0.015, 0.0), (x1, 0.012), (x1, esp + 0.006), (x1 - 0.02, esp + 0.018), (x0, esp + 0.03))])
+    return loft(secs, mat, nome="aba", angulo=50)
+
+
+def farol(x, y, z, r, aro_cor="Cromo", copo=0.0):
+    """Farol redondo olhando para a frente. `copo` = comprimento da caneca atrás dele."""
+    obs = [torno([(0.0, r * 1.13), (0.028, r * 1.10), (0.034, r * 0.97), (0.02, r * 0.90)], aro_cor, 36),
+           torno([(0.012, r * 0.94), (0.034, r * 0.68), (0.045, r * 0.34), (0.047, 0.001)], "Farol", 36),
+           torno([(0.010, r * 0.92), (0.004, r * 0.5), (0.004, 0.001)], "Cromo", 28)]
+    if copo:
+        obs.append(torno([(-copo, 0.001), (-copo, r * 0.45), (-copo * 0.75, r * 0.80), (-copo * 0.3, r * 1.06), (0.004, r * 1.10)], "Pintura", 36))
+    for o in obs:
+        o.rotation_euler, o.location = (0, 0, math.pi / 2), (x, y, z)
+    return obs
+
+
+def feixe(x, y, z, meio, folhas, larg=0.042, esp=0.013, flecha=0.11, olhal=0.16):
+    """Feixe de molas: `z` = altura da folha de cima no meio; as de baixo são mais curtas."""
+    obs = []
+    for i in range(folhas):
+        c = meio * (1 - i * 0.62 / folhas)
+        v, f = [], []
+        for t in (-1, -0.6, -0.2, 0.2, 0.6, 1):
+            q = z - (esp + 0.003) * i + flecha * t * t * (c / meio) ** 2
+            v += [(x - larg, y + t * c, q), (x + larg, y + t * c, q), (x + larg, y + t * c, q + esp), (x - larg, y + t * c, q + esp)]
+        for j in range(5):
+            a = j * 4
+            f += [(a + k, a + (k + 1) % 4, a + 4 + (k + 1) % 4, a + 4 + k) for k in range(4)]
+        f += [(0, 1, 2, 3), (20, 21, 22, 23)]
+        obs.append(malha("mola", v, f, "Aco", chanfro=0.002, seg=1))
+    for e in (-meio, meio):
+        obs.append(caixa((larg * 1.5, larg * 2, olhal), (x, y + e, z + flecha + olhal * 0.4), "Aco", 0.010))
+    return obs
+
+
+def chapa(contorno, esp, mat, plano="X", em=0.0, **k):
+    """Chapa recortada: contorno 2D (y, z) no plano X, (x, z) no Y ou (x, y) no Z, com espessura."""
+    def p(a, b, c):
+        return {"X": (c, a, b), "Y": (a, c, b), "Z": (a, b, c)}[plano]
+    return loft([[p(a, b, em + d) for a, b in contorno] for d in (-esp / 2, esp / 2)], mat, nome="chapa", suave=False, **k)
+
+
+def grade(x0, x1, z0, z1, y, passo, fio=0.004, mat="Aco"):
+    """Tela de arame em pé, de frente para Y."""
+    obs = []
+    for i in range(1, round((x1 - x0) / passo)):
+        obs.append(caixa((fio, fio, z1 - z0), (x0 + i * passo, y, (z0 + z1) / 2), mat, 0.001, 1))
+    for i in range(1, round((z1 - z0) / passo)):
+        obs.append(caixa((x1 - x0, fio, fio), ((x0 + x1) / 2, y, z0 + i * passo), mat, 0.001, 1))
+    return obs
+
+
+def guincho(y, z, larg, r):
+    """Tambor de guincho com cabo enrolado e as duas flanges."""
+    obs = [cilindro(r * 0.75, larg, (0, y, z), "Aco", "X", 28)]
+    n = int(larg / (r * 0.30))
+    for i in range(n):
+        a = torno([(-r * 0.14, r * 0.80), (-r * 0.06, r * 0.93), (r * 0.06, r * 0.93), (r * 0.14, r * 0.80)], "Cromo", 24)
+        a.location = ((i - (n - 1) / 2) * larg / n, y, z)
+        obs.append(a)
+    for s in (-1, 1):
+        obs.append(cilindro(r * 1.25, r * 0.55, (s * (larg / 2 + r * 0.25), y, z), "Aco", "X", 32, 0.010))
+    return obs
+
+
 # ------------------------------------------------------------------ letreiro e saída
 def texto(frase, tam, pos, mat, rot, extr=0.006):
     cu = bpy.data.curves.new("txt", "FONT")

@@ -1,6 +1,6 @@
 class_name TelaBomba
 extends TelaBalcao
-## Bomba de diesel: encher o tanque e conferir quanto cada estrada gasta.
+## Bomba de diesel: encher o tanque e os galões de socorro.
 
 var _bomba := ""
 
@@ -14,14 +14,12 @@ func montar() -> void:
 	titulo = (Carreira.valor("bomba_" + _bomba, "nome") as String).to_upper()
 	paginas = [_pagina]
 	super()
-	var mapa := MapaVale.new()
+	var mapa := MapaPapel.new(jornada)
 	por(mapa, 950, 80, 910, 910)
-	var c := jornada.caminhao()
-	mapa.caminhao = Vector2(c.global_position.x, c.global_position.z)
-	mapa.frente = Vector2(-c.global_basis.z.x, -c.global_basis.z.z).normalized()
 	if Carreira.atual != "":
 		mapa.rota = jornada.rota_atual()
-		mapa.destino = jornada.destino()
+		mapa.destino = jornada.alvo()
+		mapa.enquadrar(mapa.rota)
 	ir_para(0)
 
 
@@ -49,12 +47,22 @@ func _pagina() -> Button:
 	elif foco == null:
 		_conteudo.add_child(Papel.texto("O caderno encheu: entregue alguma coisa primeiro.", 26, Papel.TERRA, Papel.F_FORTE, true))
 	_conteudo.add_child(Papel.risco())
-	_conteudo.add_child(Papel.texto("QUANTO GASTA A IDA, SAINDO DA COOPERATIVA", 24, Papel.TINTA_FRACA, Papel.F_FORTE))
-	for id in Carreira.lista("entrega"):
-		if Carreira.liberada(id) and Carreira.cabe(id) and (Carreira.atual == "" or Carreira.atual == id):
-			for r: Array in Carreira.entrega(id, "rotas"):
-				_conteudo.add_child(Papel.linha("%s: %s" % [Carreira.entrega(id, "destino"), (r[0] as String).to_lower()],
-					"~%d L" % roundi(float(r[2]) * float(Config.ficha("consumo"))), 25))
+	var leva := Carreira.cabe_galao()
+	var falta := leva - Carreira.galao()
+	_conteudo.add_child(Papel.linha("Galões de socorro", "%d de %d L" % [roundi(Carreira.galao()), roundi(leva)], 30, Papel.TINTA, Papel.F_FORTE))
+	_conteudo.add_child(Papel.texto("Diesel para pôr no tanque de outro veículo, onde ele estiver.", 25, Papel.TINTA_FRACA, Papel.F_MEDIA, true))
+	if falta >= 1.0:
+		var preco := Carreira.preco_diesel(falta, _bomba)
+		var b := Papel.botao("Encher os galões: +%d L por %s" % [roundi(falta), Carreira.reais(preco)], _abastecer.bind(falta, true))
+		b.disabled = not Carreira.pode_fiado(preco)
+		_conteudo.add_child(b)
+		if foco == null and not b.disabled:
+			foco = b
+	_conteudo.add_child(Papel.risco())
+	if Carreira.atual != "":
+		var pontos := jornada.rota_atual()
+		_conteudo.add_child(Papel.linha("Daqui até %s" % jornada.nome_alvo(), "%s  ·  ~%d L" % [TelaMapa.distancia(Estradas.comprimento(pontos)),
+			roundi(jornada.estradas.litros(pontos) * float(Config.ficha("consumo")))], 27, Papel.TINTA, Papel.F_FORTE))
 	return foco
 
 
@@ -69,7 +77,7 @@ func _medidor(fracao: float) -> Control:
 	return barra
 
 
-func _abastecer(litros: float) -> void:
-	jornada.abastecer(litros, _bomba)
+func _abastecer(litros: float, no_galao := false) -> void:
+	jornada.abastecer(litros, _bomba, no_galao)
 	tocar("caixa", -8.0)
 	_refazer()

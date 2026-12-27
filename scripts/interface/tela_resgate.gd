@@ -5,7 +5,7 @@ extends TelaPapel
 
 func montar() -> void:
 	var folha := Papel.folha()
-	por(folha, 560, 130, 800, 820)
+	por(folha, 560, 90, 800, 860)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	folha.add_child(v)
@@ -17,11 +17,12 @@ func montar() -> void:
 	var cheio := c.transmissao.combustivel > c.transmissao.tanque() - 1.0
 	var itens := [
 		["desvirar", "Pôr de pé aqui mesmo", "" if tombado else "O caminhão já está de pé", tombado],
+		["mecanico", "Mecânico na estrada", "Conserta o bastante para rodar" if c.avaria > 0.3 else "O motor está bom", c.avaria > 0.3],
 		["estrada", "Rebocar até a estrada firme", "Volta ao último trecho bom, com a carga por perto", true],
 		["cooperativa", "Rebocar até a cooperativa", "O caminho todo, com a carga por perto", true],
 		["galao", "Trazer %d L de diesel" % int(Carreira.valor("resgate", "galao_litros")), "Tanque cheio" if cheio else "Entrega no lugar", not cheio]]
 	if Carreira.atual != "":
-		itens.append(["desistir", "Devolver a carga", "A entrega volta para o quadro", true])
+		itens.append(["desistir", "Desistir do serviço", "Ele volta para o quadro", true])
 	var primeiro: Button = null
 	for i: Array in itens:
 		var tipo: String = i[0]
@@ -40,6 +41,6 @@ func montar() -> void:
 
 func _pedir(tipo: String) -> void:
 	if tipo == "desistir":
-		fechar_e("Devolvendo a carga", jornada.desistir)
+		fechar_e("Desfazendo o combinado", jornada.desistir)
 	else:
 		fechar_e("O Tião está a caminho", jornada.resgatar.bind(tipo))

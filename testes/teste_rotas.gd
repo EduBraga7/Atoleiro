@@ -38,17 +38,22 @@ func _com_guincho(nome: String) -> int:
 	var vezes := 0
 	while r[0] < 0.0:
 		vezes += 1
-		if vezes > 8 or _c.global_basis.y.y < 0.5:
+		if vezes > 12 or _c.global_basis.y.y < 0.5:
 			return -1
 		var g := _c.guincho
 		var melhor := -1
 		var longe := 7.0
+		var nota := 0.0
+		# Como quem enxerga a estrada: o ponto que puxa ao longo dela, não o que joga o caminhão no mato.
+		var adiante := _adiante(rota, 22.0)
 		for i in g.amarras.pontos.size():
 			var local := _c.global_transform.affine_inverse() * g.amarras.pontos[i]
 			var d := Vector2(local.x, local.z).length()
-			if d > longe and d < 40.0 and local.z < 0.0 and absf(local.x) < -local.z * 0.55 and g.prender(i):
+			var n := d - 1.6 * _distancia_da_rota(rota, g.amarras.pontos[i]) - 0.4 * Vector2(g.amarras.pontos[i].x, g.amarras.pontos[i].z).distance_to(adiante)
+			if d > 7.0 and d < 40.0 and local.z < 0.0 and absf(local.x) < -local.z * 0.7 and (melhor < 0 or n > nota) and g.prender(i):
 				melhor = i
 				longe = d
+				nota = n
 				g.soltar()
 		if melhor < 0:
 			print("       sem ponto de guincho à frente em %s" % _c.global_position)
@@ -60,7 +65,7 @@ func _com_guincho(nome: String) -> int:
 		# Só o bastante para sair do buraco: puxar até o fim leva para dentro do mato.
 		await _puxar(70.0, maxf(4.0, longe - 12.0))
 		g.soltar()
-		print("       puxada %d: cabo de %.0f m, andou %.0f m" % [vezes, longe, de.distance_to(_c.global_position)])
+		print("       puxada %d: cabo de %.0f m, andou %.0f m, agora em %s, lama %.2f" % [vezes, longe, de.distance_to(_c.global_position), _c.global_position.round(), _c.rodas[0].piso.lama])
 		# Retoma no primeiro ponto da estrada que ficou à frente.
 		var aqui := Vector2(_c.global_position.x, _c.global_position.z)
 		var k := 0
@@ -69,6 +74,27 @@ func _com_guincho(nome: String) -> int:
 				k = i
 		r[0] = await _seguir(rota.slice(mini(k + 1, rota.size() - 1)), 200, 16)
 	return vezes
+
+
+func _mais_perto(rota: Array, p: Vector2) -> int:
+	var k := 0
+	for i in rota.size():
+		if (rota[i] as Vector2).distance_to(p) < (rota[k] as Vector2).distance_to(p):
+			k = i
+	return k
+
+
+func _adiante(rota: Array, metros: float) -> Vector2:
+	var aqui := Vector2(_c.global_position.x, _c.global_position.z)
+	for i in range(_mais_perto(rota, aqui), rota.size()):
+		if (rota[i] as Vector2).distance_to(aqui) > metros:
+			return rota[i]
+	return rota[-1]
+
+
+func _distancia_da_rota(rota: Array, p: Vector3) -> float:
+	var q := Vector2(p.x, p.z)
+	return (rota[_mais_perto(rota, q)] as Vector2).distance_to(q)
 
 
 func _t_longa() -> void:
@@ -136,13 +162,22 @@ func _t_atalho() -> void:
 ## Estradas da serra, da cidade e da represa: quanto custa cada uma e se passa sem guincho.
 func _t_via(nome: String) -> void:
 	var tipo: String = _dados["tipos_via"][nome]
-	_config(tipo != "rua", tipo == "ruim" or tipo == "trilha", tipo == "ruim" or tipo == "trilha")
+	_obras((_dados["obras"] as Dictionary).values())
+	# O 8x8 com tudo bloqueado não vira: quem o dirige só bloqueia para sair do buraco.
+	_config(tipo != "rua", tipo == "ruim" or tipo == "trilha", (tipo == "ruim" or tipo == "trilha") and _c.rodas.size() < 8)
 	var kmh: float = {"rua": 30.0, "terra": 26.0, "ruim": 16.0, "trilha": 14.0}[tipo]
 	var r := await _levar(nome, kmh, 420.0)
 	_conferir(r[0] > 0.0, "%s (%s): %.0f s, %.2f L" % [nome, tipo, r[0], r[1]])
 
 
+func _obras(prontas: Array) -> void:
+	for no in _mundo.get_children():
+		if no is Construcoes:
+			(no as Construcoes).mostrar_obras(prontas)
+
+
 func _t_barreira() -> void:
+	_obras([])
 	_config(true, true, true)
 	var r := await _levar("volta_lago", 24, 200.0)
 	_conferir(r[0] < 0.0, "a queda de barreira fecha a volta do lago")

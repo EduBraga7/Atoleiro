@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bk5m4k0ujjhrn"
-path="res://.godot/imported/mapa_vale.png-639c24e57c38c1697899821e44b85207.ctex"
+uid="uid://bbexffuuh2q5a"
+path="res://.godot/imported/mapa_serra.webp-cc62c0dda991b6a14567059a69150325.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/texturas/mapa_vale.png"
-dest_files=["res://.godot/imported/mapa_vale.png-639c24e57c38c1697899821e44b85207.ctex"]
+source_file="res://assets/texturas/mapa_serra.webp"
+dest_files=["res://.godot/imported/mapa_serra.webp-cc62c0dda991b6a14567059a69150325.ctex"]
 
 [params]
 
