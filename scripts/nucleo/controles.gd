@@ -29,6 +29,7 @@ const TECLAS := {
 	"guincho_soltar": [KEY_Z],
 	"carga": [KEY_K],
 	"cintas": [KEY_L],
+	"ancorar": [KEY_B],
 	"alisar": [KEY_F6],
 	# A buzina chama quem recebe e quem entrega: é o jeito do interior.
 	"interagir": [KEY_H, KEY_ENTER, KEY_KP_ENTER],

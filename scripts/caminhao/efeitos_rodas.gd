@@ -14,6 +14,11 @@ func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	_caminhao.montou.connect(_criar_todas)
+	_caminhao.dormiu.connect(func(sim: bool) -> void:
+		set_physics_process(not sim)
+		for p in _barro + _poeira + _agua:
+			p.emitting = false
+			p.visible = not sim)
 
 
 ## Um jogo de partículas por roda do veículo.

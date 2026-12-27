@@ -37,6 +37,8 @@ var _caminhao: Caminhao
 ## Tudo que muda com o veículo mora aqui dentro.
 var _raiz: Node3D
 var _materiais := {}
+var _sujo := -1.0
+var _molhado := -1.0
 var _cubos: Array[Node3D] = []
 var _giros: Array[MeshInstance3D] = []
 var _eixos: Array[Node3D] = []
@@ -55,20 +57,26 @@ func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	_caminhao.montou.connect(_montar)
-	Carreira.melhorou.connect(func(_id: String) -> void: _calcar())
+	_caminhao.calcou.connect(_calcar)
+	_caminhao.dormiu.connect(_descansar)
 
 
 func _montar() -> void:
 	if _raiz != null:
 		_raiz.queue_free()
+	_sujo = -1.0
 	_cubos.clear()
 	_giros.clear()
 	_eixos.clear()
 	_farois.clear()
 	_raiz = Node3D.new()
 	add_child(_raiz)
-	_materiais = _criar_materiais(Config.veiculo)
-	var modelo := _abrir_modelo(Config.veiculo, _materiais)
+	var ficha := _caminhao.ficha
+	_materiais = _criar_materiais(ficha.id)
+	if _caminhao.pintura != "":
+		for lugar: String in ["", "_roda", "_eixo", "_dentro"]:
+			(_materiais["Pintura" + lugar] as ShaderMaterial).set_shader_parameter("cor", Color(_caminhao.pintura))
+	var modelo := _abrir_modelo(ficha.id, _materiais)
 	_raiz.add_child(modelo)
 	_volante = modelo.get_node("Volante")
 	_volante_base = _volante.basis
@@ -81,7 +89,7 @@ func _montar() -> void:
 		_cubos.append(cubo)
 		_giros.append(giro)
 	for i in _caminhao.rodas.size() / 2:
-		_eixos.append(_eixo_do(modelo, i))
+		_eixos.append(_eixo_do(modelo, _caminhao.rodas[i * 2].dianteira, i == 0 or _caminhao.rodas[i * 2 - 1].dianteira != _caminhao.rodas[i * 2].dianteira))
 	_calcar()
 	_criar_luzes()
 	var relogios := Mostradores.new()
@@ -91,11 +99,12 @@ func _montar() -> void:
 	set_process(true)
 
 
-## O modelo traz um eixo da frente e um de trás; o terceiro é cópia do de trás.
-static func _eixo_do(modelo: Node, i: int) -> Node3D:
-	if i < 2:
-		return modelo.get_node("EixoDianteiro" if i == 0 else "EixoTraseiro")
-	var copia := modelo.get_node("EixoTraseiro").duplicate() as Node3D
+## O modelo traz um eixo da frente e um de trás; os outros são cópias.
+static func _eixo_do(modelo: Node, dianteiro: bool, primeiro: bool) -> Node3D:
+	var original := modelo.get_node("EixoDianteiro" if dianteiro else "EixoTraseiro") as Node3D
+	if primeiro:
+		return original
+	var copia := original.duplicate() as Node3D
 	modelo.add_child(copia)
 	return copia
 
@@ -114,19 +123,22 @@ static func estatico(id: String, lameiro: bool) -> Node3D:
 	var materiais := _criar_materiais(id)
 	for m: Material in materiais.values():
 		if m is ShaderMaterial:
-			(m as ShaderMaterial).set_shader_parameter("acompanha", 0.0)
+			(m as ShaderMaterial).set_shader_parameter("sujeira", 0.06)
 	var modelo := _abrir_modelo(id, materiais)
 	var eixos: Array = Config.ficha("eixos", id)
 	# Vazio e parado, o cubo fica à altura do raio do pneu, menos o amasso da borracha.
 	var altura := Config.de_outro(id, "roda", "raio") - 0.01
+	var antes := false
 	for i in eixos.size():
-		_eixo_do(modelo, i).position = Vector3(0.0, altura, eixos[i][0])
+		var vira: bool = eixos[i][2] > 0 if (eixos[i] as Array).size() > 2 else i == 0
+		_eixo_do(modelo, vira, i == 0 or vira != antes).position = Vector3(0.0, altura, eixos[i][0])
 		for lado: float in [-1.0, 1.0]:
 			var roda := MeshInstance3D.new()
-			_por_pneu(roda, modelo, i == 0, lameiro)
+			_por_pneu(roda, modelo, vira, lameiro)
 			roda.position = Vector3(lado * float(eixos[i][1]), altura, eixos[i][0])
 			roda.rotation = Vector3(float(i) * 0.7 + lado, 0.0 if lado > 0.0 else PI, 0.0)
 			modelo.add_child(roda)
+		antes = vira
 	return modelo
 
 
@@ -139,8 +151,10 @@ static func _por_pneu(roda: MeshInstance3D, modelo: Node, dianteira: bool, lamei
 
 ## Põe o pneu original ou o lameiro, conforme a oficina.
 func _calcar() -> void:
+	if _raiz == null:
+		return
 	for i in _giros.size():
-		_por_pneu(_giros[i], _raiz.get_child(0), i < 2, Carreira.ativa and Carreira.tem("pneu"))
+		_por_pneu(_giros[i], _raiz.get_child(0), _caminhao.rodas[i].dianteira, _caminhao.melhorias.has("pneu"))
 
 
 ## Material do caminhão pelo nome; as cargas usam os mesmos.
@@ -204,7 +218,7 @@ static func _vestir(raiz: Node, materiais: Dictionary) -> void:
 
 
 func _criar_luzes() -> void:
-	var lugar := Config.ponto("farol")
+	var lugar := _caminhao.ficha.ponto("farol")
 	for lado: float in [-1.0, 1.0]:
 		var f := SpotLight3D.new()
 		f.position = Vector3(lugar.x * lado, lugar.y, lugar.z)
@@ -222,14 +236,14 @@ func _criar_luzes() -> void:
 		_raiz.add_child(f)
 		_farois.append(f)
 	_luz_painel = OmniLight3D.new()
-	_luz_painel.position = Config.ponto("olho") + Vector3(0.0, -0.14, -0.42)
+	_luz_painel.position = _caminhao.ficha.ponto("olho") + Vector3(0.0, -0.14, -0.42)
 	_luz_painel.light_color = Color(1.0, 0.7, 0.4)
 	_luz_painel.light_energy = 0.12
 	_luz_painel.omni_range = 0.9
 	_luz_painel.visible = false
 	_raiz.add_child(_luz_painel)
 	_luz_atras = OmniLight3D.new()
-	_luz_atras.position = Config.ponto("lanterna")
+	_luz_atras.position = _caminhao.ficha.ponto("lanterna")
 	_luz_atras.light_color = Color(1.0, 0.12, 0.06)
 	_luz_atras.omni_range = 4.0
 	_luz_atras.visible = false
@@ -256,8 +270,7 @@ func _por_eixo(eixo: Node3D, e: Vector3, d: Vector3) -> void:
 
 
 func _process(_dt: float) -> void:
-	RenderingServer.global_shader_parameter_set("sujeira_caminhao", _caminhao.sujeira)
-	RenderingServer.global_shader_parameter_set("molhado_caminhao", _caminhao.molhado)
+	_barrear()
 	var ligado := _caminhao.farol
 	for f in _farois:
 		f.visible = ligado
@@ -271,6 +284,28 @@ func _process(_dt: float) -> void:
 	_acender("Re", Color(1.0, 1.0, 0.95), 3.0 if re else 0.0)
 	_acender("Pisca", Color(1.0, 0.4, 0.05), 0.8 if ligado else 0.0)
 	_acender("Mostrador_dentro", Color(1.0, 0.75, 0.4), 0.5 if ligado else 0.0)
+
+
+## Barro e molhado são de cada veículo: só reescreve o material quando mudou de verdade.
+func _barrear() -> void:
+	if absf(_caminhao.sujeira - _sujo) < 0.004 and absf(_caminhao.molhado - _molhado) < 0.01:
+		return
+	_sujo = _caminhao.sujeira
+	_molhado = _caminhao.molhado
+	for m: Material in _materiais.values():
+		if m is ShaderMaterial:
+			(m as ShaderMaterial).set_shader_parameter("sujeira", _sujo)
+			(m as ShaderMaterial).set_shader_parameter("molhado", _molhado)
+
+
+func _descansar(sim: bool) -> void:
+	if _raiz == null:
+		return
+	if sim:
+		_physics_process(0.0)
+		_process(0.0)
+	set_physics_process(not sim)
+	set_process(not sim)
 
 
 func _acender(nome: String, cor: Color, forca: float) -> void:

@@ -108,7 +108,7 @@ func _levar(pista: Node3D, caminhao: Caminhao, c: PackedStringArray) -> void:
 		else:
 			# Na pista as árvores entram primeiro na lista de pontos.
 			var n := (pista.get_node("Ancoragens") as Ancoragens).pontos.size()
-			var i := g.total_pontos() - n + int(OS.get_environment("ATOLEIRO_GUINCHO"))
+			var i: int = g.amarras.pontos.size() - n + int(OS.get_environment("ATOLEIRO_GUINCHO"))
 			print("guincho: %s, %.1f m, de %s" % [g.prender(i), g.distancia, g.get("_saida")])
 			g.comando = 1.0
 			await _esperar_parado(12)
@@ -127,7 +127,7 @@ func _esperar_parado(quadros: int) -> void:
 
 func _mapa() -> PackedScene:
 	var nome := OS.get_environment("ATOLEIRO_MAPA")
-	return load("res://cenas/%s.tscn" % ("vale" if nome == "" else nome))
+	return load("res://cenas/%s.tscn" % ("serra" if nome == "" else nome))
 
 
 const ROTA: Array[Vector2] = [Vector2(62, 96), Vector2(92, 84), Vector2(104, 58), Vector2(103, 32), Vector2(102, 18),

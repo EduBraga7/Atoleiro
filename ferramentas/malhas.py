@@ -163,6 +163,18 @@ def aplicar(ob):
     return ob
 
 
+def aplicar_todos(obs):
+    """O mesmo que aplicar() em cada um, com uma só atualização da cena: centenas de peças em segundos."""
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    novas = [bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg) for o in obs]
+    matrizes = [o.matrix_world.copy() for o in obs]
+    for o, me in zip(obs, novas):
+        o.modifiers.clear()
+        o.data = me
+    return matrizes
+
+
 def cortar(ob, cortador, op="DIFFERENCE"):
     m = ob.modifiers.new("b", "BOOLEAN")
     m.object, m.operation, m.solver = cortador, op, "EXACT"
@@ -172,9 +184,8 @@ def cortar(ob, cortador, op="DIFFERENCE"):
 
 
 def juntar(nome, obs, origem=(0, 0, 0)):
-    for o in obs:
-        aplicar(o)
-        o.data.transform(o.matrix_world)
+    for o, m in zip(obs, aplicar_todos(obs)):
+        o.data.transform(m)
         o.matrix_world = Matrix.Identity(4)
     # join() perde o auto_smooth dos que entram; fixa as normais antes.
     bpy.ops.object.select_all(action="DESELECT")

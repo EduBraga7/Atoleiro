@@ -87,6 +87,7 @@ var _soma_lat := 0.0
 var _carga_mola := 0.0
 var _raio_consulta := PhysicsRayQueryParameters3D.new()
 var _terreno: Terreno
+var _ficha: Ficha
 var _rodado := 0.0
 var _marcado := 0.0
 var _marca := 0.0
@@ -105,31 +106,32 @@ func _init() -> void:
 		_cosseno.append(cos(a))
 
 
-func configurar(corpo: RID) -> void:
+func configurar(corpo: RID, ficha: Ficha) -> void:
+	_ficha = ficha
 	var eixo := "dianteira" if dianteira else "traseira"
-	raio = Config.numero("roda", "raio")
-	largura = Config.numero("roda", "largura_" + eixo)
-	inercia = Config.numero("roda", "inercia_" + eixo)
-	curso = Config.numero("suspensao", "curso")
-	_mola = Config.numero("suspensao", "mola_" + eixo)
-	_progressiva = Config.numero("suspensao", "progressiva_" + eixo)
-	_amort_compressao = Config.numero("suspensao", "amortecedor_compressao")
-	_amort_extensao = Config.numero("suspensao", "amortecedor_extensao")
-	_batente = Config.numero("suspensao", "batente")
-	_forca_max = Config.numero("suspensao", "forca_max")
-	_descida_max = Config.numero("suspensao", "descida_max")
-	_rigidez = Config.numero("roda", "rigidez")
-	_relaxamento = Config.numero("roda", "relaxamento")
-	_amortecimento = Config.numero("roda", "amortecimento")
-	_sensib_carga = Config.numero("roda", "sensib_carga")
-	_carga_ref = Config.numero("roda", "carga_referencia")
-	_aderencia = Config.numero("roda", "aderencia")
-	_perda_barro = Config.numero("roda", "perda_com_barro")
-	_limpeza = Config.numero("roda", "limpeza_metros")
+	raio = ficha.numero("roda", "raio")
+	largura = ficha.numero("roda", "largura_" + eixo)
+	inercia = ficha.numero("roda", "inercia_" + eixo)
+	curso = ficha.numero("suspensao", "curso")
+	_mola = ficha.numero("suspensao", "mola_" + eixo)
+	_progressiva = ficha.numero("suspensao", "progressiva_" + eixo)
+	_amort_compressao = ficha.numero("suspensao", "amortecedor_compressao")
+	_amort_extensao = ficha.numero("suspensao", "amortecedor_extensao")
+	_batente = ficha.numero("suspensao", "batente")
+	_forca_max = ficha.numero("suspensao", "forca_max")
+	_descida_max = ficha.numero("suspensao", "descida_max")
+	_rigidez = ficha.numero("roda", "rigidez")
+	_relaxamento = ficha.numero("roda", "relaxamento")
+	_amortecimento = ficha.numero("roda", "amortecimento")
+	_sensib_carga = ficha.numero("roda", "sensib_carga")
+	_carga_ref = ficha.numero("roda", "carga_referencia")
+	_aderencia = ficha.numero("roda", "aderencia")
+	_perda_barro = ficha.numero("roda", "perda_com_barro")
+	_limpeza = ficha.numero("roda", "limpeza_metros")
 	for chave in Config.chaves("lama"):
-		_lama[chave] = Config.numero("lama", chave)
-	_agua_aderencia = Config.numero("agua", "aderencia")
-	position.y = Config.numero("suspensao", "ancora_altura")
+		_lama[chave] = ficha.numero("lama", chave)
+	_agua_aderencia = ficha.numero("agua", "aderencia")
+	position.y = ficha.numero("suspensao", "ancora_altura")
 	_raio_consulta.collision_mask = Terreno.CAMADA_CHAO | Terreno.CAMADA_OBSTACULO
 	_raio_consulta.exclude = [corpo]
 
@@ -207,7 +209,7 @@ func medir(estado: PhysicsDirectBodyState3D, terreno: Terreno, dt: float) -> voi
 	normal = nm.normalized()
 	no_obstaculo = obstaculo > soma * 0.5
 
-	terreno.amostrar(ponto, no_obstaculo, piso)
+	terreno.amostrar(ponto, no_obstaculo, piso, _ficha)
 	_terreno = terreno
 	_ler_sulco(dir_lado)
 	var alvo := menor + maxf(afundamento, sulco)

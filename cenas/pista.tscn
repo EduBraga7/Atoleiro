@@ -139,6 +139,13 @@ shader_parameter/casca_det = ExtResource("palmeira_det")
 shader_parameter/tinta = Color(0.80, 0.78, 0.76, 1)
 shader_parameter/limo = 0.45
 
+[sub_resource type="ShaderMaterial" id="t_eucalipto"]
+shader = ExtResource("18")
+shader_parameter/casca_cor = ExtResource("palmeira_cor")
+shader_parameter/casca_det = ExtResource("palmeira_det")
+shader_parameter/tinta = Color(1.45, 1.36, 1.18, 1)
+shader_parameter/limo = 0.05
+
 [sub_resource type="ShaderMaterial" id="galho"]
 shader = ExtResource("18")
 shader_parameter/casca_cor = ExtResource("casca_cor")
@@ -218,7 +225,7 @@ environment = SubResource("amb")
 script = ExtResource("2")
 material = SubResource("terreno")
 
-[node name="Pedras" type="StaticBody3D" parent="."]
+[node name="Pedras" type="Node3D" parent="."]
 script = ExtResource("3")
 material = SubResource("pedra")
 
@@ -226,7 +233,7 @@ material = SubResource("pedra")
 script = ExtResource("4")
 material_folha = SubResource("folha")
 material_longe = SubResource("longe")
-materiais_tronco = Array[ShaderMaterial]([SubResource("t_canela"), SubResource("t_jacaranda"), SubResource("t_figueira"), SubResource("t_angico"), SubResource("t_embauba"), SubResource("t_palmeira"), SubResource("palmito")])
+materiais_tronco = Array[ShaderMaterial]([SubResource("t_canela"), SubResource("t_jacaranda"), SubResource("t_figueira"), SubResource("t_angico"), SubResource("t_embauba"), SubResource("t_palmeira"), SubResource("palmito"), SubResource("t_eucalipto"), SubResource("t_canela")])
 material_galho = SubResource("galho")
 material_palmito = SubResource("palmito")
 
@@ -234,7 +241,7 @@ material_palmito = SubResource("palmito")
 script = ExtResource("rasteiras")
 material = SubResource("rasteira")
 
-[node name="Ancoragens" type="StaticBody3D" parent="."]
+[node name="Ancoragens" type="Node3D" parent="."]
 script = ExtResource("ancoragens")
 
 [node name="Horizonte" type="MeshInstance3D" parent="."]

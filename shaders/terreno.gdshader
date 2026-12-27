@@ -4,6 +4,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 #include "res://shaders/comum.gdshaderinc"
 #include "res://shaders/clima.gdshaderinc"
 #include "res://shaders/sulcos.gdshaderinc"
+#include "res://shaders/nivel_agua.gdshaderinc"
 
 uniform sampler2D mapa_altura : filter_linear, repeat_disable;
 uniform sampler2D mapa_controle : filter_linear, repeat_disable;
@@ -30,7 +31,6 @@ uniform sampler2D folhico_det : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D calcamento_cor : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D calcamento_det : filter_linear_mipmap_anisotropic, repeat_enable;
 group_uniforms aparencia;
-uniform float nivel_agua = -1.0;
 uniform float umidade : hint_range(0.0, 1.0) = 0.35;
 uniform float forca_normal : hint_range(0.0, 3.0) = 1.2;
 
@@ -62,11 +62,11 @@ void vertex() {
 	float h = altura(p) - ler_sulco(p, lado_metros).x * smoothstep(24.0, 17.0, d);
 	// O anel mais grosso passa por baixo da emenda com o de dentro.
 	if (c > 3.5) {
-		h -= smoothstep(236.0, 222.0, d) * 1.2;
+		h -= smoothstep(borda * 0.5 + 3.0 * c, borda * 0.5 - 0.5 * c, d) * 0.3 * c;
 	}
 	VERTEX = vec3(p.x - origem.x, h, p.y - origem.y);
 	mundo = vec3(p.x, h, p.y);
-	float e = 0.25;
+	float e = max(lado_metros / lado_amostras, c * 0.5);
 	NORMAL = normalize(vec3(altura(p - vec2(e, 0.0)) - altura(p + vec2(e, 0.0)), 2.0 * e,
 		altura(p - vec2(0.0, e)) - altura(p + vec2(0.0, e))));
 }
@@ -103,12 +103,13 @@ Piso ler(sampler2D t_cor, sampler2D t_det, vec2 uv, vec2 gx, vec2 gy, float troc
 
 void fragment() {
 	vec2 p = mundo.xz;
-	float e = 0.25;
+	float longe = distance(mundo, CAMERA_POSITION_WORLD);
+	// Ao longe a rampa é medida em passo maior: sem isto o relevo miúdo cintila.
+	float e = lado_metros / lado_amostras * max(1.0, longe / 140.0);
 	vec3 n = normalize(vec3(altura(p - vec2(e, 0.0)) - altura(p + vec2(e, 0.0)), 2.0 * e,
 		altura(p - vec2(0.0, e)) - altura(p + vec2(0.0, e))));
 	vec4 ctrl = texture(mapa_controle, uv_mapa(p));
 	vec4 extra = texture(mapa_extra, uv_mapa(p));
-	float longe = distance(mundo, CAMERA_POSITION_WORLD);
 	vec2 sulco = longe < 90.0 ? ler_sulco(p, lado_metros) : vec2(0.0);
 	float revirado = smoothstep(0.05, 0.75, sulco.y) * smoothstep(90.0, 60.0, longe);
 	if (revirado > 0.001) {
@@ -200,7 +201,7 @@ void fragment() {
 	cor *= mix(0.78, 1.18, macro) * mix(0.93, 1.07, medio);
 
 	// Umidade: escurece e alisa. Junto da água e na lama, encharca.
-	float beira = smoothstep(0.55, 0.0, mundo.y - nivel_agua);
+	float beira = smoothstep(0.55, 0.0, mundo.y - agua_em(p));
 	float umido = clamp(mix(umidade, 1.0, molhado * 0.8) * (0.35 + 0.9 * (1.0 - relevo)) + extra.a * 0.45 + beira + m * 0.75 + revirado * mix(0.22, 0.5, m), 0.0, 1.0) * (1.0 - v.w * 0.5);
 	cor *= mix(1.0, 0.52, umido * (1.0 - v.z * 0.4));
 	// Fundo do sulco na sombra e encharcado; a crista empurrada seca e clareia.

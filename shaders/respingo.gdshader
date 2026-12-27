@@ -5,7 +5,7 @@ render_mode cull_disabled, skip_vertex_transform, specular_disabled, shadows_dis
 uniform sampler2D mapa_altura : filter_linear, repeat_disable;
 uniform float lado_metros = 512.0;
 uniform float lado_amostras = 2048.0;
-uniform float nivel_agua = 0.0;
+#include "res://shaders/nivel_agua.gdshaderinc"
 uniform float janela = 18.0;
 
 varying float idade;

@@ -42,8 +42,8 @@ func _rodar() -> void:
 		var ancoras := Ancoragens.new()
 		_mundo.add_child(ancoras)
 		ancoras.criar(_dados["ancoras"])
-		_c.guincho.adicionar_pontos(ancoras.pontos, Ancoragens.RAIO, false)
-		Arvores.ligar_guincho(_c.guincho, _dados["arvores"])
+		_c.guincho.amarras.somar(ancoras.pontos, Ancoragens.RAIO, false)
+		Arvores.ligar_guincho(_c.guincho.amarras, _dados["arvores"])
 		if _dados.has("construcoes"):
 			var casas := Construcoes.new()
 			_mundo.add_child(casas)
@@ -53,7 +53,12 @@ func _rodar() -> void:
 			mata.criar(_dados["arvores"])
 		_c.avisou.connect(func(t: String) -> void: print("       aviso: " + t))
 		await get_tree().physics_frame
-		await call("_t_" + caso)
+		# "via:serra" chama _t_via("serra").
+		var partes := caso.split(":")
+		if partes.size() > 1:
+			await call("_t_" + partes[0], partes[1])
+		else:
+			await call("_t_" + caso)
 		_mundo.queue_free()
 		await get_tree().process_frame
 	print("FALHAS: %d" % _falhas)
@@ -83,6 +88,8 @@ func _esperar(s: float) -> void:
 
 ## Dirige por uma lista de pontos. Devolve o tempo, ou -1 se empacou ou estourou o limite.
 var _rastro := false
+## Tira o pé na curva fechada, como motorista de verdade.
+var _manso := false
 
 
 func _seguir(alvos: Array, limite: float, kmh: float, gas_max := 1.0) -> float:
@@ -91,10 +98,11 @@ func _seguir(alvos: Array, limite: float, kmh: float, gas_max := 1.0) -> float:
 	for alvo: Vector2 in alvos:
 		while true:
 			var p := _c.global_transform.affine_inverse() * Vector3(alvo.x, _c.global_position.y, alvo.y)
-			if Vector2(p.x, p.z).length() < 4.0:
+			# Passou ao lado do ponto: segue para o próximo em vez de dar a volta.
+			if Vector2(p.x, p.z).length() < (9.0 if _manso and p.z > -1.0 else 4.0):
 				break
 			_c.cmd_volante = clampf(atan2(p.x, -p.z) * 2.2, -1.0, 1.0)
-			var falta := kmh - _c.velocidade_kmh()
+			var falta := kmh * (clampf(1.35 - absf(atan2(p.x, -p.z)) * 1.5, 0.45, 1.0) if _manso else 1.0) - _c.velocidade_kmh()
 			_c.cmd_acelerar = clampf(falta * 0.2, 0.0, gas_max)
 			_c.cmd_frear = clampf(-falta * 0.08 - 0.1, 0.0, 1.0) if _c.velocidade > 1.0 else 0.0
 			await get_tree().physics_frame

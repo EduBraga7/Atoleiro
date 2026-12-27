@@ -196,7 +196,7 @@ func _desenhar_guincho(tela: Vector2) -> void:
 		return
 	if g.mirando:
 		var texto := "Olhe para uma árvore ou ancoragem"
-		if g.alvo >= 0:
+		if g.tem_alvo():
 			var onde := g.posicao_alvo()
 			if not camera.is_position_behind(onde):
 				# O HUD desenha em coordenadas da tela virtual; a câmera responde em pixels dela também.
@@ -207,7 +207,7 @@ func _desenhar_guincho(tela: Vector2) -> void:
 				_painel.draw_circle(p, 4.0, cor)
 				_escrever("%d m" % roundi(onde.distance_to(caminhao.global_position)), p + Vector2(0, -38), 25, cor, F_FORTE,
 					HORIZONTAL_ALIGNMENT_CENTER, 200)
-			texto = "V  prender na %s" % ("árvore" if g.alvo_e_arvore() else "ancoragem") if g.alvo_livre \
+			texto = "V  prender: %s" % g.nome_alvo() if g.alvo_livre \
 				else "Obstáculo no caminho do cabo"
 			if Controles.usando_controle:
 				texto = texto.replace("V  ", "Analógico direito  ")

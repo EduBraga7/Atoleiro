@@ -51,9 +51,8 @@ def luz(pos, alcance=9.0):
 
 def girar(obs, a, pos=(0, 0, 0)):
     m = Matrix.Translation(pos) @ Matrix.Rotation(a, 4, "Z")
-    for o in obs:
-        aplicar(o)
-        o.data.transform(m @ o.matrix_world)
+    for o, atual in zip(obs, aplicar_todos(obs)):
+        o.data.transform(m @ atual)
         o.matrix_world = Matrix.Identity(4)
     return obs
 
@@ -931,6 +930,7 @@ def oficina():
 
 
 FAZER = [casa_a, casa_b, casa_c, venda, escritorio, galpao, capela, posto, paiol, caixa_dagua, abrigo, porteira, ponte, placa, poste, mourao, vereda, bomba, oficina]
+exec(compile((Path(__file__).resolve().parent / "construcoes_serra.py").read_text(), "construcoes_serra.py", "exec"))
 so = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 saida = {}
 for k, faz in enumerate(FAZER):

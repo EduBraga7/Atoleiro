@@ -12,7 +12,10 @@ const CAMADA_OBSTACULO := 2
 
 var lado := 0
 var celula := 0.25
+## Do rio. Represa tem nível próprio: `lagos` guarda [retângulo, nível], e nada dentro do retângulo é
+## mais baixo que o lago sem ser o lago.
 var nivel_agua := -1000.0
+var lagos: Array[Array] = []
 var textura_altura: ImageTexture
 var textura_controle: ImageTexture
 ## Só do visual: R folhiço, G plantas baixas, B calçamento, A encharcado.
@@ -22,17 +25,13 @@ var sulcos := Sulcos.new()
 
 var _alturas: PackedFloat32Array
 var _controle: PackedByteArray
+var _extra: PackedByteArray
 var _meio := 0.0
 var _profundidade_lama := 0.6
 ## 0 = seco, 1 = encharcado (scripts/mundo/clima.gd).
 var molhado := 0.0
 var _chuva := {}
 # Uma linha por piso: pico, deslizando, rolamento, rigidez.
-var _asfalto: PackedFloat32Array
-var _terra: PackedFloat32Array
-var _pedra: PackedFloat32Array
-var _grama: PackedFloat32Array
-var _lama: PackedFloat32Array
 
 
 func _enter_tree() -> void:
@@ -58,20 +57,9 @@ func _process(_dt: float) -> void:
 
 
 func _ler_config() -> void:
-	_asfalto = _ler_piso("piso_asfalto")
-	_terra = _ler_piso("piso_terra")
-	_pedra = _ler_piso("piso_pedra")
-	_grama = _ler_piso("piso_grama")
-	_lama = _ler_piso("piso_lama")
 	_profundidade_lama = Config.numero("lama", "profundidade_max")
 	for chave in Config.chaves("chuva"):
 		_chuva[chave] = Config.numero("chuva", chave)
-
-
-func _ler_piso(secao: String) -> PackedFloat32Array:
-	return PackedFloat32Array([
-		Config.numero(secao, "pico"), Config.numero(secao, "deslizando"),
-		Config.numero(secao, "rolamento"), Config.numero(secao, "rigidez")])
 
 
 func _carregar() -> void:
@@ -79,6 +67,8 @@ func _carregar() -> void:
 	lado = int(dados["lado"])
 	celula = float(dados["celula"])
 	nivel_agua = float(dados["nivel_agua"])
+	for l: Dictionary in dados.get("lagos", []):
+		lagos.append([Rect2(l["x0"], l["z0"], float(l["x1"]) - float(l["x0"]), float(l["z1"]) - float(l["z0"])), float(l["nivel"])])
 	_meio = (lado - 1) * 0.5
 	var bytes := ler_mapa(pasta + "/altura.r32", lado * lado * 4)
 	assert(bytes.size() == lado * lado * 4, "altura.r32 com tamanho errado")
@@ -91,9 +81,9 @@ func _carregar() -> void:
 		textura_controle = ImageTexture.create_from_image(
 			Image.create_from_data(lado, lado, false, Image.FORMAT_RGBA8, _controle))
 		var meio_lado := lado / 2
-		var extra := ler_mapa(pasta + "/extra.rgba", meio_lado * meio_lado * 4)
-		var imagem := Image.create_empty(4, 4, false, Image.FORMAT_RGBA8) if extra.is_empty() \
-			else Image.create_from_data(meio_lado, meio_lado, false, Image.FORMAT_RGBA8, extra)
+		_extra = ler_mapa(pasta + "/extra.rgba", meio_lado * meio_lado * 4)
+		var imagem := Image.create_empty(4, 4, false, Image.FORMAT_RGBA8) if _extra.is_empty() \
+			else Image.create_from_data(meio_lado, meio_lado, false, Image.FORMAT_RGBA8, _extra)
 		imagem.generate_mipmaps()
 		textura_extra = ImageTexture.create_from_image(imagem)
 
@@ -145,6 +135,10 @@ func ligar_material(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("lado_metros", lado * celula)
 	m.set_shader_parameter("lado_amostras", float(lado))
 	m.set_shader_parameter("nivel_agua", nivel_agua)
+	if not lagos.is_empty():
+		var r: Rect2 = lagos[0][0]
+		m.set_shader_parameter("lago", Vector4(r.position.x, r.position.y, r.end.x, r.end.y))
+		m.set_shader_parameter("nivel_lago", lagos[0][1])
 
 
 func tamanho() -> float:
@@ -165,9 +159,24 @@ func altura(x: float, z: float) -> float:
 	return lerpf(a, b, fz)
 
 
+## Folhiço, plantas baixas, calçamento e encharcado naquele ponto (0 a 255). Só com janela.
+func cobertura(x: float, z: float) -> Vector4i:
+	var n := lado / 2
+	var i := (clampi(roundi(z / celula * 0.5 + n * 0.5 - 0.5), 0, n - 1) * n + clampi(roundi(x / celula * 0.5 + n * 0.5 - 0.5), 0, n - 1)) * 4
+	return Vector4i(_extra[i], _extra[i + 1], _extra[i + 2], _extra[i + 3]) if i < _extra.size() else Vector4i.ZERO
+
+
 ## Rio e poças grandes ficam onde o chão está abaixo do nível da água.
 func tem_agua(x: float, z: float) -> bool:
-	return altura(x, z) < nivel_agua
+	return altura(x, z) < agua_em(x, z)
+
+
+## Nível da água naquele lugar do mapa.
+func agua_em(x: float, z: float) -> float:
+	for l in lagos:
+		if (l[0] as Rect2).has_point(Vector2(x, z)):
+			return l[1]
+	return nivel_agua
 
 
 func normal(x: float, z: float) -> Vector3:
@@ -176,15 +185,15 @@ func normal(x: float, z: float) -> Vector3:
 		altura(x - d, z) - altura(x + d, z), 2.0 * d, altura(x, z - d) - altura(x, z + d)).normalized()
 
 
-## Preenche a amostra com o piso naquele ponto. `obstaculo`: a roda está numa pedra solta.
-func amostrar(ponto: Vector3, obstaculo: bool, saida: AmostraPiso) -> void:
-	saida.agua = maxf(0.0, nivel_agua - ponto.y)
+## Preenche a amostra com o piso naquele ponto, já com os pneus de quem pisa. `obstaculo`: a roda está numa pedra solta.
+func amostrar(ponto: Vector3, obstaculo: bool, saida: AmostraPiso, ficha: Ficha) -> void:
+	saida.agua = maxf(0.0, agua_em(ponto.x, ponto.z) - ponto.y)
 	if obstaculo:
 		var escorrega: float = lerpf(1.0, _chuva["aderencia_pedra"], molhado)
-		saida.pico = _pedra[0] * escorrega
-		saida.deslizando = _pedra[1] * escorrega
-		saida.rolamento = _pedra[2]
-		saida.rigidez = _pedra[3]
+		saida.pico = ficha.pedra[0] * escorrega
+		saida.deslizando = ficha.pedra[1] * escorrega
+		saida.rolamento = ficha.pedra[2]
+		saida.rigidez = ficha.pedra[3]
 		saida.lama = 0.0
 		saida.profundidade_lama = 0.0
 		saida.asfalto = 0.0
@@ -201,10 +210,10 @@ func amostrar(ponto: Vector3, obstaculo: bool, saida: AmostraPiso) -> void:
 	var grama := _controle[i + 3] / 255.0
 	var terra := maxf(0.0, 1.0 - asfalto - pedra - grama)
 	var soma := asfalto + pedra + grama + terra
-	var pico := (_asfalto[0] * asfalto + _pedra[0] * pedra + _grama[0] * grama + _terra[0] * terra) / soma
-	var desl := (_asfalto[1] * asfalto + _pedra[1] * pedra + _grama[1] * grama + _terra[1] * terra) / soma
-	var rola := (_asfalto[2] * asfalto + _pedra[2] * pedra + _grama[2] * grama + _terra[2] * terra) / soma
-	var rigi := (_asfalto[3] * asfalto + _pedra[3] * pedra + _grama[3] * grama + _terra[3] * terra) / soma
+	var pico := (ficha.asfalto[0] * asfalto + ficha.pedra[0] * pedra + ficha.grama[0] * grama + ficha.terra[0] * terra) / soma
+	var desl := (ficha.asfalto[1] * asfalto + ficha.pedra[1] * pedra + ficha.grama[1] * grama + ficha.terra[1] * terra) / soma
+	var rola := (ficha.asfalto[2] * asfalto + ficha.pedra[2] * pedra + ficha.grama[2] * grama + ficha.terra[2] * terra) / soma
+	var rigi := (ficha.asfalto[3] * asfalto + ficha.pedra[3] * pedra + ficha.grama[3] * grama + ficha.terra[3] * terra) / soma
 	if molhado > 0.0:
 		var solta: float = (_chuva["aderencia_asfalto"] * asfalto + _chuva["aderencia_pedra"] * pedra
 			+ _chuva["aderencia_grama"] * grama + _chuva["aderencia_terra"] * terra) / soma
@@ -213,10 +222,10 @@ func amostrar(ponto: Vector3, obstaculo: bool, saida: AmostraPiso) -> void:
 		lama = minf(1.0, lama * (1.0 + molhado * (_chuva["lama_cresce"] as float)) + molhado * terra / soma * (_chuva["lama_nova"] as float))
 	# Uma camada fina de barro já escorrega como lama; a profundidade só decide o afundamento.
 	var liso := smoothstep(0.03, 0.3, lama)
-	saida.pico = lerpf(pico, _lama[0], liso)
-	saida.deslizando = lerpf(desl, _lama[1], liso)
-	saida.rolamento = lerpf(rola, _lama[2], liso)
-	saida.rigidez = lerpf(rigi, _lama[3], liso)
+	saida.pico = lerpf(pico, ficha.lama[0], liso)
+	saida.deslizando = lerpf(desl, ficha.lama[1], liso)
+	saida.rolamento = lerpf(rola, ficha.lama[2], liso)
+	saida.rigidez = lerpf(rigi, ficha.lama[3], liso)
 	saida.lama = lama
 	saida.profundidade_lama = lama * _profundidade_lama
 	saida.asfalto = asfalto

@@ -20,7 +20,9 @@ from scipy.ndimage import distance_transform_edt  # noqa: E402
 RAIZ = Path(__file__).resolve().parent.parent
 CACHE = Path(__file__).resolve().parent / ".cache/mata"
 ATLAS = 2048
-ESPECIES = ["Canela", "Jacaranda", "Figueira", "Angico", "Embauba", "Palmeira", "Bananeira"]
+ESPECIES = ["Canela", "Jacaranda", "Figueira", "Angico", "Embauba", "Palmeira", "Bananeira", "Eucalipto"]
+# Planta de lavoura: só existe de perto, por isso não tem foto.
+LAVOURA = ["Cafe"]
 # linha do atlas com os quatro galhos fotografados de cada árvore escaneada
 LINHA = {"tree_small_02": 0, "jacaranda_tree": 1, "island_tree_02": 2}
 # x, y, largura, altura no atlas (origem embaixo)
@@ -451,6 +453,57 @@ def bananeira(nivel):
     return mal
 
 
+def aglomerados(centros, alc, rng):
+    """Lista no formato dos cartões das árvores escaneadas, para copas montadas à mão."""
+    saida = []
+    for c in centros:
+        q, _ = np.linalg.qr(rng.normal(0, 1, (3, 3)))
+        saida.append(np.r_[c, q.ravel(), np.full(3, alc) * rng.uniform(0.85, 1.2)])
+    return np.array(saida, "f4")
+
+
+def eucalipto(nivel):
+    """Reto e pelado até dois terços da altura, com a copa rala no alto: é o talhão da serraria."""
+    rng = np.random.default_rng(51)
+    mal, h = Malha(), 19.0
+    t = np.linspace(0, 1, (10, 4)[nivel])
+    pts = [Vector((0.25 * math.sin(k * 2.6), 0.18 * k * k, -0.3 + (h + 0.3) * k)) for k in t]
+    mal.tubo(pts, np.interp(t, (0, 0.04, 0.5, 1), (0.21, 0.165, 0.115, 0.03)), (11, 6)[nivel], 0, 1.0, 0.9)
+    centros = []
+    for i in range(24):
+        k = 0.56 + 0.43 * i / 23
+        p = pts[-1] * k + pts[0] * (1 - k)
+        a, L = i * 2.39996, 2.3 * (1.12 - k) * 2.0 + 0.35
+        e = math.radians(38)
+        d = Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)))
+        fim = p + d * L
+        if nivel == 0 or i % 3 == 0:
+            mal.tubo([p, p + d * L * 0.55 + Vector((0, 0, 0.08)), fim], (0.035, 0.022, 0.01), (5, 3)[nivel], 1, 1.0, 0.7)
+        centros += [np.array(p + d * L * q) + rng.normal(0, 0.18, 3) for q in (0.55, 0.85, 1.05)]
+    centros.append(np.array(pts[-1]))
+    lista = aglomerados(centros, 0.52, rng)
+    if nivel:
+        lista = lista[::2]
+    c = np.array(centros)
+    por_cartoes(mal, lista, 1, ((c.min(0) + c.max(0)) / 2, (c.max(0) - c.min(0)) / 2 + 0.3), rng, (1.0, 1.4)[nivel], (3, 2)[nivel])
+    return mal
+
+
+def cafe(nivel):
+    """Pé de café podado: saia cheia até o chão, da altura do para-choque ao espelho."""
+    rng = np.random.default_rng(61)
+    mal = Malha()
+    mal.tubo([Vector((0, 0, -0.1)), Vector((0.02, 0, 0.9)), Vector((0, 0.03, 1.6))], (0.04, 0.03, 0.012), (6, 3)[nivel], 1, 1.0, 0.6)
+    centros = []
+    for i in range((34, 13)[nivel]):
+        k = (i + 0.5) / (34, 13)[nivel]
+        a, z = i * 2.39996, 0.28 + 1.45 * k
+        r = 0.62 * math.sin(math.pi * min(1, 0.22 + 0.72 * k)) * rng.uniform(0.7, 1.0)
+        centros.append((r * math.cos(a), r * math.sin(a), z))
+    por_cartoes(mal, aglomerados(centros, (0.22, 0.34)[nivel], rng), 0, (np.array((0, 0, 0.95)), np.array((0.8, 0.8, 0.95))), rng, (0.75, 1.0)[nivel], (3, 2)[nivel])
+    return mal
+
+
 def especie(nome, nivel):
     if nome == "Canela":
         return escaneada("tree_small_02", nivel, 0, semente=10)
@@ -461,7 +514,7 @@ def especie(nome, nivel):
     if nome == "Angico":
         # Mesma ossatura, mais alta e estreita, com folha miúda: a emergente que fura o dossel.
         return escaneada("tree_small_02", nivel, 1, (0.92, 0.92, 1.42), semente=40, cheia=1.3)
-    return {"Embauba": embauba, "Palmeira": palmeira, "Bananeira": bananeira}[nome](nivel)
+    return {"Embauba": embauba, "Palmeira": palmeira, "Bananeira": bananeira, "Eucalipto": eucalipto, "Cafe": cafe}[nome](nivel)
 
 
 def montar():
@@ -469,13 +522,13 @@ def montar():
     montar_atlas()
     folha = bpy.data.materials.new("Folha")
     medidas = {}
-    for nome in ESPECIES:
+    for nome in ESPECIES + LAVOURA:
         mats = [bpy.data.materials.new(f"Tronco{nome}"), bpy.data.materials.new("PalmitoVerde" if nome in ("Palmeira", "Bananeira") else "Galho"), folha]
         for nivel in range(2):
             mal = especie(nome, nivel)
             ob = mal.objeto(f"{nome}_{nivel}", mats)
             print("MALHA", nome, nivel, "triângulos", len(ob.data.polygons), "tamanho", [round(x, 1) for x in ob.dimensions])
-            if nivel == 0:
+            if nivel == 0 and nome in ESPECIES:
                 v = np.concatenate(mal.v)
                 medidas[nome] = dict(raio=round(float(np.percentile(np.hypot(v[:, 0], v[:, 1]), 99.5)), 3), altura=round(float(v[:, 2].max()), 3))
     (RAIZ / "assets/modelos/mata.json").write_text(json.dumps(dict(especies=ESPECIES, medidas=medidas)))
@@ -499,7 +552,7 @@ def longe():
         tex[x] = bpy.data.images.load(str(RAIZ / f"assets/texturas/mata_{x}.png"))
         tex[x].alpha_mode = "CHANNEL_PACKED"
     casca = {"Canela": (0.16, 0.12, 0.09), "Jacaranda": (0.11, 0.08, 0.06), "Figueira": (0.24, 0.22, 0.19), "Angico": (0.17, 0.13, 0.10),
-             "Embauba": (0.36, 0.34, 0.29), "Palmeira": (0.25, 0.22, 0.18), "Bananeira": (0.20, 0.22, 0.08)}
+             "Embauba": (0.36, 0.34, 0.29), "Palmeira": (0.25, 0.22, 0.18), "Bananeira": (0.20, 0.22, 0.08), "Eucalipto": (0.42, 0.37, 0.30)}
 
     def mat(modo, folha, nome):
         m = bpy.data.materials.new("m")

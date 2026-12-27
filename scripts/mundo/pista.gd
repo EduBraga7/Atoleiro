@@ -9,6 +9,9 @@ var _pontos: Array = []
 var _perto := -1
 var _ultimo := 0
 var _jornada: Jornada
+var _aguas: Array[ShaderMaterial] = []
+## Onde um cabo pode ser preso no mapa.
+var amarras := Amarras.new()
 
 @onready var terreno: Terreno = $Terreno
 @onready var caminhao: Caminhao = $Caminhao
@@ -31,12 +34,18 @@ func _ready() -> void:
 		($Rasteiras as Rasteiras).criar(terreno)
 		($Rasteiras as Rasteiras).foco = caminhao
 		($Agua as Node3D).position.y = terreno.nivel_agua
-	($Arvores as Arvores).criar(dados["arvores"])
+		_aguas.append(($Agua as MeshInstance3D).material_override as ShaderMaterial)
+		_encher_lagos()
+	var plantas: Array = dados["arvores"]
+	for p: Array in dados.get("cafe", []):
+		plantas.append(p + [Arvores.CAFE])
+	($Arvores as Arvores).criar(plantas)
 	if DisplayServer.get_name() != "headless":
 		($Horizonte as Horizonte).plantar($Arvores as Arvores)
 	($Ancoragens as Ancoragens).criar(dados["ancoras"])
-	Arvores.ligar_guincho(caminhao.guincho, dados["arvores"])
-	caminhao.guincho.adicionar_pontos(($Ancoragens as Ancoragens).pontos, Ancoragens.RAIO, false)
+	Arvores.ligar_guincho(amarras, plantas)
+	amarras.somar(($Ancoragens as Ancoragens).pontos, Ancoragens.RAIO, false)
+	caminhao.guincho.amarras = amarras
 	($Construcoes as Construcoes).criar(dados)
 	if dados.has("construcoes"):
 		var patio := Patio.new()
@@ -65,6 +74,24 @@ func _ready() -> void:
 		add_child(_jornada)
 		_jornada.ligar(terreno, caminhao, clima, camera, hud, mudar_hora)
 		pausa.ligar(_jornada)
+
+
+## Represa: outra altura de água, parada e mais limpa que a do rio.
+func _encher_lagos() -> void:
+	for l in terreno.lagos:
+		var r: Rect2 = l[0]
+		var no := ($Agua as MeshInstance3D).duplicate() as MeshInstance3D
+		var plano := PlaneMesh.new()
+		plano.size = r.size
+		no.mesh = plano
+		no.position = Vector3(r.get_center().x, l[1], r.get_center().y)
+		var agua := no.material_override.duplicate() as ShaderMaterial
+		agua.set_shader_parameter("corrente", Vector2(0.09, 0.05))
+		agua.set_shader_parameter("cor_rasa", Color(0.25, 0.25, 0.15))
+		agua.set_shader_parameter("cor_funda", Color(0.05, 0.085, 0.075))
+		no.material_override = agua
+		add_child(no)
+		_aguas.append(agua)
 
 
 func ajustar_qualidade() -> void:
@@ -156,10 +183,10 @@ func _process(_dt: float) -> void:
 			_perto = i
 			_ultimo = i
 			hud.anunciar(p["nome"], p["dica"])
-	var agua := ($Agua as MeshInstance3D).material_override as ShaderMaterial
-	agua.set_shader_parameter("caminhao", pos)
-	agua.set_shader_parameter("agito",
-		clampf(caminhao.profundidade_agua * 2.0, 0.0, 1.0) * clampf(absf(caminhao.velocidade) / 3.0, 0.1, 1.0))
+	var agito := clampf(caminhao.profundidade_agua * 2.0, 0.0, 1.0) * clampf(absf(caminhao.velocidade) / 3.0, 0.1, 1.0)
+	for agua in _aguas:
+		agua.set_shader_parameter("caminhao", pos)
+		agua.set_shader_parameter("agito", agito)
 
 
 func _aplicar_hora() -> void:

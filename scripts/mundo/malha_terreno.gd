@@ -9,16 +9,15 @@ const CELULAS := 224
 const NIVEIS := 5
 const CELULA_FINA := 0.125
 const PASSO := 4.0
-## Anel extra para mapa grande: anda num passo próprio, com o furo menor que o anel de dentro.
-## O shader rebaixa a sobra, então a emenda (a mais de 200 m) não aparece.
-const NIVEL_LONGE := 5
-const PASSO_LONGE := 8.0
+## Anéis extras para mapa grande: cada um anda no próprio passo (duas células dele), com o furo
+## menor que o anel de dentro. O shader rebaixa a sobra, então a emenda (a mais de 200 m) não aparece.
+const LONGES: Array[int] = [5, 6, 7]
 const MAPA_GRANDE := 300.0
 
 var foco: Node3D
 
 var _material: ShaderMaterial
-var _longe: Node3D
+var _longe: Array[Node3D] = []
 
 
 func preparar(material: ShaderMaterial, metros: float) -> void:
@@ -28,10 +27,12 @@ func preparar(material: ShaderMaterial, metros: float) -> void:
 		# Os anéis distantes não projetam sombra útil e custariam caro nas cascatas.
 		_por_anel(self, nivel, nivel < 4)
 	if metros > MAPA_GRANDE:
-		_longe = Node3D.new()
-		_longe.top_level = true
-		add_child(_longe)
-		_por_anel(_longe, NIVEL_LONGE, false)
+		for nivel in LONGES:
+			var no := Node3D.new()
+			no.top_level = true
+			add_child(no)
+			_por_anel(no, nivel, false)
+			_longe.append(no)
 
 
 func _por_anel(pai: Node3D, nivel: int, sombra: bool) -> void:
@@ -42,7 +43,7 @@ func _por_anel(pai: Node3D, nivel: int, sombra: bool) -> void:
 		# A altura vem do shader: a caixa de corte precisa cobrir o relevo todo.
 		var caixa := no.mesh.get_aabb()
 		caixa.position.y = -6.0
-		caixa.size.y = 80.0
+		caixa.size.y = 260.0
 		no.custom_aabb = caixa
 		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if sombra \
 			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -58,8 +59,9 @@ func _process(_dt: float) -> void:
 		if camera != null:
 			alvo = camera.global_position
 	global_position = Vector3(floorf(alvo.x / PASSO) * PASSO, 0.0, floorf(alvo.z / PASSO) * PASSO)
-	if _longe != null:
-		_longe.global_position = Vector3(floorf(alvo.x / PASSO_LONGE) * PASSO_LONGE, 0.0, floorf(alvo.z / PASSO_LONGE) * PASSO_LONGE)
+	for i in _longe.size():
+		var passo := CELULA_FINA * pow(2.0, LONGES[i] + 1)
+		_longe[i].global_position = Vector3(floorf(alvo.x / passo) * passo, 0.0, floorf(alvo.z / passo) * passo)
 	_material.set_shader_parameter("centro", Vector2(alvo.x, alvo.z))
 
 
@@ -69,7 +71,7 @@ func _criar_quadrante(nivel: int, quadrante: int) -> ArrayMesh:
 	var x0 := -meio if quadrante % 2 == 0 else 0
 	var z0 := -meio if quadrante < 2 else 0
 	var furo := CELULAS / 4 if nivel > 0 else 0
-	if nivel == NIVEL_LONGE:
+	if nivel >= LONGES[0]:
 		furo -= 4
 	var verts := PackedVector3Array()
 	var uvs := PackedVector2Array()

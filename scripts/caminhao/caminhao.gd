@@ -9,12 +9,27 @@ signal avisou(texto: String)
 signal pediu_resgate
 ## Trocou de veículo e já está com as peças do novo.
 signal montou
+## Mudou de pneu.
+signal calcou
+## Parou de simular (true) ou voltou.
+signal dormiu(sim: bool)
 
 const GRUPO := &"caminhao"
+const CAMADA := 4
 const DENSIDADE_AGUA := 1000.0
+## Largado e parado por este tempo (s), sai da conta da física.
+const SONO := 2.5
 
 ## Falso nos testes e na câmera do menu: os comandos vêm de fora.
 @export var jogador := true
+## Números deste veículo. Sem uma própria, usa a do veículo dirigido.
+var ficha: Ficha
+## Cor no lugar da de fábrica ("" = de fábrica).
+var pintura := ""
+var melhorias: Array = []:
+	set(v):
+		melhorias = v
+		calcou.emit()
 
 # Comandos (0 a 1; volante de -1 esquerda a 1 direita).
 var cmd_acelerar := 0.0
@@ -48,7 +63,36 @@ var _arrasto_ar := 0.0
 var _agua := {}
 var _altura_admissao := 1.2
 var _entre_eixos := 4.0
+## Meio dos eixos que não esterçam (z) e quantas rodas esterçam.
+var _tras := 2.0
+var _frentes := 2
 var _enterrado := 0.0
+var _parado_ha := 0.0
+
+## Mecânica: 0 inteira, 1 quebrada. Tira torque e, no fim, o motor não pega.
+var avaria := 0.0:
+	set(v):
+		avaria = clampf(v, 0.0, 1.0)
+		transmissao.saude = 0.0 if avaria >= 1.0 else 1.0 - avaria * _perda
+## A mecânica quebra com pancada (só na carreira).
+var desgasta := false
+var _perda := 0.0
+var _aguenta := INF
+var _quebra := 0.0
+var _vel_antes := Vector3.ZERO
+var _tem_antes := false
+
+## Guincho de outro veículo preso neste. O motorista de cá ajuda a sair.
+var rebocador: Guincho
+## Freio automático liberado (sendo rebocado).
+var solto := false
+## Pode dormir quando para (os veículos largados no mapa).
+var descansa := false
+var dormindo := false
+## Sapata cravada no chão: segura o veículo enquanto ele puxa outro.
+var ancorado := false
+var _sapata := {}
+var _ancora := Vector3.ZERO
 
 @onready var guincho: Guincho = $Guincho
 @onready var carroceria: Carroceria = $Carroceria
@@ -56,6 +100,9 @@ var _enterrado := 0.0
 
 func _enter_tree() -> void:
 	add_to_group(GRUPO)
+	# Antes do _ready dos filhos, que já perguntam pela ficha.
+	if ficha == null:
+		ficha = Config.atual
 
 
 func _ready() -> void:
@@ -66,8 +113,9 @@ func _ready() -> void:
 	linear_damp = 0.0
 	angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
 	angular_damp = 0.0
-	collision_layer = 4
-	collision_mask = Terreno.CAMADA_CHAO | Terreno.CAMADA_OBSTACULO | VolumeCarga.CAMADA
+	collision_layer = CAMADA
+	collision_mask = Terreno.CAMADA_CHAO | Terreno.CAMADA_OBSTACULO | VolumeCarga.CAMADA | CAMADA
+	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
 	# O mais recente do grupo: numa troca de cena o antigo ainda pode estar na árvore.
 	for no in get_tree().get_nodes_in_group(Terreno.GRUPO):
 		if not no.is_queued_for_deletion():
@@ -78,8 +126,8 @@ func _ready() -> void:
 	carroceria.mudou.connect(_pesar)
 	transmissao.avisou.connect(func(t: String) -> void: avisou.emit(t))
 	_montar()
-	Config.vestiu.connect(_montar)
-	Config.recarregada.connect(_configurar)
+	ficha.vestiu.connect(_montar)
+	ficha.recarregada.connect(_configurar)
 	transmissao.encher_tanque()
 
 
@@ -91,21 +139,25 @@ func _montar() -> void:
 		no.queue_free()
 	rodas.clear()
 	_formas.clear()
-	for eixo: Array in Config.ficha("eixos"):
+	# Terceiro número do eixo: 1 se ele esterça. Sem ele, só o primeiro.
+	for eixo: Array in ficha.medida("eixos"):
+		var vira: bool = eixo[2] > 0 if eixo.size() > 2 else rodas.is_empty()
 		for lado: float in [-1.0, 1.0]:
 			var r := Roda.new()
-			r.dianteira = rodas.size() < 2
+			r.dianteira = vira
 			r.esquerda = lado < 0.0
 			r.position = Vector3(lado * float(eixo[1]), 0.0, eixo[0])
 			add_child(r)
 			rodas.append(r)
 	_freios.resize(rodas.size())
 	_freios.fill(0.0)
-	var tras := 0.0
-	for i in range(2, rodas.size()):
-		tras += rodas[i].position.z / (rodas.size() - 2)
-	_entre_eixos = absf(tras - rodas[0].position.z)
-	for c: Array in Config.ficha("colisoes"):
+	_tras = 0.0
+	_frentes = rodas.reduce(func(n: int, r: Roda) -> int: return n + (1 if r.dianteira else 0), 0)
+	for i in range(_frentes, rodas.size()):
+		_tras += rodas[i].position.z / (rodas.size() - _frentes)
+	_entre_eixos = absf(_tras - rodas[0].position.z)
+	transmissao.frentes = _frentes
+	for c: Array in ficha.medida("colisoes"):
 		var caixa := BoxShape3D.new()
 		caixa.size = Vector3(c[3], c[4], c[5])
 		var forma := CollisionShape3D.new()
@@ -124,27 +176,32 @@ func _montar() -> void:
 
 func _configurar() -> void:
 	_pesar()
-	_arrasto_ar = Config.numero("chassi", "arrasto_ar")
-	_barra_d = Config.numero("suspensao", "barra_dianteira")
-	_barra_t = Config.numero("suspensao", "barra_traseira")
-	_altura_admissao = Config.numero("motor", "altura_admissao")
+	_arrasto_ar = ficha.numero("chassi", "arrasto_ar")
+	_barra_d = ficha.numero("suspensao", "barra_dianteira")
+	_barra_t = ficha.numero("suspensao", "barra_traseira")
+	_altura_admissao = ficha.numero("motor", "altura_admissao")
 	for chave in Config.chaves("direcao"):
-		_d[chave] = Config.numero("direcao", chave)
+		_d[chave] = ficha.numero("direcao", chave)
 	for chave in Config.chaves("freio"):
-		_f[chave] = Config.numero("freio", chave)
+		_f[chave] = ficha.numero("freio", chave)
 	for chave in Config.chaves("agua"):
-		_agua[chave] = Config.numero("agua", chave)
+		_agua[chave] = ficha.numero("agua", chave)
 	for r in rodas:
-		r.configurar(get_rid())
-	transmissao.configurar()
+		r.configurar(get_rid(), ficha)
+	transmissao.configurar(ficha)
+	_perda = ficha.numero("mecanica", "perda")
+	_aguenta = ficha.numero("mecanica", "tranco_min")
+	_quebra = ficha.numero("mecanica", "por_tranco")
+	for chave in Config.chaves("sapata"):
+		_sapata[chave] = ficha.numero("sapata", chave)
 
 
 ## Massa, centro de gravidade e inércia do caminhão com a carga amarrada.
 func _pesar() -> void:
-	var soma := carroceria.somar(Config.numero("chassi", "massa"),
-		Vector3(0, Config.numero("chassi", "cg_altura"), Config.numero("chassi", "cg_z")),
-		Vector3(Config.numero("chassi", "inercia_arfagem"), Config.numero("chassi", "inercia_guinada"),
-			Config.numero("chassi", "inercia_rolagem")))
+	var soma := carroceria.somar(ficha.numero("chassi", "massa"),
+		Vector3(0, ficha.numero("chassi", "cg_altura"), ficha.numero("chassi", "cg_z")),
+		Vector3(ficha.numero("chassi", "inercia_arfagem"), ficha.numero("chassi", "inercia_guinada"),
+			ficha.numero("chassi", "inercia_rolagem")))
 	mass = soma[0]
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = soma[1]
@@ -183,6 +240,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 		carroceria.acionar()
 	elif evento.is_action_pressed("cintas"):
 		carroceria.apertar()
+	elif evento.is_action_pressed("ancorar"):
+		alternar_sapata()
 
 
 func _trocar_manual(passo: int) -> void:
@@ -205,6 +264,8 @@ func _physics_process(dt: float) -> void:
 		if Controles.usando_controle and guincho.preso and Input.is_action_pressed("farol"):
 			guincho.comando = -1.0
 	velocidade = estado.linear_velocity.dot(-estado.transform.basis.z)
+	if rebocador != null and not jogador:
+		_ser_puxado()
 
 	_virar(dt)
 	var pedal := _pedais(dt)
@@ -212,7 +273,7 @@ func _physics_process(dt: float) -> void:
 	for r in rodas:
 		r.medir(estado, _terreno, dt)
 	for i in range(0, rodas.size(), 2):
-		_barra(rodas[i], rodas[i + 1], _barra_d if i == 0 else _barra_t)
+		_barra(rodas[i], rodas[i + 1], _barra_d if rodas[i].dianteira else _barra_t)
 	for r in rodas:
 		r.preparar_pneu(dt)
 	transmissao.potencia_extra = guincho.potencia()
@@ -221,13 +282,130 @@ func _physics_process(dt: float) -> void:
 	for r in rodas:
 		r.aplicar(estado, Transmissao.SUBPASSOS, dt, mass)
 
-	guincho.aplicar(estado, transmissao.combustivel > 0.0 and not transmissao.afogado, dt)
+	guincho.aplicar(estado, transmissao.vivo(), dt)
+	if ancorado:
+		_segurar_na_sapata(estado)
 	carroceria.acompanhar(estado, dt)
 	_forcas_da_agua(estado)
 	var v := estado.linear_velocity
 	estado.apply_central_force(-v * v.length() * _arrasto_ar)
+	_sentir_tranco(v)
 	_sujar(dt)
 	_salvar_do_chao(dt)
+	_cochilar(dt)
+
+
+## Pancada seca estraga a mecânica: compara a velocidade de um passo para o outro.
+func _sentir_tranco(v: Vector3) -> void:
+	var tranco := (v - _vel_antes).length()
+	_vel_antes = v
+	if desgasta and _tem_antes and tranco > _aguenta:
+		var antes := avaria
+		avaria = minf(0.95, avaria + (tranco - _aguenta) * _quebra)
+		if int(avaria * 4.0) > int(antes * 4.0):
+			avisou.emit("Mecânica avariada: %d%%" % roundi(avaria * 100.0))
+	_tem_antes = true
+
+
+## Veículo que ninguém dirige dorme quando para. Quem mexer nele chama acordar().
+func _cochilar(dt: float) -> void:
+	if not descansa or jogador or rebocador != null or guincho.preso or velocidade_total() > 0.12:
+		_parado_ha = 0.0
+		return
+	_parado_ha += dt
+	if _parado_ha > SONO and carroceria.assentada():
+		dormir()
+
+
+func velocidade_total() -> float:
+	return linear_velocity.length() + angular_velocity.length()
+
+
+func dormir() -> void:
+	if dormindo:
+		return
+	dormindo = true
+	cmd_acelerar = 0.0
+	cmd_frear = 0.0
+	freando = false
+	velocidade = 0.0
+	freeze = true
+	set_physics_process(false)
+	dormiu.emit(true)
+
+
+func acordar() -> void:
+	_parado_ha = 0.0
+	_tem_antes = false
+	if not dormindo:
+		return
+	dormindo = false
+	freeze = false
+	set_physics_process(true)
+	dormiu.emit(false)
+
+
+## Quem está no volante do atolado: solta o freio, aponta as rodas para o cabo e ajuda com o motor.
+func _ser_puxado() -> void:
+	var ate := global_transform.affine_inverse() * rebocador.saida_no_mundo()
+	var de_frente := rebocador.preso_na_frente
+	var sentido := 1.0 if de_frente else -1.0
+	var torto := atan2(ate.x, -ate.z) if de_frente else atan2(ate.x, ate.z)
+	var esticado := rebocador.tensao > rebocador.forca_max() * 0.04
+	cmd_freio_mao = false
+	cmd_volante = clampf(torto * 2.2, -1.0, 1.0) if absf(torto) < 1.3 else 0.0
+	cmd_acelerar = 0.0
+	cmd_frear = 0.0
+	solto = esticado
+	if not esticado:
+		# Cabo bambo: freia de leve para não bater em quem puxa.
+		if absf(velocidade) > 0.6:
+			if velocidade > 0.0:
+				cmd_frear = 0.3
+			else:
+				cmd_acelerar = 0.3
+		return
+	if transmissao.vivo() and absf(velocidade) < 1.6:
+		transmissao.quatro_por_quatro = transmissao.tem_dianteira
+		transmissao.bloqueio = true
+		transmissao.reduzida = true
+		if sentido > 0.0:
+			cmd_acelerar = 0.55
+		elif velocidade < 0.7:
+			cmd_frear = 0.55
+
+
+func alternar_sapata() -> void:
+	if (_sapata["forca"] as float) <= 0.0:
+		avisou.emit("Este veículo não tem sapata de ancoragem")
+	elif ancorado:
+		ancorado = false
+		avisou.emit("Sapata recolhida")
+	elif absf(velocidade_kmh()) > 1.5 or global_basis.y.y < 0.8:
+		avisou.emit("Pare no plano para cravar a sapata")
+	else:
+		ancorado = true
+		_ancora = global_position
+		avisou.emit("Sapata cravada")
+
+
+func forca_sapata() -> float:
+	return _sapata["forca"]
+
+
+## Mola no plano entre o veículo e o ponto cravado. Passou da força, a sapata ara o chão junto.
+func _segurar_na_sapata(estado: PhysicsDirectBodyState3D) -> void:
+	var falta := _ancora - estado.transform.origin
+	falta.y = 0.0
+	var teto: float = _sapata["forca"]
+	var rigidez: float = _sapata["rigidez"]
+	if falta.length() > teto / rigidez:
+		falta = falta.normalized() * teto / rigidez
+		_ancora = estado.transform.origin + falta
+	var v := estado.linear_velocity
+	v.y = 0.0
+	estado.apply_force((falta * rigidez - v * (_sapata["amortecimento"] as float)).limit_length(teto * 1.2),
+		estado.transform.basis * Vector3(0.0, 0.15, 0.0))
 
 
 ## Se uma pancada empurrar o caminhão para baixo do terreno, as rodas não acham mais o chão
@@ -252,14 +430,14 @@ func _virar(dt: float) -> void:
 	var taxa: float = _d["velocidade_retorno"] if voltando else _d["velocidade_giro"]
 	taxa *= 1.0 - enterrada * _d["peso_na_lama"]
 	angulo_volante = move_toward(angulo_volante, alvo, deg_to_rad(taxa) * dt)
-	# Ackermann: a roda de dentro vira mais, senão as duas brigam na curva fechada.
+	# Ackermann: cada roda aponta para o mesmo centro da curva, na linha dos eixos que não viram.
 	if absf(angulo_volante) < 0.001:
-		rodas[0].angulo = angulo_volante
-		rodas[1].angulo = angulo_volante
+		for i in _frentes:
+			rodas[i].angulo = angulo_volante
 		return
 	var raio_curva := _entre_eixos / tan(angulo_volante)
-	for i in 2:
-		rodas[i].angulo = atan(_entre_eixos / (raio_curva + rodas[i].position.x))
+	for i in _frentes:
+		rodas[i].angulo = atan((_tras - rodas[i].position.z) / (raio_curva + rodas[i].position.x))
 
 
 ## Traduz os comandos em pedal do motor e freios. No automático, S freia e depois dá ré.
@@ -280,9 +458,9 @@ func _pedais(dt: float) -> float:
 	elif transmissao.marcha == 0:
 		pedal = cmd_acelerar
 	# Sem comando, segura sozinho quando está quase parado ou voltando para trás na ladeira.
-	var solto := cmd_acelerar < 0.05 and cmd_frear < 0.05 and not guincho.puxando()
-	_estacionado = _estacionado and solto
-	var segurar := solto and (_estacionado or absf(velocidade) < 0.4 or velocidade * _sentido < 0.0)
+	var largado := cmd_acelerar < 0.05 and cmd_frear < 0.05 and not guincho.puxando() and not solto
+	_estacionado = _estacionado and largado
+	var segurar := largado and (_estacionado or absf(velocidade) < 0.4 or velocidade * _sentido < 0.0)
 	freando = freio > 0.05
 	_pressao_freio = move_toward(_pressao_freio, freio, dt / _f["tempo_resposta"])
 	var frente: float = _pressao_freio * _f["torque_dianteiro"]
@@ -291,10 +469,8 @@ func _pedais(dt: float) -> float:
 		tras += _f["torque_estacionamento"]
 		if segurar:
 			frente += _f["torque_dianteiro"]
-	_freios[0] = frente
-	_freios[1] = frente
-	for i in range(2, _freios.size()):
-		_freios[i] = tras
+	for i in _freios.size():
+		_freios[i] = frente if i < _frentes else tras
 	return pedal
 
 
@@ -314,7 +490,7 @@ func _forcas_da_agua(estado: PhysicsDirectBodyState3D) -> void:
 	var centro := t * estado.center_of_mass_local
 	for r in rodas:
 		var p := t * Vector3(r.position.x, 0.0, r.position.z)
-		var fundo := _terreno.nivel_agua - p.y
+		var fundo := _terreno.agua_em(p.x, p.z) - p.y
 		if fundo <= 0.0 or not _terreno.tem_agua(p.x, p.z):
 			continue
 		profundidade_agua = maxf(profundidade_agua, fundo)
@@ -346,6 +522,7 @@ func _sujar(dt: float) -> void:
 
 ## Coloca o caminhão parado em outro lugar.
 func reposicionar(destino: Transform3D) -> void:
+	acordar()
 	var estado := PhysicsServer3D.body_get_direct_state(get_rid())
 	estado.transform = destino
 	estado.linear_velocity = Vector3.ZERO
@@ -353,6 +530,10 @@ func reposicionar(destino: Transform3D) -> void:
 	global_transform = destino
 	transmissao.zerar()
 	guincho.soltar()
+	if rebocador != null:
+		rebocador.soltar()
+	ancorado = false
+	_tem_antes = false
 	carroceria.zerar_tranco()
 	angulo_volante = 0.0
 	_sentido = 1
@@ -374,4 +555,4 @@ func desvirar() -> void:
 	# Acompanha a encosta: de pé "a prumo" num barranco ele tombaria de novo.
 	var cima := _terreno.normal(p.x, p.z).lerp(Vector3.UP, 0.3).normalized()
 	reposicionar(Transform3D(Basis.looking_at(frente.normalized(), cima), p))
-	avisou.emit("Caminhão desvirado")
+	avisou.emit("Veículo desvirado")

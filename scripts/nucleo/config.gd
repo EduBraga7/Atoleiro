@@ -1,38 +1,44 @@
 extends Node
-## Números da física. Lê config/fisica.cfg, põe por cima o arquivo do veículo em uso
-## (config/veiculos/) e as melhorias, e avisa quem usa quando algo muda. Autoload "Config".
+## Números da física: config/fisica.cfg e, por cima, o arquivo de cada veículo (config/veiculos/).
+## `atual` é a ficha do veículo que o jogador dirige; as funções sem veículo falam dela. Autoload "Config".
 
+## Os arquivos mudaram (F5 ou painel de debug).
 signal recarregada
-## Trocou de veículo: quem tem peça montada (Caminhao) monta de novo.
+## O jogador passou a dirigir outro veículo.
 signal vestiu
 
 const CAMINHO := "res://config/fisica.cfg"
 const VEICULOS := "res://config/veiculos/"
 const PADRAO := "tropeiro"
 
+var atual: Ficha
 ## Veículo em uso.
-var veiculo := PADRAO
+var veiculo: String:
+	get:
+		return atual.id
 
 var _dados := ConfigFile.new()
-var _do_veiculo := ConfigFile.new()
-## Melhorias: "secao/chave" -> fator. Ficam por cima dos arquivos, nunca dentro deles.
-var _fatores := {}
-## Fichas já lidas de outros veículos (preço, nome, medidas).
 var _fichas := {}
+var _ordem: Array[String] = []
 
 
 func _enter_tree() -> void:
 	recarregar()
+	atual = Ficha.new(PADRAO)
 
 
 func recarregar() -> bool:
 	var novo := _abrir(CAMINHO)
-	var proprio := _abrir(caminho_de(veiculo))
-	if novo == null or proprio == null:
+	var fichas := {}
+	for nome in DirAccess.get_files_at(VEICULOS):
+		if nome.ends_with(".cfg"):
+			fichas[nome.trim_suffix(".cfg")] = _abrir(VEICULOS + nome)
+	if novo == null or fichas.values().has(null):
 		return false
 	_dados = novo
-	_do_veiculo = proprio
-	_fichas.clear()
+	_fichas = fichas
+	_ordem.assign(fichas.keys())
+	_ordem.sort_custom(func(a: String, b: String) -> bool: return int(ficha("ordem", a)) < int(ficha("ordem", b)))
 	recarregada.emit()
 	return true
 
@@ -50,37 +56,29 @@ static func caminho_de(id: String) -> String:
 	return "%s%s.cfg" % [VEICULOS, id]
 
 
-## Passa a usar outro veículo, com as melhorias dele.
+## O veículo dirigido vira outro, com as melhorias dele.
 func vestir(id: String, fatores := {}) -> void:
-	var proprio := _abrir(caminho_de(id))
-	if proprio == null:
-		return
-	var trocou := id != veiculo
-	veiculo = id
-	_do_veiculo = proprio
-	_fatores = fatores
+	var trocou := id != atual.id
+	atual.vestir(id, fatores)
 	if trocou:
 		vestiu.emit()
-	recarregada.emit()
+
+
+## O jogador passou para outro Caminhao do mundo.
+func assumir(ficha_dele: Ficha) -> void:
+	if atual != ficha_dele:
+		atual = ficha_dele
+		vestiu.emit()
 
 
 ## Todos os veículos, na ordem da oficina.
 func veiculos() -> Array[String]:
-	var ids: Array[String] = []
-	for nome in DirAccess.get_files_at(VEICULOS):
-		if nome.ends_with(".cfg"):
-			ids.append(nome.trim_suffix(".cfg"))
-	ids.sort_custom(func(a: String, b: String) -> bool: return int(ficha("ordem", a)) < int(ficha("ordem", b)))
-	return ids
+	return _ordem.duplicate()
 
 
 ## Dado da seção [veiculo] do arquivo: nome, preço, medidas do modelo.
 func ficha(chave: String, id := "") -> Variant:
-	if id == "" or id == veiculo:
-		return _do_veiculo.get_value("veiculo", chave)
-	if not _fichas.has(id):
-		_fichas[id] = _abrir(caminho_de(id))
-	return (_fichas[id] as ConfigFile).get_value("veiculo", chave)
+	return (_fichas[id if id != "" else atual.id] as ConfigFile).get_value("veiculo", chave)
 
 
 func ponto(chave: String, id := "") -> Vector3:
@@ -97,7 +95,7 @@ func chaves(secao: String) -> PackedStringArray:
 
 ## Valor em uso: o do arquivo vezes as melhorias compradas.
 func numero(secao: String, chave: String) -> float:
-	return base(secao, chave) * float(_fatores.get(secao + "/" + chave, 1.0))
+	return atual.numero(secao, chave)
 
 
 ## Valor dos arquivos, sem melhorias (é o que o painel de debug mostra e grava).
@@ -105,30 +103,23 @@ func base(secao: String, chave: String) -> float:
 	return float(valor(secao, chave))
 
 
-## Um valor de outro veículo, sem trocar para ele (as telas comparam).
+## Um valor de outro veículo, sem melhorias.
 func de_outro(id: String, secao: String, chave: String) -> float:
-	if id == veiculo:
-		return base(secao, chave)
-	ficha("nome", id)
-	return float((_fichas[id] as ConfigFile).get_value(secao, chave, _dados.get_value(secao, chave)))
+	return float(valor(secao, chave, id))
 
 
 func multiplicar(fatores: Dictionary) -> void:
-	_fatores = fatores
-	recarregada.emit()
+	atual.vestir(atual.id, fatores)
 
 
-func lista(secao: String, chave: String) -> PackedFloat32Array:
-	return PackedFloat32Array(valor(secao, chave))
-
-
-func valor(secao: String, chave: String) -> Variant:
-	return _onde(secao, chave).get_value(secao, chave)
+func valor(secao: String, chave: String, id := "") -> Variant:
+	return _onde(secao, chave, id).get_value(secao, chave)
 
 
 ## O arquivo que manda nesse valor: o do veículo, se ele trocar; senão o geral.
-func _onde(secao: String, chave: String) -> ConfigFile:
-	return _do_veiculo if _do_veiculo.has_section_key(secao, chave) else _dados
+func _onde(secao: String, chave: String, id := "") -> ConfigFile:
+	var proprio: ConfigFile = _fichas[id if id != "" else atual.id]
+	return proprio if proprio.has_section_key(secao, chave) else _dados
 
 
 ## Muda em memória, sem gravar.
@@ -139,7 +130,7 @@ func definir(secao: String, chave: String, novo_valor: float) -> void:
 
 ## Grava os números atuais, cada um no arquivo de onde veio.
 func gravar() -> bool:
-	return _regravar(CAMINHO, _dados) and _regravar(caminho_de(veiculo), _do_veiculo)
+	return _regravar(CAMINHO, _dados) and _regravar(caminho_de(veiculo), _fichas[veiculo])
 
 
 ## Troca só o valor de cada linha, para não perder os comentários (ConfigFile.save() apagaria todos).

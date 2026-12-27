@@ -28,7 +28,8 @@ const MATERIAIS := {
 ## Cal, azul-claro, amarelo, rosa, verde-água e ocre: as cores de casa do interior.
 const PAREDES: Array[Color] = [Color(0.88, 0.86, 0.80), Color(0.56, 0.70, 0.75), Color(0.86, 0.72, 0.42),
 	Color(0.80, 0.56, 0.48), Color(0.62, 0.74, 0.60), Color(0.90, 0.87, 0.78), Color(0.78, 0.60, 0.38)]
-const CAIADAS := ["capela", "posto", "galpao", "venda", "vereda", "oficina", "bomba"]
+const CAIADAS := ["capela", "posto", "galpao", "venda", "vereda", "oficina", "bomba", "matriz", "coreto", "casarao", "estacao", "torre_radio",
+	"vertedouro", "olaria", "tapera", "barreira"]
 const TINTA_ESCURA := Color(0.10, 0.05, 0.03)
 const TINTA_AZUL := Color(0.06, 0.16, 0.30)
 const TINTA_CLARA := Color(0.90, 0.86, 0.74)
@@ -44,21 +45,38 @@ const LETREIROS := {
 	"bomba": [["DIESEL  %s", Vector3(0, 2.42, -1.16), 0.0030, TINTA_AZUL]],
 	"oficina": [["OFICINA DO NIVALDO", Vector3(2.75, 4.88, -4.77), 0.0085, TINTA_CLARA],
 		["MECÂNICA · SOLDA · PNEU", Vector3(-5.5, 4.88, -4.77), 0.0032, TINTA_CLARA], ["BORRACHARIA", Vector3(9.6, 3.35, -8.65), 0.0034, TINTA_ESCURA]],
+	"serraria": [["SERRARIA DO TONHO", Vector3(0, 4.15, -6.03), 0.0092, TINTA_CLARA]],
+	"estacao": [["JACU", Vector3(0, 4.72, -0.72), 0.0090, TINTA_AZUL]],
+	"cavalete": [["PONTE CAÍDA", Vector3(0, 1.52, -0.20), 0.0032, TINTA_ESCURA]],
+}
+## O mesmo prédio em outro lugar tem outro dono: lugar do mapa -> tipo -> frase do primeiro letreiro.
+const LETREIRO_DO_LUGAR := {
+	"cidade": {"galpao": "ARMAZÉM SÃO BENTO", "venda": "EMPÓRIO CENTRAL"},
+	"igreja": {"venda": "EMPÓRIO CENTRAL"},
+	"hospital": {"posto": "HOSPITAL SÃO BENTO", "venda": "EMPÓRIO CENTRAL"},
+	"oficina_cidade": {"oficina": "OFICINA DA PRAÇA"},
+	"oficina_serraria": {"oficina": "BARRACÃO DE SOLDA"},
+	"tulha": {"galpao": "FAZENDA BOA VISTA"},
+	"curral": {"galpao": "FAZENDA BOA VISTA"},
+	"porto": {"venda": "PEIXE E GELO"},
+	"pier": {"venda": "PEIXE E GELO"},
 }
 const SOMBRA_ATE := 150.0
+## Até onde cada tamanho de construção é desenhado (m): placa some antes de casa, torre se vê de longe.
+const VER_PEQUENO := 260.0
+const VER_MEDIO := 700.0
 
 var luzes: Array[Light3D] = []
 
-var _corpo: StaticBody3D
+var _lugares: Dictionary = {}
+## Peças que só existem antes ou depois de uma obra: {nos: Array[Node3D], corpo, ate, desde}
+var _de_obra: Array[Dictionary] = []
 
 
 func criar(dados: Dictionary) -> void:
 	if not dados.has("construcoes"):
 		return
-	_corpo = StaticBody3D.new()
-	_corpo.collision_layer = Terreno.CAMADA_OBSTACULO
-	_corpo.collision_mask = 0
-	add_child(_corpo)
+	_lugares = dados.get("lugares", {})
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DADOS))
 	var com_visual := DisplayServer.get_name() != "headless"
 	var malhas := _carregar() if com_visual else {}
@@ -70,22 +88,51 @@ func criar(dados: Dictionary) -> void:
 	for c: Dictionary in dados["construcoes"] + postes:
 		var tipo: String = c["tipo"]
 		var t := Transform3D(Basis(Vector3.UP, deg_to_rad(c["rumo"])), Vector3(c["x"], c["y"], c["z"]))
-		_colidir(info[tipo]["caixas"], t)
+		var corpo := _colidir(info[tipo]["caixas"], t)
+		var antes := get_child_count()
 		if com_visual:
 			_desenhar(malhas[tipo], tipo, t, i, info[tipo]["luzes"], c)
+		if c.has("ate") or c.has("desde"):
+			var nos: Array[Node3D] = []
+			for k in range(antes, get_child_count()):
+				nos.append(get_child(k) as Node3D)
+			_de_obra.append({"nos": nos, "corpo": corpo, "ate": c.get("ate", ""), "desde": c.get("desde", "")})
 		i += 1
+	mostrar_obras([])
 	if com_visual:
 		_cercar(dados["cercas"], malhas["mourao"])
 		_fiar(dados["postes"])
 
 
-func _colidir(caixas: Array, t: Transform3D) -> void:
+## Ponte consertada, barreira removida: troca o que se vê e o que se bate conforme as obras prontas.
+func mostrar_obras(prontas: Array) -> void:
+	for d in _de_obra:
+		var existe: bool = (d["ate"] == "" or not prontas.has(d["ate"])) and (d["desde"] == "" or prontas.has(d["desde"]))
+		(d["corpo"] as StaticBody3D).collision_layer = Terreno.CAMADA_OBSTACULO if existe else 0
+		for no: Node3D in d["nos"]:
+			if no is Light3D:
+				if existe:
+					no.remove_meta("apagada")
+				else:
+					no.set_meta("apagada", true)
+				no.visible = no.visible and existe
+			else:
+				no.visible = existe
+
+
+func _colidir(caixas: Array, t: Transform3D) -> StaticBody3D:
+	var corpo := StaticBody3D.new()
+	corpo.collision_layer = Terreno.CAMADA_OBSTACULO
+	corpo.collision_mask = 0
+	corpo.transform = t
 	for c: Array in caixas:
 		var forma := BoxShape3D.new()
 		forma.size = Vector3(c[1][0], c[1][1], c[1][2])
-		var dono := _corpo.create_shape_owner(_corpo)
-		_corpo.shape_owner_add_shape(dono, forma)
-		_corpo.shape_owner_set_transform(dono, t * Transform3D(Basis(Vector3.UP, deg_to_rad(c[2])), Vector3(c[0][0], c[0][1], c[0][2])))
+		var dono := corpo.create_shape_owner(corpo)
+		corpo.shape_owner_add_shape(dono, forma)
+		corpo.shape_owner_set_transform(dono, Transform3D(Basis(Vector3.UP, deg_to_rad(c[2])), Vector3(c[0][0], c[0][1], c[0][2])))
+	add_child(corpo)
+	return corpo
 
 
 func _desenhar(malha: Mesh, tipo: String, t: Transform3D, i: int, lampadas: Array, c: Dictionary) -> void:
@@ -93,6 +140,9 @@ func _desenhar(malha: Mesh, tipo: String, t: Transform3D, i: int, lampadas: Arra
 	no.mesh = malha
 	no.transform = t
 	no.set_instance_shader_parameter("parede", PAREDES[0] if CAIADAS.has(tipo) else PAREDES[(i * 5 + 3) % PAREDES.size()])
+	var porte := malha.get_aabb().size.length()
+	if porte < 34.0:
+		no.visibility_range_end = VER_PEQUENO if porte < 6.0 else VER_MEDIO
 	add_child(no)
 	var acende := true
 	if tipo == "poste":
@@ -102,8 +152,11 @@ func _desenhar(malha: Mesh, tipo: String, t: Transform3D, i: int, lampadas: Arra
 	if acende:
 		for l: Array in lampadas:
 			_acender(t * Vector3(l[0], l[1], l[2]), l[3], tipo == "poste")
+	var troca: Dictionary = LETREIRO_DO_LUGAR.get(_lugar_perto(t.origin), {})
+	var primeiro := true
 	for d: Array in LETREIROS.get(tipo, []):
-		var frase: String = d[0]
+		var frase: String = troca.get(tipo, d[0]) if primeiro else d[0]
+		primeiro = false
 		if frase.contains("%s"):
 			frase = frase % ("R$ %.2f" % Carreira.preco_litro(Carreira.bomba_perto(Vector2(t.origin.x, t.origin.z)))).replace(".", ",")
 		_escrever(t, frase, d[1], d[2], FONTE, d[3])
@@ -114,6 +167,19 @@ func _desenhar(malha: Mesh, tipo: String, t: Transform3D, i: int, lampadas: Arra
 		_escrever(t, linhas[0], Vector3(0, 1.56 if duas else 1.49, -0.095), grande, FONTE, TINTA_ESCURA)
 		if duas:
 			_escrever(t, linhas[1], Vector3(0, 1.24, -0.095), 0.0030, FONTE_FINA, TINTA_ESCURA)
+
+
+func _lugar_perto(p: Vector3) -> String:
+	var melhor := ""
+	var menor := 60.0
+	for id: String in _lugares:
+		var l: Dictionary = _lugares[id]
+		if ["base", "oficina", "bomba", "ponto"].has(l["tipo"]):
+			var d := Vector2(p.x - l["x"], p.z - l["z"]).length()
+			if d < menor:
+				menor = d
+				melhor = id
+	return melhor
 
 
 func _perto_de_casa(p: Vector3) -> bool:
@@ -170,27 +236,32 @@ func _acender(p: Vector3, alcance: float, de_rua: bool) -> void:
 func _cercar(cercas: Array, malha: Mesh) -> void:
 	var sorte := RandomNumberGenerator.new()
 	sorte.seed = 8
-	var lugares: Array[Transform3D] = []
+	var pedacos := {}
 	var fita := Fita.new()
 	for cerca: Array in cercas:
 		var antes := Vector3.ZERO
 		for k in cerca.size():
 			var p := Vector3(cerca[k][0], cerca[k][1], cerca[k][2])
 			var torto := Basis.from_euler(Vector3(sorte.randf_range(-0.06, 0.06), sorte.randf() * TAU, sorte.randf_range(-0.06, 0.06)))
-			lugares.append(Transform3D(torto.scaled(Vector3.ONE * sorte.randf_range(0.9, 1.1)), p))
+			var qual := Vector2i(floori(p.x / 128.0), floori(p.z / 128.0))
+			if not pedacos.has(qual):
+				pedacos[qual] = [] as Array[Transform3D]
+			(pedacos[qual] as Array[Transform3D]).append(Transform3D(torto.scaled(Vector3.ONE * sorte.randf_range(0.9, 1.1)), p))
 			if k > 0:
 				for alt: float in [0.45, 0.85, 1.22]:
 					fita.fio(antes + Vector3.UP * alt, p + Vector3.UP * alt, 0.03, 0.0022, 3)
 			antes = p
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = malha
-	mm.instance_count = lugares.size()
-	for k in lugares.size():
-		mm.set_instance_transform(k, lugares[k])
-	var no := MultiMeshInstance3D.new()
-	no.multimesh = mm
-	add_child(no)
+	for lugares: Array[Transform3D] in pedacos.values():
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = malha
+		mm.instance_count = lugares.size()
+		for k in lugares.size():
+			mm.set_instance_transform(k, lugares[k])
+		var no := MultiMeshInstance3D.new()
+		no.multimesh = mm
+		no.visibility_range_end = 340.0
+		add_child(no)
 	add_child(fita.no())
 
 

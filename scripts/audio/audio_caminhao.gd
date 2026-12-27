@@ -65,6 +65,7 @@ func _ready() -> void:
 	_na_frente.append_array(_cabos)
 	_na_frente.append(gancho)
 	_caminhao.montou.connect(_afinar)
+	_caminhao.dormiu.connect(_descansar)
 	var catraca := _criar("catraca", false, Vector3(0, 1.6, 2))
 	var rompe := _criar("cinta_rompe", false, Vector3(0, 1.8, 2))
 	# Este nó fica pronto antes do caminhão: as variáveis @onready dele ainda estão vazias.
@@ -80,14 +81,14 @@ func _ready() -> void:
 
 ## Põe os sons no lugar certo do veículo e acerta o tom do motor.
 func _afinar() -> void:
-	_tom = Config.ficha("tom")
-	var motor := Config.ponto("motor")
+	_tom = _caminhao.ficha.medida("tom")
+	var motor := _caminhao.ficha.ponto("motor")
 	for t in _motor_leve + _motor_forca + [_turbina]:
 		t.position = motor
-	_guincho.position = Config.ponto("tambor")
+	_guincho.position = _caminhao.ficha.ponto("tambor")
 	for t in _na_frente:
-		t.position = Config.ponto("guincho_frente")
-	_buzina.position = Config.ponto("olho") + Vector3(0.0, 0.6, 0.0)
+		t.position = _caminhao.ficha.ponto("guincho_frente")
+	_buzina.position = _caminhao.ficha.ponto("olho") + Vector3(0.0, 0.6, 0.0)
 
 
 func _criar(nome: String, laco: bool, onde: Vector3) -> AudioStreamPlayer3D:
@@ -113,6 +114,18 @@ func _tocar(t: AudioStreamPlayer3D, volume: float, tom: float = 1.0) -> void:
 	t.volume_db = linear_to_db(clampf(volume, 0.001, 1.4))
 	t.pitch_scale = tom * randf_range(0.94, 1.06)
 	t.play()
+
+
+## Dormindo, os laços param de vez: cada veículo largado no mapa custaria doze vozes.
+func _descansar(sim: bool) -> void:
+	set_process(not sim)
+	for t in _motor_leve + _motor_forca + _lacos.values() + [_turbina, _guincho]:
+		if sim:
+			t.stop()
+		else:
+			t.play()
+	if sim:
+		_buzina.stop()
 
 
 func _process(dt: float) -> void:
@@ -196,7 +209,7 @@ func _tocar_pneus(dt: float) -> void:
 
 func _tocar_turbina(dt: float) -> void:
 	var tr := _caminhao.transmissao
-	var alvo := clampf((tr.rpm / tr.rpm_max() - 0.36) / 0.54, 0.0, 1.0) * _esforco if Carreira.tem("motor") else 0.0
+	var alvo := clampf((tr.rpm / tr.rpm_max() - 0.36) / 0.54, 0.0, 1.0) * _esforco if _caminhao.melhorias.has("motor") else 0.0
 	# A turbina demora a pegar giro e demora mais ainda a perder.
 	_sopro = lerpf(_sopro, alvo, 1.0 - exp(-(2.6 if alvo > _sopro else 1.4) * dt))
 	_ajustar(_turbina, _sopro * 0.3, 0.55 + 0.95 * _sopro)

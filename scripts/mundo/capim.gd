@@ -51,7 +51,8 @@ func _semear(no: MultiMeshInstance3D, terreno: Terreno, material: ShaderMaterial
 	no.material_override = material
 	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	no.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	no.custom_aabb = AABB(Vector3(-500, -20, -500), Vector3(1000, 80, 1000))
+	var meio := terreno.tamanho() * 0.5
+	no.custom_aabb = AABB(Vector3(-meio, -20, -meio), Vector3(meio * 2.0, 260, meio * 2.0))
 
 
 func _process(_dt: float) -> void:

@@ -20,11 +20,9 @@ uniform float altura_base = 0.0;
 // 0 nas peças que giram: a sujeira não pode depender de um "embaixo" que roda junto.
 uniform float peso_altura = 1.0;
 uniform float barro_extra : hint_range(0.0, 1.0) = 0.0;
-// 0 no veículo parado no pátio: a sujeira global é a do que está rodando.
-uniform float acompanha : hint_range(0.0, 1.0) = 1.0;
-
-global uniform float sujeira_caminhao;
-global uniform float molhado_caminhao;
+// Do veículo dono do material (visual_caminhao.gd escreve).
+uniform float sujeira : hint_range(0.0, 1.0) = 0.06;
+uniform float molhado : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 local;
 varying vec3 normal_local;
@@ -35,8 +33,7 @@ void vertex() {
 }
 
 void fragment() {
-	float sujo = mix(0.06, sujeira_caminhao, acompanha);
-	float molhado = molhado_caminhao * acompanha;
+	float sujo = sujeira;
 	vec3 base = cor;
 	float rug = rugosidade;
 	float met = metal;

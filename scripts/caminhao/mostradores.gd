@@ -32,11 +32,11 @@ func _ready() -> void:
 	_material.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	# Lugar e tamanho dos relógios no painel de cada modelo.
-	var lugares: Array = Config.ficha("relogios")
+	var lugares: Array = caminhao.ficha.medida("relogios")
 	for i in 2:
 		var malha := ArrayMesh.new()
 		var quadro := QuadMesh.new()
-		quadro.size = Vector2.ONE * float(Config.ficha("relogio"))
+		quadro.size = Vector2.ONE * float(caminhao.ficha.medida("relogio"))
 		var dados := quadro.get_mesh_arrays()
 		# Cada relógio usa metade da textura.
 		var uv: PackedVector2Array = dados[Mesh.ARRAY_TEX_UV]
@@ -54,7 +54,7 @@ func _ready() -> void:
 
 func _process(_dt: float) -> void:
 	var camera := get_viewport().get_camera_3d() as CameraJogo
-	if camera == null or not camera.cabine:
+	if camera == null or not camera.cabine or camera.alvo != caminhao:
 		return
 	# Só redesenha quando alguém está olhando para o painel.
 	_janela.render_target_update_mode = SubViewport.UPDATE_ONCE

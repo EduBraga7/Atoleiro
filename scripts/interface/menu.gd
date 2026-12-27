@@ -22,7 +22,7 @@ func _montar() -> void:
 	var itens: Array = []
 	if Carreira.existe():
 		itens.append(["Continuar", _continuar])
-	itens += [["Nova carreira", _nova], [MenuPausa.texto_veiculo(), _veiculo], ["Passeio livre", _livre.bind("res://cenas/vale.tscn")],
+	itens += [["Nova carreira", _nova], [MenuPausa.texto_veiculo(), _veiculo], ["Passeio livre", _livre.bind("res://cenas/serra.tscn")],
 		["Pista de teste", _livre.bind("res://cenas/pista.tscn")], [Qualidade.texto(), _qualidade], ["Tela cheia", _tela],
 		["Sair", Controles.sair]]
 	_listar(itens)
@@ -39,7 +39,7 @@ func _listar(itens: Array) -> void:
 
 func _continuar() -> void:
 	if Carreira.carregar():
-		_abrir("res://cenas/vale.tscn")
+		_abrir("res://cenas/serra.tscn")
 	else:
 		_frase.text = "O jogo salvo está estragado. Comece uma nova carreira."
 
@@ -61,7 +61,7 @@ func _desistir_nova() -> void:
 func _comecar() -> void:
 	Carreira.apagar()
 	Carreira.nova()
-	_abrir("res://cenas/vale.tscn")
+	_abrir("res://cenas/serra.tscn")
 
 
 func _livre(cena: String) -> void:

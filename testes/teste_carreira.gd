@@ -27,7 +27,7 @@ func _rodar() -> void:
 
 
 func _abrir() -> void:
-	_mundo = (load("res://cenas/vale.tscn") as PackedScene).instantiate() as Node3D
+	_mundo = (load("res://cenas/serra.tscn") as PackedScene).instantiate() as Node3D
 	add_child(_mundo)
 	_terreno = _mundo.get_node("Terreno")
 	_c = _mundo.get_node("Caminhao")

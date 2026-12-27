@@ -163,7 +163,7 @@ func _pintar() -> void:
 	RenderingServer.global_shader_parameter_set("vento", 1.0 + i * 1.1)
 	var acende := smoothstep(0.3, 0.7, noite)
 	for luz in _luzes:
-		luz.visible = acende > 0.0
+		luz.visible = acende > 0.0 and not luz.has_meta("apagada")
 		luz.light_energy = float(luz.get_meta("forca")) * acende
 	if _riscos != null:
 		_riscos.multimesh.visible_instance_count = int(RISCOS * minf(1.0, i * 1.1))
@@ -200,6 +200,9 @@ func _ouvir() -> void:
 	var p := Vector2(c.global_position.x, c.global_position.z)
 	var melhor := _rio[0]
 	for i in range(1, _rio.size()):
+		# A lista emenda o Rio do Barreiro com o Rio Preto: o salto entre os dois não é rio.
+		if _rio[i].distance_squared_to(_rio[i - 1]) > 3600.0:
+			continue
 		var q := Geometry2D.get_closest_point_to_segment(p, _rio[i - 1], _rio[i])
 		if q.distance_squared_to(p) < melhor.distance_squared_to(p):
 			melhor = q

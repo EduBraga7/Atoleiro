@@ -2,7 +2,7 @@
 """Gera o Vale do Barreiro: relevo, rio, estradas, mata, vilarejo e tudo que tem lugar no mapa.
 
 Uso: python3 ferramentas/gerar_vale.py [previa.png]
-Saída em assets/terreno/vale/ (mapas comprimidos com zlib):
+Saída em ferramentas/.cache/vale/ (entra no mapa grande por gerar_serra.py) (mapas comprimidos com zlib):
   altura.r32z      float32, metros, linha = z, coluna = x
   controle.rgbaz   R piso duro, G lama (também é a profundidade), B pedra, A grama; resto = terra
   extra.rgbaz      metade da resolução: R folhiço de mata, G plantas baixas, B calçamento, A encharcado
@@ -23,7 +23,7 @@ from relevo import Caminho, Grade, previa, suave
 
 LADO, CELULA, SEMENTE = 2048, 0.25, 11
 NIVEL_AGUA = 0.0
-SAIDA = Path(__file__).resolve().parent.parent / "assets/terreno/vale"
+SAIDA = Path(__file__).resolve().parent / ".cache/vale"
 grade = Grade(LADO, CELULA, SEMENTE)
 rng, X, Z = grade.rng, grade.X, grade.Z
 grossa = Grade(LADO // 4, CELULA * 4, SEMENTE + 1)
@@ -64,7 +64,7 @@ for x, z, alt, r in ((-178, 152, 6.0, 52), (150, 4, 9.0, 62), (184, 168, 17.0, 2
     m = suave(r * 1.5, r * 0.75, np.hypot(X - x, Z - z))
     base = base * (1 - m) + (alt + 0.6 * ondas) * m
 borda = np.maximum(np.abs(X), np.abs(Z))
-base += suave(222, 256, borda) * (9 + 8 * largo(45, 3)) * suave(14, 40, rio.dist)
+# Sem muralha na borda: o relevo continua no mapa grande (gerar_serra.py).
 # Brejos: chão quase na altura do rio, com poças abertas.
 irregular = largo(26, 3)
 r1, r2 = np.hypot((X - 56) / 46, (Z - 58) / 34), np.hypot((X - 98) / 40, (Z - 146) / 27)

@@ -1,12 +1,16 @@
 extends "res://testes/teste_fisica.gd"
-## Dirige sozinho pelas estradas do Vale do Barreiro e compara as rotas.
+## Dirige sozinho por todas as estradas do mapa: quais passam, quais atolam e quais só no guincho.
 ##   godot --headless --fixed-fps 120 --path . res://testes/teste_rotas.tscn [-- nome ...]
 
 
 func _init() -> void:
-	_mapa = "res://assets/terreno/vale"
+	_manso = true
+	_mapa = "res://assets/terreno/serra"
 	_casos = ["longa", "longa_volta", "longa_temporal", "curta_4x2", "curta_4x4", "curta_temporal", "subida_4x2", "subida_4x4",
-		"posto", "atalho", "pontos"]
+		"posto", "atalho", "pontos", "barreira",
+		"via:norte", "via:rua_direita", "via:porto", "via:olaria", "via:leste", "via:serraria", "via:serra", "via:barragem", "via:beira_lago",
+		"via:eucalipto", "via:olaria_serra", "via:represa", "via:chapada", "via:estacao", "via:vau_norte", "via:cruzeiro", "via:ilha",
+		"via:ilha_oeste", "brejo:sul", "brejo:brejao", "brejo:volta_brejo"]
 
 
 ## Leva de uma ponta à outra. Devolve [segundos ou -1, litros].
@@ -39,8 +43,8 @@ func _com_guincho(nome: String) -> int:
 		var g := _c.guincho
 		var melhor := -1
 		var longe := 7.0
-		for i in g.total_pontos():
-			var local := _c.global_transform.affine_inverse() * (g.get("_pontos") as PackedVector3Array)[i]
+		for i in g.amarras.pontos.size():
+			var local := _c.global_transform.affine_inverse() * g.amarras.pontos[i]
 			var d := Vector2(local.x, local.z).length()
 			if d > longe and d < 40.0 and local.z < 0.0 and absf(local.x) < -local.z * 0.55 and g.prender(i):
 				melhor = i
@@ -127,6 +131,28 @@ func _t_atalho() -> void:
 	_config(true, true, true)
 	var vezes := await _com_guincho("atalho")
 	_conferir(vezes > 0, "atalho do brejo só com guincho (%d puxadas)" % vezes)
+
+
+## Estradas da serra, da cidade e da represa: quanto custa cada uma e se passa sem guincho.
+func _t_via(nome: String) -> void:
+	var tipo: String = _dados["tipos_via"][nome]
+	_config(tipo != "rua", tipo == "ruim" or tipo == "trilha", tipo == "ruim" or tipo == "trilha")
+	var kmh: float = {"rua": 30.0, "terra": 26.0, "ruim": 16.0, "trilha": 14.0}[tipo]
+	var r := await _levar(nome, kmh, 420.0)
+	_conferir(r[0] > 0.0, "%s (%s): %.0f s, %.2f L" % [nome, tipo, r[0], r[1]])
+
+
+func _t_barreira() -> void:
+	_config(true, true, true)
+	var r := await _levar("volta_lago", 24, 200.0)
+	_conferir(r[0] < 0.0, "a queda de barreira fecha a volta do lago")
+
+
+## Estrada em que se espera atolar: tem de dar para sair no guincho.
+func _t_brejo(nome: String) -> void:
+	_config(true, true, true)
+	var vezes := await _com_guincho(nome)
+	_conferir(vezes >= 0, "%s dá para vencer no guincho (%d puxadas)" % [nome, vezes])
 
 
 ## Nenhum ponto de partida pode nascer dentro de árvore, cerca ou parede.

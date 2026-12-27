@@ -64,7 +64,7 @@ var _cintas: MeshInstance3D
 
 func _ready() -> void:
 	_caminhao = get_parent() as Caminhao
-	Config.recarregada.connect(_configurar)
+	_caminhao.ficha.recarregada.connect(_configurar)
 	_configurar()
 
 
@@ -85,15 +85,15 @@ func _exit_tree() -> void:
 
 func _configurar() -> void:
 	for chave in Config.chaves("carga"):
-		_p[chave] = Config.numero("carga", chave)
+		_p[chave] = _caminhao.ficha.numero("carga", chave)
 
 
 ## Mede a carroceria do veículo em uso. A carga do anterior fica para trás.
 func montar() -> void:
-	_meia_largura = Config.ficha("meia_largura")
-	_tabua = Config.ficha("tabua")
-	_assoalho = Config.ficha("assoalho")
-	var z: Array = Config.ficha("carga_z")
+	_meia_largura = _caminhao.ficha.medida("meia_largura")
+	_tabua = _caminhao.ficha.medida("tabua")
+	_assoalho = _caminhao.ficha.medida("assoalho")
+	var z: Array = _caminhao.ficha.medida("carga_z")
 	_meio_z = (float(z[0]) + float(z[1])) * 0.5
 	_vao = AABB(Vector3(-_meia_largura, _assoalho - 0.23, float(z[0]) - 0.16),
 		Vector3(_meia_largura * 2.0, 3.0, float(z[1]) - float(z[0]) + 0.34))
@@ -143,6 +143,11 @@ func _dentro(v: Volume) -> bool:
 	return _vao.has_point(_caminhao.global_transform.affine_inverse() * v.corpo.global_position)
 
 
+## Nada solto ainda rolando dentro da carroceria.
+func assentada() -> bool:
+	return _volumes.all(func(v: Volume) -> bool: return v.corpo == null or v.corpo.sleeping or not _dentro(v))
+
+
 func _parado() -> bool:
 	return absf(_caminhao.velocidade_kmh()) < (_p["parado_kmh"] as float)
 
@@ -173,7 +178,7 @@ func acionar() -> void:
 		avisou.emit("Carga toda a bordo" if tipo != "" and longe == 0 else ("Nada caído por perto" if longe > 0 else "Sem carga"))
 		return
 	var n := TIPOS.find(tipo) + 1
-	while n < TIPOS.size() and lugares(TIPOS[n]).is_empty():
+	while n < TIPOS.size() and lugares(TIPOS[n], _caminhao.ficha.id).is_empty():
 		n += 1
 	carregar(TIPOS[n] if n < TIPOS.size() else "")
 	avisou.emit("%s: %s t" % [nome, _toneladas(total() * _massa)] if tipo != "" else "Carroceria vazia")
@@ -208,7 +213,7 @@ func carregar(novo: String) -> void:
 	for v in _volumes:
 		_desfazer(v)
 	_volumes.clear()
-	tipo = novo if novo == "" or not lugares(novo).is_empty() else ""
+	tipo = novo if novo == "" or not lugares(novo, _caminhao.ficha.id).is_empty() else ""
 	aperto = 1.0
 	exigencia = 0.0
 	_aparente = Vector3(0.0, G, 0.0)
@@ -217,7 +222,7 @@ func carregar(novo: String) -> void:
 		_massa = _catalogo.get_value(tipo, "massa")
 		_atrito = _catalogo.get_value(tipo, "atrito")
 		fragilidade = _catalogo.get_value(tipo, "fragilidade")
-		_linhas_cinta = PackedFloat32Array(_do_veiculo(tipo, "cintas"))
+		_linhas_cinta = PackedFloat32Array(_do_veiculo(tipo, "cintas", _caminhao.ficha.id))
 		var tam: Array = _catalogo.get_value(tipo, "tamanho")
 		_tamanho = Vector3(tam[0], tam[1], tam[2])
 		if _catalogo.get_value(tipo, "forma") == "cilindro":
@@ -231,7 +236,7 @@ func carregar(novo: String) -> void:
 			caixa.size = _tamanho
 			_forma = caixa
 			_giro_forma = Basis.IDENTITY
-		for p: Array in lugares(tipo):
+		for p: Array in lugares(tipo, _caminhao.ficha.id):
 			var v := Volume.new()
 			v.lugar = Transform3D(Basis.IDENTITY, Vector3(p[0], p[1], p[2]))
 			_volumes.append(v)

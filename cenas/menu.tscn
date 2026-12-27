@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/interface/menu.gd" id="1"]
-[ext_resource type="PackedScene" path="res://cenas/vale.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://cenas/serra.tscn" id="2"]
 [ext_resource type="FontFile" path="res://assets/fontes/alfa_slab_one.woff2" id="3"]
 [ext_resource type="FontFile" path="res://assets/fontes/barlow_condensed_500.woff2" id="4"]
 

@@ -3,12 +3,12 @@
 [ext_resource type="PackedScene" path="res://cenas/pista.tscn" id="1"]
 
 [sub_resource type="PlaneMesh" id="plano"]
-size = Vector2(512, 512)
+size = Vector2(2048, 2048)
 
-[node name="Vale" instance=ExtResource("1")]
+[node name="Serra" instance=ExtResource("1")]
 
 [node name="Terreno" parent="." index="2"]
-pasta = "res://assets/terreno/vale"
+pasta = "res://assets/terreno/serra"
 
 [node name="Agua" parent="." index="9"]
 mesh = SubResource("plano")

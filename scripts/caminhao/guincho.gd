@@ -1,6 +1,6 @@
 class_name Guincho
 extends Node3D
-## Guincho de cabo: prende em árvore ou ancoragem e puxa o caminhão pelo para-choque.
+## Guincho de cabo: prende em árvore, ancoragem ou no gancho de outro veículo e puxa pelo para-choque.
 ##
 ## O cabo é uma mola que só puxa. O motor encurta o cabo e perde velocidade conforme a força,
 ## até parar na força máxima. Acima do freio do tambor o cabo escorrega em vez de arrebentar.
@@ -20,8 +20,11 @@ const RAIO_POR_METRO := 0.0011
 var comando := 0.0
 var preso := false
 var mirando := false
-## Ponto escolhido na mira (-1 = nenhum ao alcance) e se há linha livre até ele.
+## Ponto escolhido na mira: índice em `amarras` (-1 = nenhum) ou um veículo, pela frente ou por trás.
 var alvo := -1
+var veiculo: Caminhao
+var preso_na_frente := true
+## Há linha livre até o alvo?
 var alvo_livre := false
 var ponto := Vector3.ZERO
 var comprimento := 0.0
@@ -33,9 +36,8 @@ var escorregando := false
 
 var _caminhao: Caminhao
 var _terreno: Terreno
-var _pontos := PackedVector3Array()
-var _raios := PackedFloat32Array()
-var _arvores := PackedByteArray()
+## Troncos e ancoragens do mapa, os mesmos para todos os veículos.
+var amarras := Amarras.new()
 ## Saída do cabo na frente e, para quem atolou de ré, na travessa de trás. Da ficha do veículo.
 var _frente := Vector3.ZERO
 var _tras := Vector3.ZERO
@@ -54,7 +56,7 @@ var _olho := Vector3.ZERO
 func _ready() -> void:
 	_caminhao = get_parent() as Caminhao
 	_consulta.collision_mask = Terreno.CAMADA_OBSTACULO
-	Config.recarregada.connect(_configurar)
+	_caminhao.ficha.recarregada.connect(_configurar)
 	_configurar()
 	if DisplayServer.get_name() == "headless":
 		set_process(false)
@@ -63,30 +65,19 @@ func _ready() -> void:
 
 
 func montar() -> void:
-	_frente = Config.ponto("guincho_frente")
-	_tras = Config.ponto("guincho_tras")
-	_tambor = Config.ponto("tambor")
+	_frente = _caminhao.ficha.ponto("guincho_frente")
+	_tras = _caminhao.ficha.ponto("guincho_tras")
+	_tambor = _caminhao.ficha.ponto("tambor")
 	_saida = _frente
 
 
 func _configurar() -> void:
 	for chave in Config.chaves("guincho"):
-		_p[chave] = Config.numero("guincho", chave)
+		_p[chave] = _caminhao.ficha.numero("guincho", chave)
 
 
 func definir_terreno(terreno: Terreno) -> void:
 	_terreno = terreno
-
-
-func adicionar_pontos(lista: PackedVector3Array, raio: float, arvore: bool) -> void:
-	for p in lista:
-		_pontos.append(p)
-		_raios.append(raio)
-		_arvores.append(1 if arvore else 0)
-
-
-func total_pontos() -> int:
-	return _pontos.size()
 
 
 func forca_max() -> float:
@@ -102,12 +93,29 @@ func puxando() -> bool:
 	return preso and comando > 0.0
 
 
+func tem_alvo() -> bool:
+	return alvo >= 0 or is_instance_valid(veiculo)
+
+
 func posicao_alvo() -> Vector3:
-	return _pontos[alvo]
+	return amarras.pontos[alvo] if veiculo == null else veiculo.global_transform * veiculo.guincho.gancho(preso_na_frente)
 
 
 func alvo_e_arvore() -> bool:
-	return _arvores[alvo] == 1
+	return veiculo == null and alvo >= 0 and amarras.arvores[alvo] == 1
+
+
+func nome_alvo() -> String:
+	return veiculo.ficha.medida("nome") if veiculo != null else ("árvore" if alvo_e_arvore() else "ancoragem")
+
+
+## Onde outro veículo prende o cabo dele neste (no eixo deste veículo).
+func gancho(na_frente: bool) -> Vector3:
+	return _frente if na_frente else _tras
+
+
+func saida_no_mundo() -> Vector3:
+	return _caminhao.global_transform * _saida
 
 
 ## Botão único: abre a mira, prende no alvo ou solta o cabo.
@@ -119,12 +127,12 @@ func acionar() -> void:
 		mirando = true
 		_espera_mira = 0.0
 		_escolher_alvo()
-		if alvo < 0:
-			avisou.emit("Nenhuma árvore ou ancoragem a %d m" % int(alcance()))
+		if not tem_alvo():
+			avisou.emit("Nada para prender o cabo a %d m" % int(alcance()))
 			mirando = false
-	elif alvo < 0:
+	elif not tem_alvo():
 		mirando = false
-	elif prender(alvo):
+	elif prender_em(veiculo, preso_na_frente) if veiculo != null else prender(alvo):
 		mirando = false
 	else:
 		avisou.emit("Tem obstáculo no caminho do cabo")
@@ -133,11 +141,17 @@ func acionar() -> void:
 func cancelar_mira() -> void:
 	mirando = false
 	alvo = -1
+	veiculo = null
 
 
 func soltar() -> void:
 	if preso:
 		soltou.emit()
+	if is_instance_valid(veiculo) and veiculo.rebocador == self:
+		veiculo.rebocador = null
+		veiculo.solto = false
+		veiculo.cmd_volante = 0.0
+	veiculo = null
 	preso = false
 	mirando = false
 	alvo = -1
@@ -150,8 +164,8 @@ func soltar() -> void:
 func mais_perto(limite: float) -> int:
 	var melhor := -1
 	var menor := limite
-	for i in _pontos.size():
-		var d := _pontos[i].distance_to(_caminhao.global_position)
+	for i in amarras.perto(_caminhao.global_position, limite):
+		var d := amarras.pontos[i].distance_to(_caminhao.global_position)
 		if d < menor:
 			menor = d
 			melhor = i
@@ -160,22 +174,45 @@ func mais_perto(limite: float) -> int:
 
 func prender(indice: int) -> bool:
 	var t := _caminhao.global_transform
-	_saida = _escolher_saida(_pontos[indice])
+	_saida = _escolher_saida(amarras.pontos[indice])
 	var origem := t * _saida
 	var fim := _amarrar(indice, origem)
 	var d := origem.distance_to(fim)
 	if d > alcance() or not _linha_livre(origem, fim):
 		return false
-	ponto = fim
+	veiculo = null
 	alvo = indice
+	_engatar(fim, d)
+	avisou.emit("Cabo preso na %s" % nome_alvo())
+	return true
+
+
+## Prende no gancho da frente ou de trás de outro veículo.
+func prender_em(outro: Caminhao, na_frente: bool) -> bool:
+	var fim := outro.global_transform * outro.guincho.gancho(na_frente)
+	_saida = _escolher_saida(fim)
+	var origem := _caminhao.global_transform * _saida
+	var d := origem.distance_to(fim)
+	if d > alcance() or outro.rebocador != null or not _linha_livre(origem, fim):
+		return false
+	alvo = -1
+	veiculo = outro
+	preso_na_frente = na_frente
+	outro.acordar()
+	outro.rebocador = self
+	_engatar(fim, d)
+	avisou.emit("Cabo preso: %s" % nome_alvo())
+	return true
+
+
+func _engatar(fim: Vector3, d: float) -> void:
+	ponto = fim
 	distancia = d
 	comprimento = d + 0.1
 	tensao = 0.0
 	velocidade_cabo = 0.0
 	preso = true
 	prendeu.emit()
-	avisou.emit("Cabo preso na %s" % ("árvore" if _arvores[indice] == 1 else "ancoragem"))
-	return true
 
 
 func _escolher_saida(destino: Vector3) -> Vector3:
@@ -185,10 +222,10 @@ func _escolher_saida(destino: Vector3) -> Vector3:
 
 ## O cabo encosta na face do tronco virada para o caminhão.
 func _amarrar(indice: int, origem: Vector3) -> Vector3:
-	var p := _pontos[indice]
+	var p := amarras.pontos[indice]
 	var dir := origem - p
 	dir.y = 0.0
-	return p + dir.normalized() * (_raios[indice] + 0.03)
+	return p + dir.normalized() * (amarras.raios[indice] + 0.03)
 
 
 ## Pedra e tronco barram o cabo; no chão ele pode encostar de leve, como na crista de um barranco.
@@ -208,31 +245,42 @@ func _linha_livre(a: Vector3, b: Vector3) -> bool:
 func _escolher_alvo() -> void:
 	var camera := get_viewport().get_camera_3d()
 	alvo = -1
+	veiculo = null
 	if camera == null:
 		return
-	var centro := _caminhao.global_position
-	var olhar := -camera.global_basis.z
 	var melhor := INF
-	var limite := alcance() + 3.0
-	for i in _pontos.size():
-		var p := _pontos[i]
-		if absf(p.x - centro.x) > limite or absf(p.z - centro.z) > limite:
-			continue
-		var origem := _caminhao.global_transform * _escolher_saida(p)
-		var d := origem.distance_to(p)
-		if d > alcance() or d < (_p["distancia_min"] as float) + 0.5:
-			continue
-		var ate := p - camera.global_position
-		var angulo := olhar.angle_to(ate)
-		if angulo > 0.75:
-			continue
-		var nota := angulo + d * 0.004
+	for i in amarras.perto(_caminhao.global_position, alcance() + 3.0):
+		var nota := _nota(amarras.pontos[i], camera)
 		if nota < melhor:
 			melhor = nota
 			alvo = i
-	if alvo >= 0:
-		var o := _caminhao.global_transform * _escolher_saida(_pontos[alvo])
+	for no in get_tree().get_nodes_in_group(Caminhao.GRUPO):
+		var outro := no as Caminhao
+		if outro == _caminhao or outro.global_position.distance_to(_caminhao.global_position) > alcance() + 8.0:
+			continue
+		for na_frente: bool in [true, false]:
+			# Na dúvida, o veículo: quem mira perto dele quer rebocar, não a árvore de trás.
+			var nota := _nota(outro.global_transform * outro.guincho.gancho(na_frente), camera) - 0.14
+			if nota < melhor:
+				melhor = nota
+				alvo = -1
+				veiculo = outro
+				preso_na_frente = na_frente
+	if veiculo != null:
+		var fim := posicao_alvo()
+		alvo_livre = _linha_livre(_caminhao.global_transform * _escolher_saida(fim), fim)
+	elif alvo >= 0:
+		var o := _caminhao.global_transform * _escolher_saida(amarras.pontos[alvo])
 		alvo_livre = _linha_livre(o, _amarrar(alvo, o))
+
+
+## Quanto menor, mais no centro da tela. INF = fora do alcance ou da vista.
+func _nota(p: Vector3, camera: Camera3D) -> float:
+	var d := (_caminhao.global_transform * _escolher_saida(p)).distance_to(p)
+	if d > alcance() or d < (_p["distancia_min"] as float) + 0.5:
+		return INF
+	var angulo := (-camera.global_basis.z).angle_to(p - camera.global_position)
+	return angulo + d * 0.004 if angulo < 0.75 else INF
 
 
 ## Força do passo. Chamado pelo caminhão, depois das rodas.
@@ -245,6 +293,14 @@ func aplicar(estado: PhysicsDirectBodyState3D, motor_vivo: bool, dt: float) -> v
 	if not preso:
 		return
 	var origem := estado.transform * _saida
+	var outro: PhysicsDirectBodyState3D = null
+	if veiculo != null:
+		if not is_instance_valid(veiculo) or not veiculo.is_inside_tree():
+			veiculo = null
+			soltar()
+			return
+		outro = PhysicsServer3D.body_get_direct_state(veiculo.get_rid())
+		ponto = outro.transform * veiculo.guincho.gancho(preso_na_frente)
 	var ate := ponto - origem
 	distancia = ate.length()
 	var dir := ate / maxf(distancia, 0.01)
@@ -271,6 +327,8 @@ func aplicar(estado: PhysicsDirectBodyState3D, motor_vivo: bool, dt: float) -> v
 	var braco := origem - estado.transform.origin
 	var centro := estado.transform * estado.center_of_mass_local
 	var v := estado.linear_velocity + estado.angular_velocity.cross(origem - centro)
+	if outro != null:
+		v -= outro.linear_velocity + outro.angular_velocity.cross(ponto - outro.transform * outro.center_of_mass_local)
 	tensao = maxf(0.0, rigidez * estica - (_p["amortecimento"] as float) * v.dot(dir))
 	var teto := forca * (_p["freio"] as float)
 	if tensao > teto:
@@ -278,6 +336,8 @@ func aplicar(estado: PhysicsDirectBodyState3D, motor_vivo: bool, dt: float) -> v
 		tensao = teto
 		comprimento = maxf(comprimento, distancia - teto / rigidez)
 	estado.apply_force(dir * tensao, braco)
+	if outro != null:
+		outro.apply_force(-dir * tensao, ponto - outro.transform.origin)
 
 
 ## Potência tirada do motor (kW), para o consumo.
@@ -324,11 +384,13 @@ func _criar_visual() -> void:
 func _process(_dt: float) -> void:
 	_cabo.visible = preso
 	_gancho.visible = preso
-	_cinta.visible = preso and _arvores[alvo] == 1
+	_cinta.visible = preso and alvo_e_arvore()
 	if not preso:
 		return
 	var t := _caminhao.get_global_transform_interpolated()
 	var a := t * _saida
+	if veiculo != null:
+		ponto = veiculo.get_global_transform_interpolated() * veiculo.guincho.gancho(preso_na_frente)
 	var d := a.distance_to(ponto)
 	var folga := maxf(0.0, comprimento - d)
 	# Barriga: parábola com o comprimento que sobra; esticado resta só o peso do cabo.
@@ -357,8 +419,8 @@ func _process(_dt: float) -> void:
 	var dir := (ponto - a).normalized()
 	_gancho.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP), fim)
 	if _cinta.visible:
-		var r := _raios[alvo] + 0.012
-		_cinta.global_transform = Transform3D(Basis.from_scale(Vector3(r, 1.0, r)), _pontos[alvo])
+		var r := amarras.raios[alvo] + 0.012
+		_cinta.global_transform = Transform3D(Basis.from_scale(Vector3(r, 1.0, r)), amarras.pontos[alvo])
 
 
 func _tubo(a: Vector3, b: Vector3) -> void:

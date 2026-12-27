@@ -19,9 +19,16 @@ const CAMADAS := 192
 const ALCANCE_VOLTA := 100.0
 const QUADROS_REVISAO := 30
 const PASSO_GARRA := 0.21
-## Lado do pedaço guardado (células da física) e assinatura do arquivo.
+## A física também é cortada em pedaços (células), e só existe memória para os que já foram pisados:
+## num mapa de 2 km o chão inteiro ocuparia 1 GB.
 const PEDACO := 64
-const MARCA := 0x53554C31
+const AREA := PEDACO * PEDACO
+const CRESCE := 16
+## Desenho guardado na memória, no máximo tantos blocos; o mais longe sai e é refeito da física se
+## alguém voltar lá. No arquivo vão só os mais perto.
+const BLOCOS_NA_MEMORIA := 260
+const BLOCOS_NO_ARQUIVO := 60
+const MARCA := 0x53554C32
 
 var textura: Texture2DArray
 ## Um pixel por bloco: camada do bloco em `textura` + 1, ou 0 se não está na placa.
@@ -29,7 +36,11 @@ var indice: ImageTexture
 
 var _lado := 0
 var _meio := 0.0
+## Pedaços pisados, um atrás do outro, e onde começa cada um (-1 = chão virgem).
 var _fundo: PackedFloat32Array
+var _onde: PackedInt32Array
+var _pedacos_lado := 0
+var _usados := 0
 var _blocos_lado := 0
 ## Bytes RG de 16 bits por bloco; só existe para bloco já pisado.
 var _bytes := {}
@@ -38,14 +49,18 @@ var _camada_de := {}
 var _livres: Array[int] = []
 var _mapa_indice: Image
 var _revisao := 0
-## Pedaços do mapa da física já pisados, para guardar só o que mudou.
-var _pisados := {}
+var _indice_mudou := false
+## Blocos de desenho que faltam refazer a partir da física.
+var _refazer: Array[int] = []
+var _foco := Vector2.ZERO
 
 
 func preparar(metros: float, com_visual: bool) -> void:
 	_lado = int(ceilf(metros / CELULA_FISICA))
 	_meio = _lado * CELULA_FISICA * 0.5
-	_fundo.resize(_lado * _lado)
+	_pedacos_lado = _lado / PEDACO + 1
+	_onde.resize(_pedacos_lado * _pedacos_lado)
+	_onde.fill(-1)
 	_blocos_lado = int(ceilf(metros / BLOCO_METROS))
 	if not com_visual:
 		return
@@ -63,7 +78,9 @@ func preparar(metros: float, com_visual: bool) -> void:
 
 ## Deixa o chão como novo.
 func alisar() -> void:
-	_fundo.fill(0.0)
+	_onde.fill(-1)
+	_usados = 0
+	_refazer.clear()
 	for bloco: int in _bytes:
 		(_bytes[bloco] as PackedByteArray).fill(0)
 		if not _sujos.has(bloco):
@@ -77,14 +94,15 @@ func gravar(caminho: String) -> bool:
 		return false
 	f.store_32(MARCA)
 	f.store_32(_lado)
-	f.store_32(_pisados.size())
-	for p: int in _pisados:
-		f.store_32(p)
-		for linha in PEDACO:
-			var de := (p / 4096 * PEDACO + linha) * _lado + p % 4096 * PEDACO
-			f.store_buffer(_fundo.slice(de, de + PEDACO).to_byte_array())
-	f.store_32(_bytes.size())
-	for bloco: int in _bytes:
+	f.store_32(_usados)
+	f.store_buffer(_onde.to_byte_array())
+	if _usados > 0:
+		f.store_buffer(_fundo.slice(0, _usados * AREA).to_byte_array())
+	var perto := _bytes.keys()
+	perto.sort_custom(func(a: int, b: int) -> bool: return _centro(a).distance_squared_to(_foco) < _centro(b).distance_squared_to(_foco))
+	perto.resize(mini(perto.size(), BLOCOS_NO_ARQUIVO))
+	f.store_32(perto.size())
+	for bloco: int in perto:
 		f.store_32(bloco)
 		f.store_buffer(_bytes[bloco])
 	return f.get_error() == OK
@@ -96,16 +114,14 @@ func ler(caminho: String) -> bool:
 	var f := FileAccess.open_compressed(caminho, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if f == null or f.get_32() != MARCA or f.get_32() != _lado:
 		return false
-	for n in f.get_32():
-		var p := f.get_32()
-		_pisados[p] = true
-		for linha in PEDACO:
-			var de := (p / 4096 * PEDACO + linha) * _lado + p % 4096 * PEDACO
-			var valores := f.get_buffer(PEDACO * 4).to_float32_array()
-			if valores.size() != PEDACO or de + PEDACO > _fundo.size():
-				return false
-			for i in PEDACO:
-				_fundo[de + i] = valores[i]
+	var usados := f.get_32()
+	var onde := f.get_buffer(_onde.size() * 4).to_int32_array()
+	var fundo_lido := f.get_buffer(usados * AREA * 4).to_float32_array()
+	if onde.size() != _onde.size() or fundo_lido.size() != usados * AREA:
+		return false
+	_onde = onde
+	_fundo = fundo_lido
+	_usados = usados
 	for n in f.get_32():
 		var bloco := f.get_32()
 		var dados := f.get_buffer(LADO_BLOCO * LADO_BLOCO * 4)
@@ -115,6 +131,11 @@ func ler(caminho: String) -> bool:
 		if textura != null:
 			_bytes[bloco] = dados
 	return true
+
+
+func _celula(ix: int, iz: int) -> float:
+	var onde := _onde[(iz >> 6) * _pedacos_lado + (ix >> 6)]
+	return 0.0 if onde < 0 else _fundo[onde + ((iz & 63) << 6) + (ix & 63)]
 
 
 ## Profundidade gravada (m) naquele ponto, interpolada.
@@ -127,8 +148,26 @@ func fundo(x: float, z: float) -> float:
 		return 0.0
 	fx -= ix
 	fz -= iz
-	var i := iz * _lado + ix
-	return lerpf(lerpf(_fundo[i], _fundo[i + 1], fx), lerpf(_fundo[i + _lado], _fundo[i + _lado + 1], fx), fz)
+	if (ix & 63) < 63 and (iz & 63) < 63:
+		# Quase sempre as quatro células moram no mesmo pedaço.
+		var i := _onde[(iz >> 6) * _pedacos_lado + (ix >> 6)]
+		if i < 0:
+			return 0.0
+		i += ((iz & 63) << 6) + (ix & 63)
+		return lerpf(lerpf(_fundo[i], _fundo[i + 1], fx), lerpf(_fundo[i + PEDACO], _fundo[i + PEDACO + 1], fx), fz)
+	return lerpf(lerpf(_celula(ix, iz), _celula(ix + 1, iz), fx), lerpf(_celula(ix, iz + 1), _celula(ix + 1, iz + 1), fx), fz)
+
+
+## Memória para um pedaço que ninguém tinha pisado.
+func _abrir_pedaco(p: int) -> int:
+	if (_usados + 1) * AREA > _fundo.size():
+		_fundo.resize(_fundo.size() + CRESCE * AREA)
+	var de := _usados * AREA
+	for i in AREA:
+		_fundo[de + i] = 0.0
+	_onde[p] = de
+	_usados += 1
+	return de
 
 
 ## Grava na física. `frente` é a direção de rolagem no plano; `meia` metade da largura do pneu.
@@ -139,9 +178,6 @@ func cavar(centro: Vector2, frente: Vector2, meia: float, comprido: float, prof:
 	var x1 := mini(_lado - 1, int((centro.x + r + _meio) / CELULA_FISICA))
 	var z0 := maxi(0, int((centro.y - r + _meio) / CELULA_FISICA))
 	var z1 := mini(_lado - 1, int((centro.y + r + _meio) / CELULA_FISICA))
-	for pz in range(z0 / PEDACO, z1 / PEDACO + 1):
-		for px in range(x0 / PEDACO, x1 / PEDACO + 1):
-			_pisados[pz * 4096 + px] = true
 	for iz in range(z0, z1 + 1):
 		var dz := (iz + 0.5) * CELULA_FISICA - _meio - centro.y
 		for ix in range(x0, x1 + 1):
@@ -151,7 +187,11 @@ func cavar(centro: Vector2, frente: Vector2, meia: float, comprido: float, prof:
 			var lateral := absf(dz * frente.x - dx * frente.y)
 			if lateral > alcance:
 				continue
-			var i := iz * _lado + ix
+			var p := (iz >> 6) * _pedacos_lado + (ix >> 6)
+			var i := _onde[p]
+			if i < 0:
+				i = _abrir_pedaco(p)
+			i += ((iz & 63) << 6) + (ix & 63)
 			var atual := _fundo[i]
 			var novo := prof * smoothstep(meia + 0.09, meia - 0.05, lateral)
 			if novo > 0.004:
@@ -224,10 +264,13 @@ func _desenhar_bloco(bx: int, bz: int, ini: Vector2, fim: Vector2, metade: float
 func enviar(foco: Vector2) -> void:
 	if textura == null:
 		return
+	_foco = foco
 	_revisao += 1
 	if _revisao >= QUADROS_REVISAO:
 		_revisao = 0
 		_revisar(foco)
+	elif not _refazer.is_empty():
+		_refazer_bloco(_refazer.pop_back())
 	var mudou := false
 	for i in mini(ENVIOS_POR_QUADRO, _sujos.size()):
 		var bloco: int = _sujos.pop_front()
@@ -238,7 +281,8 @@ func enviar(foco: Vector2) -> void:
 			_marcar(bloco, int(_camada_de[bloco]) + 1)
 			mudou = true
 		textura.update_layer(Image.create_from_data(LADO_BLOCO, LADO_BLOCO, false, Image.FORMAT_RGH, _bytes[bloco]), _camada_de[bloco])
-	if mudou:
+	if mudou or _indice_mudou:
+		_indice_mudou = false
 		indice.update(_mapa_indice)
 
 
@@ -247,6 +291,65 @@ func _revisar(foco: Vector2) -> void:
 	for bloco: int in _bytes:
 		if not _camada_de.has(bloco) and _centro(bloco).distance_to(foco) < ALCANCE_VOLTA and not _sujos.has(bloco):
 			_sujos.append(bloco)
+	if _bytes.size() > BLOCOS_NA_MEMORIA:
+		_esquecer_longe(foco)
+	# Pedaço pisado na física, mas sem desenho: veio do arquivo ou o desenho já tinha sido esquecido.
+	var metade := _blocos_lado * BLOCO_METROS * 0.5
+	var alcance := ALCANCE_VOLTA * 0.7
+	for bz in range(maxi(0, int((foco.y - alcance + metade) / BLOCO_METROS)), mini(_blocos_lado - 1, int((foco.y + alcance + metade) / BLOCO_METROS)) + 1):
+		for bx in range(maxi(0, int((foco.x - alcance + metade) / BLOCO_METROS)), mini(_blocos_lado - 1, int((foco.x + alcance + metade) / BLOCO_METROS)) + 1):
+			var bloco := bz * _blocos_lado + bx
+			if not _bytes.has(bloco) and not _refazer.has(bloco) and _pisado(bx, bz):
+				_refazer.append(bloco)
+
+
+## Um bloco do desenho cobre 2 x 2 pedaços da física.
+func _pisado(bx: int, bz: int) -> bool:
+	for k in 4:
+		var px := bx * 2 + k % 2
+		var pz := bz * 2 + k / 2
+		if px < _pedacos_lado and pz < _pedacos_lado and _onde[pz * _pedacos_lado + px] >= 0:
+			return true
+	return false
+
+
+## Sem as garras, mas com o sulco no lugar certo: monta a 12,5 cm e amplia.
+func _refazer_bloco(bloco: int) -> void:
+	if _bytes.has(bloco):
+		return
+	const M := 130
+	var cru := PackedByteArray()
+	cru.resize(M * M * 4)
+	var x0 := bloco % _blocos_lado * 128 - 1
+	var z0 := bloco / _blocos_lado * 128 - 1
+	for iz in M:
+		for ix in M:
+			var cx := x0 + ix
+			var cz := z0 + iz
+			if cx < 0 or cz < 0 or cx >= _lado or cz >= _lado:
+				continue
+			var v := _celula(cx, cz)
+			if v != 0.0:
+				var i := (iz * M + ix) * 4
+				cru.encode_half(i, v)
+				cru.encode_half(i + 2, clampf(absf(v) * 12.0, 0.0, 0.8))
+	var imagem := Image.create_from_data(M, M, false, Image.FORMAT_RGH, cru)
+	imagem.resize(M * 2, M * 2, Image.INTERPOLATE_BILINEAR)
+	_bytes[bloco] = imagem.get_region(Rect2i(1, 1, LADO_BLOCO, LADO_BLOCO)).get_data()
+	_sujos.append(bloco)
+
+
+func _esquecer_longe(foco: Vector2) -> void:
+	var todos := _bytes.keys()
+	todos.sort_custom(func(a: int, b: int) -> bool: return _centro(a).distance_squared_to(foco) > _centro(b).distance_squared_to(foco))
+	for i in 20:
+		var bloco: int = todos[i]
+		_bytes.erase(bloco)
+		_sujos.erase(bloco)
+		if _camada_de.has(bloco):
+			_livres.append(_camada_de[bloco])
+			_camada_de.erase(bloco)
+			_marcar(bloco, 0)
 
 
 func _despejar_mais_longe(foco: Vector2) -> void:
@@ -263,6 +366,7 @@ func _despejar_mais_longe(foco: Vector2) -> void:
 
 
 func _marcar(bloco: int, valor: int) -> void:
+	_indice_mudou = true
 	_mapa_indice.set_pixel(bloco % _blocos_lado, bloco / _blocos_lado, Color8(valor, 0, 0))
 
 

@@ -28,6 +28,8 @@ var combustivel := 120.0
 var afogado := false
 ## Potência que outro equipamento (guincho) tira do motor (kW), só para o consumo.
 var potencia_extra := 0.0
+## Fração do torque que a mecânica entrega (1 = inteira); com 0 o motor não pega.
+var saude := 1.0
 
 var _curva_rpm: PackedFloat32Array
 var _curva_torque: PackedFloat32Array
@@ -38,20 +40,26 @@ var _espera := 0.0
 var _giro_motor := 68.0
 ## Eixos do veículo: muda o nome da tração (4x4, 6x6).
 var _eixos := 2
+## Rodas dos eixos que esterçam: só puxam com a tração ligada.
+var frentes := 2
+## Falso no 6x4: a frente não puxa nunca.
+var tem_dianteira := true
 
 
-func configurar() -> void:
-	_curva_rpm = Config.lista("motor", "curva_rpm")
-	_curva_torque = Config.lista("motor", "curva_torque")
+func configurar(ficha: Ficha) -> void:
+	_curva_rpm = ficha.lista("motor", "curva_rpm")
+	_curva_torque = ficha.lista("motor", "curva_torque")
 	_torque_pico = 0.0
 	for t in _curva_torque:
 		_torque_pico = maxf(_torque_pico, t)
-	_marchas = Config.lista("transmissao", "marchas")
+	tem_dianteira = ficha.medida("tracao_dianteira")
+	quatro_por_quatro = quatro_por_quatro and tem_dianteira
+	_marchas = ficha.lista("transmissao", "marchas")
 	for secao: String in ["motor", "transmissao", "combustivel"]:
 		for chave in Config.chaves(secao):
-			var v: Variant = Config.valor(secao, chave)
+			var v: Variant = ficha.valor(secao, chave)
 			if v is float or v is int:
-				_p[chave] = Config.numero(secao, chave)
+				_p[chave] = ficha.numero(secao, chave)
 
 
 func encher_tanque() -> void:
@@ -64,6 +72,10 @@ func tanque() -> float:
 
 func fracao_combustivel() -> float:
 	return combustivel / (_p["tanque_litros"] as float)
+
+
+func vivo() -> bool:
+	return combustivel > 0.0 and not afogado and saude > 0.0
 
 
 func zerar() -> void:
@@ -81,7 +93,7 @@ func texto_marcha() -> String:
 
 ## "4x4", "6x6"... ligada; "4x2", "6x4" desligada.
 func texto_tracao(ligada := true) -> String:
-	return "%dx%d" % [_eixos * 2, (_eixos if ligada else _eixos - 1) * 2]
+	return "%dx%d" % [_eixos * 2, (_eixos if ligada and tem_dianteira else _eixos - frentes / 2) * 2]
 
 
 func rpm_max() -> float:
@@ -106,6 +118,9 @@ func alternar_reduzida(kmh: float) -> void:
 
 
 func alternar_tracao() -> void:
+	if not tem_dianteira:
+		avisou.emit("Este é %s: a frente não puxa" % texto_tracao(false))
+		return
 	quatro_por_quatro = not quatro_por_quatro
 	avisou.emit("Tração " + texto_tracao(quatro_por_quatro))
 
@@ -128,11 +143,11 @@ func trocar(para: int) -> void:
 func torque_disponivel(rotacao_rpm: float) -> float:
 	var n := _curva_rpm.size()
 	if rotacao_rpm <= _curva_rpm[0]:
-		return _curva_torque[0] * maxf(0.0, rotacao_rpm / _curva_rpm[0]) * (_p["potencia"] as float)
+		return _curva_torque[0] * maxf(0.0, rotacao_rpm / _curva_rpm[0]) * (_p["potencia"] as float) * saude
 	for i in range(1, n):
 		if rotacao_rpm < _curva_rpm[i]:
 			var f := (rotacao_rpm - _curva_rpm[i - 1]) / (_curva_rpm[i] - _curva_rpm[i - 1])
-			return lerpf(_curva_torque[i - 1], _curva_torque[i], f) * (_p["potencia"] as float)
+			return lerpf(_curva_torque[i - 1], _curva_torque[i], f) * (_p["potencia"] as float) * saude
 	return 0.0
 
 
@@ -148,7 +163,7 @@ func passo(rodas: Array[Roda], pedal: float, sentido: int, freios: PackedFloat32
 	trocando = maxf(0.0, trocando - dt)
 	_espera = maxf(0.0, _espera - dt)
 	afogado = agua_no_motor
-	var tem_forca := combustivel > 0.0 and not afogado
+	var tem_forca := vivo()
 	if automatico:
 		_escolher_marcha(rodas, sentido, velocidade)
 
@@ -160,7 +175,7 @@ func passo(rodas: Array[Roda], pedal: float, sentido: int, freios: PackedFloat32
 	var eficiencia: float = _p["eficiencia"]
 	var acoplado := quatro_por_quatro
 	# O eixo da frente só puxa com a tração ligada; os de trás, sempre.
-	var primeira := 0 if acoplado else 2
+	var primeira := 0 if acoplado else frentes
 	var puxam := rodas.size() - primeira
 	_eixos = rodas.size() / 2
 	var inercia_saida := 0.0
@@ -216,8 +231,8 @@ func passo(rodas: Array[Roda], pedal: float, sentido: int, freios: PackedFloat32
 		# A caixa de transferência amarra os eixos; sem ela, o bloqueio amarra só os dois de trás.
 		if acoplado:
 			_igualar_eixos(rodas, 0, _p["acoplamento_4x4"])
-		elif bloqueio and _eixos > 2:
-			_igualar_eixos(rodas, 2, _p["bloqueio"])
+		elif bloqueio and _eixos - frentes / 2 > 1:
+			_igualar_eixos(rodas, frentes, _p["bloqueio"])
 
 	rpm = _giro_motor * RPM
 	torque_motor = soma_motor / SUBPASSOS
@@ -257,7 +272,7 @@ func _escolher_marcha(rodas: Array[Roda], sentido: int, velocidade: float) -> vo
 		return
 	# Decide pela velocidade do caminhão, não pelo giro da roda: patinando, a roda gira muito e
 	# o caminhão não anda; subir marcha só tiraria força.
-	var entrada := absf(velocidade) / rodas[2].raio * relacao_total() * RPM
+	var entrada := absf(velocidade) / rodas[-1].raio * relacao_total() * RPM
 	var subir := lerpf(_p["subir_rpm_leve"], _p["subir_rpm"], acelerador)
 	var descer: float = lerpf(_p["descer_rpm"], (_p["descer_rpm"] as float) + 280.0, acelerador)
 	if marcha < _marchas.size() and entrada > subir:

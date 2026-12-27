@@ -7,6 +7,7 @@ extends Camera3D
 		alvo = v
 		if v != null and not v.montou.is_connected(_medir):
 			v.montou.connect(_medir)
+		if v != null and v.is_node_ready():
 			_medir()
 @export var sensibilidade := 0.0026
 
@@ -48,8 +49,10 @@ func _ready() -> void:
 
 
 func _medir() -> void:
-	_olho = Config.ponto("olho")
-	_distancia = Config.ficha("camera")
+	if alvo == null or alvo.ficha == null:
+		return
+	_olho = alvo.ficha.ponto("olho")
+	_distancia = alvo.ficha.medida("camera")
 	_dist_real = _distancia
 	_altura = _olho.y - 1.14
 

@@ -64,7 +64,7 @@ func _preparar(tela: String) -> void:
 	if tela in ["quadro_cheio", "noite"]:
 		Carreira.feitas = {"cafe": 1, "telhas": 1}
 		Carreira.melhorias = ["pneu", "motor", "guincho"]
-	_mundo = (load("res://cenas/vale.tscn") as PackedScene).instantiate() as Node3D
+	_mundo = (load("res://cenas/serra.tscn") as PackedScene).instantiate() as Node3D
 	(_mundo.get_node("Ambiente") as WorldEnvironment).environment.sky.radiance_size = Sky.RADIANCE_SIZE_32
 	add_child(_mundo)
 	_j = _mundo.get("_jornada")

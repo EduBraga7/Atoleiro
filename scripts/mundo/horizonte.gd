@@ -6,12 +6,15 @@ const POR_LADO := 128
 const ANEIS := 44
 ## Árvores em foto na encosta de fora: quantas, até que anel, e quanto de cada espécie de arvores.gd.
 const ARVORES := 6500
-const ANEL_ARVORES := 14.0
+## Metros além da borda até onde a encosta tem árvore, e até onde vai a serra.
+const FAIXA_ARVORES := 300.0
+const ALCANCE := 4350.0
 const ESPECIES := [0.42, 0.24, 0.0, 0.16, 0.10, 0.08]
 
 @export var material_mata: Material
 
 var _verts: PackedVector3Array
+var _anel_arvores := 0.0
 
 
 func criar(terreno: Terreno) -> void:
@@ -29,7 +32,7 @@ func criar(terreno: Terreno) -> void:
 	var verts := PackedVector3Array()
 	for k in ANEIS:
 		var s := pow(float(k) / (ANEIS - 1), 1.9)
-		var esc := 1.0 + s * 17.0
+		var esc := 1.0 + s * ALCANCE / meio
 		for i in volta:
 			var u := float(i % POR_LADO) / POR_LADO * 2.0 - 1.0
 			var p := [Vector2(u, -1), Vector2(1, u), Vector2(-u, 1), Vector2(-1, -u)][i / POR_LADO] as Vector2
@@ -57,6 +60,7 @@ func criar(terreno: Terreno) -> void:
 	mesh = st.commit()
 	material_override = material_mata
 	_verts = verts
+	_anel_arvores = pow(FAIXA_ARVORES / ALCANCE, 1.0 / 1.9) * (ANEIS - 1)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -71,7 +75,7 @@ func plantar(arvores: Arvores) -> void:
 	for e in ESPECIES.size():
 		lista.append([])
 	for n in ARVORES:
-		var kf := pow(sorte.randf(), 0.75) * ANEL_ARVORES + 0.15
+		var kf := pow(sorte.randf(), 0.75) * _anel_arvores + 0.15
 		var u := sorte.randf() * volta
 		var k := int(kf)
 		var i := int(u)
