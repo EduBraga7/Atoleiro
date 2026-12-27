@@ -76,6 +76,9 @@ avaria_irregular avaria_batida`.
 Para fotos: `testes/captura.tscn` (mundo; `ATOLEIRO_AVARIA=0.6` mostra o vapor do capô; `abertura:3.6:6` fotografa a abertura nesses segundos, `prologo:12:45` o prólogo) e `testes/telas.tscn` (telas da carreira); uso no topo do script.
 O trailer (`docs/trailer.mp4`) sai do jogo: `testes/trailer.gd` filma os planos em quadros soltos (`TRAILER_PROVA=1` faz só um
 de cada, para conferir) e `ferramentas/montar_trailer.py` junta com trilha, locutor e letreiros. Uso no topo de cada um.
+O `.exe` sai de `ferramentas/empacotar.py` (precisa dos modelos de exportação da Godot). Arquivo lido por `FileAccess` só entra no
+pacote se estiver no `include_filter` de `export_presets.cfg`; `res://` é só leitura no jogo exportado. O workflow `Versão Windows`
+monta e abre o jogo num Windows; etiqueta `v*` publica em Releases.
 Sem erro nem aviso no console, **também com janela**: shader e som não rodam em modo headless. Mudou visual: tire screenshot e olhe.
 
 ## Commits

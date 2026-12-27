@@ -73,6 +73,8 @@ godot --headless --path . --import
 godot --path .
 ```
 
+To build the Windows `.zip`, with Godot's export templates installed: `python3 ferramentas/empacotar.py`.
+
 The first import takes a minute or two. Press **F1** in game for the controls. The target is 60 FPS at 1080p on an RX 7600.
 
 ## Tests

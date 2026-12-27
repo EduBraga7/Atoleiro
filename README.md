@@ -78,6 +78,8 @@ godot --path .
 A primeira importação leva um ou dois minutos. Pelo editor: *Importar*, escolha `project.godot` e aperte **F5**.
 O `--depth 1` evita baixar o histórico de assets.
 
+Para gerar o `.zip` do Windows, com os modelos de exportação da Godot instalados: `python3 ferramentas/empacotar.py`.
+
 O projeto mira 60 FPS em 1080p numa RX 7600. A opção *Imagem*, no menu e na pausa, alterna entre Alta, Média e Baixa.
 
 <details>
