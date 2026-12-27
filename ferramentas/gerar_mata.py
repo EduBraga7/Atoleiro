@@ -353,6 +353,9 @@ def escaneada(fonte, nivel, linha, estica=(1, 1, 1), semente=0, cheia=1.0):
         v, f = d[f"{rot}{nivel}_v"].copy(), d[f"{rot}{nivel}_f"]
         v[:, :3] *= est
         v[:, 3:6] /= est
+        if rot == "tronco":
+            # O pé escaneado traz um pedaço do chão de origem: vai para debaixo da terra, e a raiz não sobra na ladeira.
+            v[:, 2] -= 1.0 * np.clip((0.35 - v[:, 2]) / 0.35, 0, 1)
         cor = np.column_stack([np.clip(0.35 + 0.65 * np.exp(-np.maximum(v[:, 2] - 4, 0) * 0.18), 0, 1), np.zeros(len(v)), np.zeros(len(v)), np.ones(len(v))])
         mal.por(v[:, :3], v[:, 3:6], v[:, 6:8], cor, f, mat)
     ref = d["cartoes0"][:, :3] * est
@@ -531,6 +534,12 @@ def montar():
             if nivel == 0 and nome in ESPECIES:
                 v = np.concatenate(mal.v)
                 medidas[nome] = dict(raio=round(float(np.percentile(np.hypot(v[:, 0], v[:, 1]), 99.5)), 3), altura=round(float(v[:, 2].max()), 3))
+    # "quadro" é escrito por longe(): sem refazer as fotos, vale o que já estava lá.
+    antigo = RAIZ / "assets/modelos/mata.json"
+    if antigo.exists():
+        for nome, m in json.loads(antigo.read_text())["medidas"].items():
+            if nome in medidas and "quadro" in m:
+                medidas[nome]["quadro"] = m["quadro"]
     (RAIZ / "assets/modelos/mata.json").write_text(json.dumps(dict(especies=ESPECIES, medidas=medidas)))
     bpy.ops.wm.save_as_mainfile(filepath=str(CACHE / "mata.blend"))
     for ob in bpy.data.objects:
