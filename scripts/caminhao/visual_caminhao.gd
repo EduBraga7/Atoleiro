@@ -38,6 +38,8 @@ const MATERIAIS := {
 	"Mostrador": [Color("e6dcc0"), 0.5, 0.0, 0.6, 0.0, 0.1],
 }
 
+## Voltas do volante para cada ângulo da roda.
+const VOLTAS := 9.0
 const VAPOR := Color(0.86, 0.86, 0.84)
 const FUMACA := Color(0.10, 0.09, 0.085)
 
@@ -51,8 +53,10 @@ var _cubos: Array[Node3D] = []
 var _giros: Array[MeshInstance3D] = []
 var _eixos: Array[Node3D] = []
 var _centros := PackedVector3Array()
-var _volante: Node3D
+var _volante: MeshInstance3D
 var _volante_base := Basis.IDENTITY
+## Só nasce quando alguém pega o veículo: a frota parada fica com a cabine vazia.
+var _motorista: Motorista
 var _farois: Array[SpotLight3D] = []
 var _luz_painel: OmniLight3D
 var _luz_atras: OmniLight3D
@@ -81,6 +85,7 @@ func _montar() -> void:
 	_giros.clear()
 	_eixos.clear()
 	_farois.clear()
+	_motorista = null
 	_raiz = Node3D.new()
 	add_child(_raiz)
 	var ficha := _caminhao.ficha
@@ -346,7 +351,9 @@ func _physics_process(_dt: float) -> void:
 		_giros[i].basis = Basis(Vector3.RIGHT, r.rotacao if r.esquerda else -r.rotacao)
 	for i in _eixos.size():
 		_por_eixo(_eixos[i], _centros[i * 2], _centros[i * 2 + 1])
-	_volante.basis = _volante_base * Basis(Vector3.UP, _caminhao.angulo_volante * 9.0)
+	_volante.basis = _volante_base * Basis(Vector3.UP, _caminhao.angulo_volante * VOLTAS)
+	if _dt > 0.0 and _motorista != null and _motorista.visible:
+		_motorista.sentir(_dt)
 
 
 func _por_eixo(eixo: Node3D, e: Vector3, d: Vector3) -> void:
@@ -354,8 +361,9 @@ func _por_eixo(eixo: Node3D, e: Vector3, d: Vector3) -> void:
 	eixo.transform = Transform3D(Basis(Vector3.BACK, inclina), (e + d) * 0.5)
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	_barrear()
+	_dirigir(dt)
 	_vaporizar()
 	var ligado := _caminhao.farol
 	for f in _farois:
@@ -370,6 +378,20 @@ func _process(_dt: float) -> void:
 	_acender("Re", Color(1.0, 1.0, 0.95), 3.0 if re else 0.0)
 	_acender("Pisca", Color(1.0, 0.4, 0.05), 0.8 if ligado else 0.0)
 	_acender("Mostrador_dentro", Color(1.0, 0.75, 0.4), 0.5 if ligado else 0.0)
+
+
+## Motorista no banco só com o veículo na mão de alguém.
+func _dirigir(dt: float) -> void:
+	var tem := _caminhao.tem_motorista()
+	if tem and _motorista == null:
+		_motorista = Motorista.new()
+		_raiz.add_child(_motorista)
+		_motorista.montar(_caminhao, _raiz.get_child(0) as Node3D, _volante, _volante_base)
+	if _motorista == null:
+		return
+	_motorista.visible = tem
+	if tem:
+		_motorista.animar(dt)
 
 
 ## Barro e molhado são de cada veículo: só reescreve o material quando mudou de verdade.

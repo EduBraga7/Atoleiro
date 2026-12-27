@@ -26,6 +26,8 @@ const CONTATOS := 24
 
 ## Falso nos testes e na câmera do menu: os comandos vêm de fora.
 @export var jogador := true
+## Dirigido por roteiro (prólogo, fotos): tem gente na cabine, mas o teclado não manda.
+var encenado := false
 ## Números deste veículo. Sem uma própria, usa a do veículo dirigido.
 var ficha: Ficha
 ## Cor no lugar da de fábrica ("" = de fábrica).
@@ -409,6 +411,11 @@ func _cochilar(dt: float) -> void:
 	_parado_ha += dt
 	if _parado_ha > SONO and carroceria.assentada():
 		dormir()
+
+
+## Tem alguém no banco? Frota parada e carcaça ficam com a cabine vazia.
+func tem_motorista() -> bool:
+	return jogador or encenado
 
 
 ## O jogador desceu: fica no freio de mão, com o cabo como estiver.

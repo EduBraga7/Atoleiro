@@ -176,6 +176,7 @@ func _abrir_pista() -> Node3D:
 	# Reflexo do céu em baixa: calcular em alta sem GPU leva minutos.
 	amb.sky.radiance_size = Sky.RADIANCE_SIZE_32
 	(pista.get_node("Caminhao") as Caminhao).jogador = false
+	(pista.get_node("Caminhao") as Caminhao).encenado = true
 	# Para achar o que pesa: ATOLEIRO_SEM="Capim,Arvores,Hud,sombra,nevoa,ssr,ssao"
 	for nome in OS.get_environment("ATOLEIRO_SEM").split(",", false):
 		match nome:
@@ -244,6 +245,7 @@ func _medir() -> void:
 	var pista := _mapa().instantiate()
 	add_child(pista)
 	(pista.get_node("Caminhao") as Caminhao).jogador = false
+	(pista.get_node("Caminhao") as Caminhao).encenado = true
 	var amb := (pista.get_node("Ambiente") as WorldEnvironment).environment
 	for k in 3:
 		await RenderingServer.frame_post_draw

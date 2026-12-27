@@ -322,6 +322,7 @@ func _t_volante() -> void:
 	_j.aceitar("telhas", 0)
 	await _esperar(0.5)
 	_conferir(_j.dirigir("mutuca") and _j.caminhao() == mutuca and Config.veiculo == "mutuca" and not mutuca.freeze, "passa para o volante da Mutuca")
+	_conferir(mutuca.tem_motorista() and not tropeiro.tem_motorista(), "o motorista vai junto: cabine do Tropeiro vazia")
 	_conferir(tropeiro.carroceria.total() == 4 and Carreira.levando == "tropeiro" and mutuca.carroceria.tipo == "", "a carga continua no Tropeiro")
 	mutuca.jogador = false
 	mutuca.cmd_freio_mao = false

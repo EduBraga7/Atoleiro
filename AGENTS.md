@@ -37,6 +37,8 @@ Leia antes de mexer. Design em `docs/GDD.md`; origem de assets em `docs/CREDITOS
 - Veículo parado sem motorista dorme (`Caminhao.dormir`): quem mexer nele chama `acordar()`.
 - Avaria só vem de contato (`Caminhao._integrate_forces`), nunca de diferença de velocidade. Quem põe o veículo num lugar
   ou mexe no peso dele chama `relevar()`; quem compara velocidade entre passos zera a memória junto (`zerar_tranco()`).
+- Gente na cabine só com `Caminhao.tem_motorista()` (jogador, ou `encenado` em roteiro e foto). Lugar no banco, tamanho e pedais
+  vêm da ficha (`motorista*`); `Motorista` leva mãos e pés até lá sozinho. Mexeu em volante, banco ou ficha: rode o caso `motorista`.
 - Lugar da carga na carroceria é calculado (`Carroceria.lugares`), não escrito: carga nova só pede peso e tamanho.
 
 ## Visual

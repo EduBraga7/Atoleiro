@@ -7,6 +7,7 @@ Tudo que está no jogo é próprio (gerado pelos scripts de `ferramentas/`) ou t
 | `assets/modelos/caminhao.glb`, `mutuca.glb`, `boiadeiro.glb`, `carrapato.glb`, `jatoba.glb`, `cascudo.glb`, `carcara.glb` | próprios, `ferramentas/gerar_caminhao.py` e um `gerar_<nome>.py` por veículo (peças comuns em `pecas_caminhao.py`) | do projeto |
 | `assets/texturas/veiculos/*` | próprias, fotos tiradas no jogo com `testes/captura.tscn` | do projeto |
 | `assets/modelos/objetos.glb` (cargas, ancoragem, gancho, baliza) | próprio, `ferramentas/gerar_objetos.py` | do projeto |
+| `assets/modelos/motorista.glb`, `assets/texturas/motorista/*` | próprio, modelado e pintado por `ferramentas/gerar_motorista.py` (bordado do boné escrito com Liberation Sans, OFL 1.1) | do projeto |
 | `assets/modelos/pedras.glb` | próprio, `ferramentas/gerar_pedras.py` | do projeto |
 | `assets/modelos/mata.glb`, `assets/texturas/mata_*` | árvores escaneadas do [Poly Haven](https://polyhaven.com) remontadas para o jogo por `ferramentas/assar_arvore.py` e `gerar_mata.py`: Tree Small 02 (canela e angico), Jacaranda Tree, Island Tree 02 (figueira), Shrub 02. Palmeira, embaúba e bananeira são próprias | CC0 / do projeto |
 | `assets/modelos/rasteiras.glb`, `assets/texturas/rasteiras_*` | plantas do [Poly Haven](https://polyhaven.com), `ferramentas/gerar_rasteiras.py`: Fern 02, Calathea Orbifolia 01, Anthurium Botany 01, Pachira Aquatica 01 | CC0 |

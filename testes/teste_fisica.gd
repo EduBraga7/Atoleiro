@@ -6,7 +6,7 @@ var _casos := ["parado", "arrancada", "frenagem", "curva", "ladeira", "lama_rasa
 	"lama_funda_4x4", "lama_funda_afobado", "pedras", "subida", "paredao_4x2", "paredao_4x4", "vau_fundo",
 	"tombar", "volta", "sulco",
 	"guincho_atolado", "guincho_paredao", "guincho_limites", "reboque", "sapata", "carga_peso", "carga_toras", "carga_gerador", "carga_estrada", "carga_lama",
-	"avaria_cintas", "avaria_irregular", "avaria_batida"]
+	"avaria_cintas", "avaria_irregular", "avaria_batida", "motorista"]
 var _falhas := 0
 var _mapa := "res://assets/terreno/pista"
 var _mundo: Node3D
@@ -812,3 +812,28 @@ func _t_avaria_batida() -> void:
 	var antes := _c.avaria
 	await _esperar(4.0)
 	_conferir(_c.avaria == antes, "tombado e parado não piora")
+
+
+## Mãos no aro e braço sem esticar com o volante de um lado ao outro, e cabine vazia sem ninguém dirigindo.
+func _t_motorista() -> void:
+	_c.jogador = true
+	var com := _c.tem_motorista()
+	_c.jogador = false
+	_conferir(com and not _c.tem_motorista(), "motorista só com alguém dirigindo")
+	var modelo := VisualCaminhao.estatico(_c.ficha.id, false)
+	_c.add_child(modelo)
+	var volante := modelo.get_node("Volante") as MeshInstance3D
+	var m := Motorista.new()
+	_c.add_child(m)
+	m.montar(_c, modelo, volante, volante.basis)
+	var pior := m.folga()
+	var maximo := deg_to_rad(_c.ficha.numero("direcao", "angulo_max_graus"))
+	for i in 720:
+		_c.angulo_volante = maximo * sin(i * TAU / 360.0)
+		m.animar(1.0 / 60.0)
+		pior = Vector2(maxf(pior.x, m.folga().x), maxf(pior.y, m.folga().y))
+	_conferir(pior.x < 0.06, "mãos no aro (saem no máximo %.0f mm ao trocar a pega)" % (pior.x * 1000.0))
+	_conferir(pior.y < 0.035, "braços alcançam o volante (falta no máximo %.0f mm)" % (pior.y * 1000.0))
+	_c.angulo_volante = 0.0
+	m.queue_free()
+	modelo.queue_free()

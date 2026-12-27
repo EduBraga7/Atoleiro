@@ -164,6 +164,7 @@ func _por_encalhado() -> void:
 func _por_caminhao() -> void:
 	_tracar("cabine")
 	_caminhao.jogador = false
+	_caminhao.encenado = true
 	_caminhao.reposicionar(_na_via())
 	_caminhao.sujeira = 0.45
 	_caminhao.cmd_freio_mao = true
