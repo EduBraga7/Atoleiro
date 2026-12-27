@@ -35,7 +35,7 @@ func montar() -> void:
 			primeiro = b
 	v.add_child(Papel.risco())
 	v.add_child(Papel.linha("Dinheiro", Carreira.reais(Carreira.dinheiro), 30, Papel.TERRA if Carreira.dinheiro < 0 else Papel.TINTA, Papel.F_FORTE))
-	por(Papel.texto(dica_fechar(), 26, Color(0.92, 0.87, 0.76, 0.7)), 560, 970, 400, 40)
+	por(Papel.texto(dica_fechar(), 26, Color(0.92, 0.87, 0.76, 0.7)), 560, 1016, 400, 40)
 	primeiro.grab_focus.call_deferred()
 
 

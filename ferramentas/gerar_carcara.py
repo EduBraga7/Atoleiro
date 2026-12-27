@@ -41,7 +41,7 @@ def cabine():
         secs = []
         for y, z in ((2.18, 1.10), (2.42, 1.48), (2.66, 1.62), (3.54, 1.62), (3.78, 1.48), (3.98, 1.14)):
             secs.append([(s * x, y, z + d) for x, d in ((1.12, 0.0), (1.355, 0.0), (1.375, -0.018), (1.375, -0.050), (1.35, -0.050), (1.335, -0.026), (1.12, -0.026))])
-        obs.append(loft(secs, "Pintura", nome="aba", angulo=30))
+        obs.append(loft(secs, "Aco", nome="aba", chanfro=0.005, angulo=25))
         obs.append(caixa((0.40, 0.014, 0.40), (s * 1.12, 2.25, 0.92), "Borracha", 0.004))
         # Espelho quadrado de braço reto
         obs.append(tubo([(s * 1.22, 4.14, 2.66), (s * 1.50, 4.22, 2.70), (s * 1.50, 4.22, 2.20), (s * 1.27, 4.16, 2.24)], 0.014, "Aco", suave=False))
@@ -145,7 +145,7 @@ def chassi():
         # Para-lamas de chapa dobrada: o do segundo eixo e o corrido dos dois de trás
         for cam in (((0.80, 1.18), (1.00, 1.46), (1.24, 1.565), (1.96, 1.565), (2.14, 1.46)), ((-0.72, 1.14), (-0.92, 1.44), (-1.16, 1.555), (-3.34, 1.555), (-3.58, 1.44), (-3.78, 1.14))):
             secs = [[(s * x, y, z + d) for x, d in ((0.74, 0.0), (1.33, 0.0), (1.345, -0.016), (1.345, -0.045), (1.325, -0.045), (1.31, -0.022), (0.74, -0.022))] for y, z in cam]
-            obs.append(loft(secs, "Aco", nome="paralama", angulo=30))  # fosco: de raspão a pintura vira espelho
+            obs.append(loft(secs, "Aco", nome="paralama", chanfro=0.005, angulo=25))
         obs.append(caixa((0.56, 0.014, 0.52), (s * 1.05, -3.84, 0.88), "Borracha", 0.004))
         # Tanques cilíndricos compridos entre os grupos de eixo
         obs.append(cilindro(0.33, 1.30, (s * 0.92, 0.05, 1.02), "Aco", "Y", 40, 0.03))
