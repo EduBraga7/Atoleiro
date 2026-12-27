@@ -1,6 +1,6 @@
 extends Node
 ## Testes de física sem janela. Rode todos ou só alguns:
-##   godot --headless --fixed-fps 120 --path . res://testes/teste_fisica.tscn [-- nome ...]
+##   godot --headless --fixed-fps 120 --path . res://testes/teste_fisica.tscn [-- [--veiculo=mutuca] nome ...]
 
 var _casos := ["parado", "arrancada", "frenagem", "curva", "ladeira", "lama_rasa_4x2", "lama_funda_4x2",
 	"lama_funda_4x4", "lama_funda_afobado", "pedras", "subida", "paredao_4x2", "paredao_4x4", "vau_fundo",
@@ -23,6 +23,10 @@ func _rodar() -> void:
 	var pedidos := Array(OS.get_cmdline_user_args())
 	_rastro = pedidos.has("--rastro")
 	pedidos.erase("--rastro")
+	for p: String in pedidos.duplicate():
+		if p.begins_with("--veiculo="):
+			Config.vestir(p.trim_prefix("--veiculo="))
+			pedidos.erase(p)
 	for caso: String in (pedidos if not pedidos.is_empty() else _casos):
 		_mundo = Node3D.new()
 		add_child(_mundo)
@@ -463,6 +467,8 @@ func _t_carga_peso() -> void:
 	var vazio := _c.center_of_mass
 	var b := _c.carroceria
 	for tipo: String in Carroceria.TIPOS:
+		if b.lugares(tipo).is_empty():
+			continue
 		b.carregar(tipo)
 		await _esperar(3.0)
 		var soma := 0.0
@@ -472,7 +478,7 @@ func _t_carga_peso() -> void:
 			"%s: %.1f t, CG sobe %.0f cm e recua %.0f cm, molas %s" % [b.nome, _c.mass / 1000, (_c.center_of_mass.y - vazio.y) * 100,
 			(_c.center_of_mass.z - vazio.z) * 100, _c.rodas.map(func(r: Roda) -> String: return "%.2f" % r.compressao)])
 	b.carregar("")
-	_conferir(absf(_c.mass - 6200.0) < 1.0, "esvaziar devolve o peso")
+	_conferir(absf(_c.mass - Config.numero("chassi", "massa")) < 1.0, "esvaziar devolve o peso")
 
 
 func _t_carga_toras() -> void:
@@ -507,7 +513,7 @@ func _t_carga_estrada() -> void:
 	b.carregar("sacas")
 	await _esperar(1.0)
 	var t := await _seguir([Vector2(62, 96), Vector2(92, 84), Vector2(104, 58), Vector2(103, 32)], 60, 25)
-	_conferir(t > 0.0 and b.presos() == 6, "asfalto e lama rasa a 25 km/h: cintas em %.0f%%" % (b.aperto * 100))
+	_conferir(t > 0.0 and b.presos() == b.total(), "asfalto e lama rasa a 25 km/h: cintas em %.0f%%" % (b.aperto * 100))
 	_c.cmd_acelerar = 0.0
 	_ir(0)
 	b.soltar_cintas()
@@ -515,20 +521,20 @@ func _t_carga_estrada() -> void:
 	var soma := 0.0
 	for r in _c.rodas:
 		soma += r.carga
-	_conferir(b.a_bordo() == 6 and absf(soma - (_c.mass + 1440.0) * 9.81) < 3500.0,
+	_conferir(b.a_bordo() == b.total() and absf(soma - (_c.mass + b.total() * 240.0) * 9.81) < 3500.0,
 		"soltas e paradas ficam a bordo e pesam (%.1f kN)" % (soma / 1000))
 	var p := _c.global_position
 	await _esperar(2.0)
 	_conferir(p.distance_to(_c.global_position) < 0.05, "carga solta não empurra o caminhão parado")
 	b.apertar()
-	_conferir(b.presos() == 6, "apertar amarra de novo onde está")
+	_conferir(b.presos() == b.total(), "apertar amarra de novo onde está")
 	# Curva no limite com carga solta: conta quantas escapam, só informativo.
 	b.soltar_cintas()
 	_c.cmd_acelerar = 1.0
 	await _esperar(4.5)
 	_c.cmd_volante = 1.0
 	await _esperar(3.0)
-	print("       curva forte sem cinta: %d de 6 a bordo" % b.a_bordo())
+	print("       curva forte sem cinta: %d a bordo" % b.a_bordo())
 
 
 func _t_carga_lama() -> void:

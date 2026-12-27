@@ -15,7 +15,7 @@ const F_MEDIA := preload("res://assets/fontes/barlow_condensed_500.woff2")
 const AJUDA := [
 	["+H", "Buzinar: chama quem carrega e descarrega", "D-pad dir."], ["+Tab", "Mapa", "Pausa > Mapa"], ["+Backspace", "Pedir resgate", "Back"],
 	["W / S", "Acelerar / frear e ré", "RT / LT"], ["A / D", "Virar", "Analógico esq."],
-	["Espaço", "Freio de mão", "A"], ["Q", "4x4", "X"], ["E", "Bloqueio de diferencial", "B"],
+	["Espaço", "Freio de mão", "A"], ["Q", "Tração em todas as rodas", "X"], ["E", "Bloqueio de diferencial", "B"],
 	["R", "Reduzida (quase parado)", "D-pad cima"], ["Shift / Ctrl", "Marcha + / −", "RB / LB"],
 	["G", "Câmbio automático / manual", "D-pad esq."], ["C", "Câmera externa / cabine", "Y"],
 	["Mouse", "Olhar e zoom", "Analógico dir."], ["F / H", "Farol / buzina", "D-pad baixo / dir."],
@@ -122,11 +122,12 @@ func _desenhar_mostrador(c: Vector2) -> void:
 	var a1 := deg_to_rad(400.0)
 	_painel.draw_circle(c, raio + 26.0, Color(0.05, 0.035, 0.03, 0.42))
 	_painel.draw_arc(c, raio, a0, a1, 72, APAGADO, 5.0, true)
-	var teto := 3000.0
+	var maximo := tr.rpm_max()
+	var teto := ceilf((maximo + 100.0) / 500.0) * 500.0
 	var frac := clampf(tr.rpm / teto, 0.0, 1.0)
-	_painel.draw_arc(c, raio, lerpf(a0, a1, 2500.0 / teto), a1, 24, Color(VERMELHO, 0.75), 5.0, true)
-	var cor := CREME if tr.rpm < 2450.0 else VERMELHO
-	if tr.rpm > 1100.0 and tr.rpm < 2000.0:
+	_painel.draw_arc(c, raio, lerpf(a0, a1, maximo * 0.9 / teto), a1, 24, Color(VERMELHO, 0.75), 5.0, true)
+	var cor := CREME if tr.rpm < maximo * 0.88 else VERMELHO
+	if tr.rpm > maximo * 0.39 and tr.rpm < maximo * 0.72:
 		cor = VERDE
 	_painel.draw_arc(c, raio, a0, lerpf(a0, a1, maxf(frac, 0.004)), 64, cor, 9.0, true)
 	for i in 7:
@@ -142,7 +143,7 @@ func _desenhar_mostrador(c: Vector2) -> void:
 	_escrever("AUTO" if tr.automatico else "MANUAL", c + Vector2(0, 122), 17, Color(CREME, 0.6), F_FORTE,
 		HORIZONTAL_ALIGNMENT_CENTER, 200)
 
-	var itens := [["4x4", tr.quatro_por_quatro, VERDE], ["BLOQUEIO", tr.bloqueio, AMBAR],
+	var itens := [[tr.texto_tracao(), tr.quatro_por_quatro, VERDE], ["BLOQUEIO", tr.bloqueio, AMBAR],
 		["REDUZIDA", tr.reduzida, AMBAR], ["FREIO", caminhao.cmd_freio_mao, VERMELHO]]
 	var y := c.y - 62.0
 	_painel.draw_style_box(_fundo, Rect2(c.x - raio - 268.0, y - 38.0, 250.0, 190.0))

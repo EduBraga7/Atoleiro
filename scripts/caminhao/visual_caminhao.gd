@@ -1,9 +1,9 @@
 class_name VisualCaminhao
 extends Node3D
 ## Liga o modelo 3D à física: materiais, rodas, eixos, volante, luzes e sujeira.
-## Os nomes de material e de peça vêm de ferramentas/gerar_caminhao.py.
+## Os nomes de material e de peça são contrato com os geradores em ferramentas/ (gerar_caminhao.py e irmãos).
 
-const MODELO := "res://assets/modelos/caminhao.glb"
+const MODELOS := "res://assets/modelos/%s.glb"
 const SHADER := preload("res://shaders/lataria.gdshader")
 
 ## cor, rugosidade, metal, verniz, veio, desgaste
@@ -32,13 +32,13 @@ const MATERIAIS := {
 }
 
 var _caminhao: Caminhao
+## Tudo que muda com o veículo mora aqui dentro.
+var _raiz: Node3D
 var _materiais := {}
 var _cubos: Array[Node3D] = []
 var _giros: Array[MeshInstance3D] = []
-## As rodas do modelo ficam escondidas e servem de molde.
-var _modelos_roda := {}
-var _eixo_d: Node3D
-var _eixo_t: Node3D
+var _eixos: Array[Node3D] = []
+var _centros := PackedVector3Array()
 var _volante: Node3D
 var _volante_base := Basis.IDENTITY
 var _farois: Array[SpotLight3D] = []
@@ -48,45 +48,97 @@ var _luz_atras: OmniLight3D
 
 func _ready() -> void:
 	_caminhao = get_parent() as Caminhao
+	set_physics_process(false)
+	set_process(false)
 	if DisplayServer.get_name() == "headless":
-		set_physics_process(false)
-		set_process(false)
 		return
-	_criar_materiais()
-	var modelo := (load(MODELO) as PackedScene).instantiate() as Node3D
-	add_child(modelo)
-	_vestir(modelo)
-	for nome: String in ["RodaDianteira", "RodaTraseira", "RodaDianteiraLama", "RodaTraseiraLama"]:
-		var molde := modelo.get_node(nome) as MeshInstance3D
-		molde.hide()
-		_modelos_roda[nome] = molde
-	_eixo_d = modelo.get_node("EixoDianteiro")
-	_eixo_t = modelo.get_node("EixoTraseiro")
+	_caminhao.montou.connect(_montar)
+	Carreira.melhorou.connect(func(_id: String) -> void: _calcar())
+
+
+func _montar() -> void:
+	if _raiz != null:
+		_raiz.queue_free()
+	_cubos.clear()
+	_giros.clear()
+	_eixos.clear()
+	_farois.clear()
+	_raiz = Node3D.new()
+	add_child(_raiz)
+	_materiais = _criar_materiais(Config.veiculo)
+	var modelo := _abrir_modelo(Config.veiculo, _materiais)
+	_raiz.add_child(modelo)
 	_volante = modelo.get_node("Volante")
 	_volante_base = _volante.basis
-	for i in 4:
+	_centros.resize(_caminhao.rodas.size())
+	for i in _caminhao.rodas.size():
 		var cubo := Node3D.new()
-		add_child(cubo)
+		_raiz.add_child(cubo)
 		var giro := MeshInstance3D.new()
 		cubo.add_child(giro)
 		_cubos.append(cubo)
 		_giros.append(giro)
+	for i in _caminhao.rodas.size() / 2:
+		_eixos.append(_eixo_do(modelo, i))
 	_calcar()
-	Carreira.melhorou.connect(func(_id: String) -> void: _calcar())
 	_criar_luzes()
 	var relogios := Mostradores.new()
 	relogios.caminhao = _caminhao
-	add_child(relogios)
+	_raiz.add_child(relogios)
+	set_physics_process(true)
+	set_process(true)
+
+
+## O modelo traz um eixo da frente e um de trás; o terceiro é cópia do de trás.
+static func _eixo_do(modelo: Node, i: int) -> Node3D:
+	if i < 2:
+		return modelo.get_node("EixoDianteiro" if i == 0 else "EixoTraseiro")
+	var copia := modelo.get_node("EixoTraseiro").duplicate() as Node3D
+	modelo.add_child(copia)
+	return copia
+
+
+## Abre o modelo com os materiais do jogo. As rodas ficam escondidas e servem de molde.
+static func _abrir_modelo(id: String, materiais: Dictionary) -> Node3D:
+	var modelo := (load(MODELOS % Config.ficha("modelo", id)) as PackedScene).instantiate() as Node3D
+	_vestir(modelo, materiais)
+	for nome: String in ["RodaDianteira", "RodaTraseira", "RodaDianteiraLama", "RodaTraseiraLama"]:
+		(modelo.get_node(nome) as Node3D).hide()
+	return modelo
+
+
+## Veículo parado no pátio da oficina: só o modelo, apoiado nas molas, sem física nem luz.
+static func estatico(id: String, lameiro: bool) -> Node3D:
+	var materiais := _criar_materiais(id)
+	for m: Material in materiais.values():
+		if m is ShaderMaterial:
+			(m as ShaderMaterial).set_shader_parameter("acompanha", 0.0)
+	var modelo := _abrir_modelo(id, materiais)
+	var eixos: Array = Config.ficha("eixos", id)
+	# Vazio e parado, o cubo fica à altura do raio do pneu, menos o amasso da borracha.
+	var altura := Config.de_outro(id, "roda", "raio") - 0.01
+	for i in eixos.size():
+		_eixo_do(modelo, i).position = Vector3(0.0, altura, eixos[i][0])
+		for lado: float in [-1.0, 1.0]:
+			var roda := MeshInstance3D.new()
+			_por_pneu(roda, modelo, i == 0, lameiro)
+			roda.position = Vector3(lado * float(eixos[i][1]), altura, eixos[i][0])
+			roda.rotation = Vector3(float(i) * 0.7 + lado, 0.0 if lado > 0.0 else PI, 0.0)
+			modelo.add_child(roda)
+	return modelo
+
+
+static func _por_pneu(roda: MeshInstance3D, modelo: Node, dianteira: bool, lameiro: bool) -> void:
+	var molde := modelo.get_node(("RodaDianteira" if dianteira else "RodaTraseira") + ("Lama" if lameiro else "")) as MeshInstance3D
+	roda.mesh = molde.mesh
+	for s in molde.mesh.get_surface_count():
+		roda.set_surface_override_material(s, molde.get_surface_override_material(s))
 
 
 ## Põe o pneu original ou o lameiro, conforme a oficina.
 func _calcar() -> void:
-	var fim := "Lama" if Carreira.ativa and Carreira.tem("pneu") else ""
-	for i in 4:
-		var origem := _modelos_roda[("RodaDianteira" if i < 2 else "RodaTraseira") + fim] as MeshInstance3D
-		_giros[i].mesh = origem.mesh
-		for s in origem.mesh.get_surface_count():
-			_giros[i].set_surface_override_material(s, origem.get_surface_override_material(s))
+	for i in _giros.size():
+		_por_pneu(_giros[i], _raiz.get_child(0), i < 2, Carreira.ativa and Carreira.tem("pneu"))
 
 
 ## Material do caminhão pelo nome; as cargas usam os mesmos.
@@ -104,48 +156,57 @@ static func criar_material(nome: String, altura := 0.0) -> ShaderMaterial:
 	return m
 
 
-func _criar_materiais() -> void:
+static func _criar_materiais(id: String) -> Dictionary:
+	var materiais := {}
 	for nome: String in MATERIAIS:
-		_materiais[nome] = criar_material(nome)
-	var filete := _materiais["Filete"] as ShaderMaterial
+		materiais[nome] = criar_material(nome)
+	(materiais["Pintura"] as ShaderMaterial).set_shader_parameter("cor", Color(Config.ficha("pintura", id) as String))
+	var filete := materiais["Filete"] as ShaderMaterial
 	filete.set_shader_parameter("usa_textura", true)
 	filete.set_shader_parameter("textura", load("res://assets/texturas/filete.png"))
-	(_materiais["Pneu"] as ShaderMaterial).set_shader_parameter("barro_extra", 0.12)
+	(materiais["Pneu"] as ShaderMaterial).set_shader_parameter("barro_extra", 0.12)
 	var vidro := StandardMaterial3D.new()
 	vidro.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	vidro.albedo_color = Color(0.05, 0.07, 0.065, 0.28)
 	vidro.roughness = 0.04
 	vidro.metallic_specular = 0.7
 	vidro.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_materiais["Vidro"] = vidro
+	materiais["Vidro"] = vidro
+	# Variante por contexto: roda usa altura fixa; dentro da cabine quase não suja.
+	for nome: String in MATERIAIS:
+		if nome == "Vidro":
+			continue
+		for lugar: Array in [["_roda", 0.35], ["_eixo", 0.5], ["_dentro", 3.0]]:
+			var copia := (materiais[nome] as ShaderMaterial).duplicate() as ShaderMaterial
+			copia.set_shader_parameter("peso_altura", 0.0)
+			copia.set_shader_parameter("altura_base", lugar[1])
+			materiais[nome + (lugar[0] as String)] = copia
+	return materiais
 
 
-func _vestir(raiz: Node) -> void:
+static func _vestir(raiz: Node, materiais: Dictionary) -> void:
 	for no: MeshInstance3D in raiz.find_children("*", "MeshInstance3D", true, false):
-		var gira := no.name.begins_with("Roda")
-		var eixo := no.name.begins_with("Eixo")
-		var dentro := no.name == "Interior" or no.name == "Volante"
+		var lugar := ""
+		if no.name.begins_with("Roda"):
+			lugar = "_roda"
+		elif no.name.begins_with("Eixo"):
+			lugar = "_eixo"
+		elif no.name == "Interior" or no.name == "Volante":
+			lugar = "_dentro"
 		for i in no.mesh.get_surface_count():
 			var original := no.mesh.surface_get_material(i)
 			var nome := original.resource_name if original != null else "Aco"
-			var m: Material = _materiais.get(nome, _materiais["Aco"])
-			if m is ShaderMaterial and (gira or eixo or dentro):
-				# Variante por contexto: roda usa altura fixa; dentro da cabine quase não suja.
-				var chave: String = nome + ("_roda" if gira else ("_eixo" if eixo else "_dentro"))
-				if not _materiais.has(chave):
-					var copia := m.duplicate() as ShaderMaterial
-					copia.set_shader_parameter("peso_altura", 0.0)
-					copia.set_shader_parameter("altura_base", 0.35 if gira else (0.5 if eixo else 3.0))
-					_materiais[chave] = copia
-				m = _materiais[chave]
-			no.set_surface_override_material(i, m)
+			if not materiais.has(nome):
+				nome = "Aco"
+			no.set_surface_override_material(i, materiais[nome if nome == "Vidro" else nome + lugar])
 
 
 func _criar_luzes() -> void:
-	for x: float in [-0.78, 0.78]:
+	var lugar := Config.ponto("farol")
+	for lado: float in [-1.0, 1.0]:
 		var f := SpotLight3D.new()
-		f.position = Vector3(x, 1.23, -2.92)
-		f.rotation_degrees = Vector3(-4.0, -x * 2.0, 0.0)
+		f.position = Vector3(lugar.x * lado, lugar.y, lugar.z)
+		f.rotation_degrees = Vector3(-4.0, -lado * 1.6, 0.0)
 		f.light_color = Color(1.0, 0.86, 0.66)
 		f.light_energy = 30.0
 		f.spot_range = 75.0
@@ -156,35 +217,34 @@ func _criar_luzes() -> void:
 		f.shadow_enabled = true
 		f.shadow_bias = 0.05
 		f.visible = false
-		add_child(f)
+		_raiz.add_child(f)
 		_farois.append(f)
 	_luz_painel = OmniLight3D.new()
-	_luz_painel.position = Vector3(-0.42, 2.0, -0.72)
+	_luz_painel.position = Config.ponto("olho") + Vector3(0.0, -0.14, -0.42)
 	_luz_painel.light_color = Color(1.0, 0.7, 0.4)
 	_luz_painel.light_energy = 0.12
 	_luz_painel.omni_range = 0.9
 	_luz_painel.visible = false
-	add_child(_luz_painel)
+	_raiz.add_child(_luz_painel)
 	_luz_atras = OmniLight3D.new()
-	_luz_atras.position = Vector3(0.0, 0.9, 4.05)
+	_luz_atras.position = Config.ponto("lanterna")
 	_luz_atras.light_color = Color(1.0, 0.12, 0.06)
 	_luz_atras.omni_range = 4.0
 	_luz_atras.visible = false
-	add_child(_luz_atras)
+	_raiz.add_child(_luz_atras)
 
 
 func _physics_process(_dt: float) -> void:
-	var centros: Array[Vector3] = []
-	for i in 4:
+	for i in _cubos.size():
 		var r := _caminhao.rodas[i]
 		var centro := r.position - Vector3(0.0, r.extensao, 0.0)
-		centros.append(centro)
+		_centros[i] = centro
 		var virada := PI if r.esquerda else 0.0
 		_cubos[i].transform = Transform3D(Basis(Vector3.UP, r.angulo + virada), centro)
 		# Roda andando para a frente (-Z) gira negativo em X; no lado virado, o contrário.
 		_giros[i].basis = Basis(Vector3.RIGHT, r.rotacao if r.esquerda else -r.rotacao)
-	_por_eixo(_eixo_d, centros[0], centros[1])
-	_por_eixo(_eixo_t, centros[2], centros[3])
+	for i in _eixos.size():
+		_por_eixo(_eixos[i], _centros[i * 2], _centros[i * 2 + 1])
 	_volante.basis = _volante_base * Basis(Vector3.UP, _caminhao.angulo_volante * 9.0)
 
 

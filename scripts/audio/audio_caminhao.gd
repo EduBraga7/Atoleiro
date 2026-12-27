@@ -18,6 +18,10 @@ var _impacto: AudioStreamPlayer3D
 var _buzina: AudioStreamPlayer3D
 ## Assobio da turbina: só toca com o motor melhorado na oficina.
 var _turbina: AudioStreamPlayer3D
+## Tom do motor do veículo e a rotação máxima dele.
+var _tom := 1.0
+## Sons que saem de um ponto do modelo.
+var _na_frente: Array[AudioStreamPlayer3D] = []
 var _sopro := 0.0
 var _esforco := 0.0
 var _espera_pancada := 0.0
@@ -52,12 +56,14 @@ func _ready() -> void:
 	_buzina = _criar("buzina", true, Vector3(0, 2.8, -0.6))
 	_buzina.stop()
 	_turbina = _criar("turbina", true, Vector3(0, 1.3, -1.8))
-	_guincho = _criar("guincho", true, Guincho.TAMBOR)
+	_guincho = _criar("guincho", true, Vector3.ZERO)
 	for i in 3:
-		_cabos.append(_criar("cabo_%d" % i, false, Guincho.SAIDA_FRENTE))
+		_cabos.append(_criar("cabo_%d" % i, false, Vector3.ZERO))
 	for i in 2:
 		_batidas.append(_criar("carga_%d" % i, false, Vector3(0, 1.4, 2)))
-	var gancho := _criar("gancho", false, Guincho.SAIDA_FRENTE)
+	var gancho := _criar("gancho", false, Vector3.ZERO)
+	_na_frente = _cabos + [gancho]
+	_caminhao.montou.connect(_afinar)
 	var catraca := _criar("catraca", false, Vector3(0, 1.6, 2))
 	var rompe := _criar("cinta_rompe", false, Vector3(0, 1.8, 2))
 	# Este nó fica pronto antes do caminhão: as variáveis @onready dele ainda estão vazias.
@@ -69,6 +75,18 @@ func _ready() -> void:
 	carroceria.rompeu.connect(func() -> void: _tocar(rompe, 0.9))
 	carroceria.bateu.connect(_bater_carga)
 	_caminhao.transmissao.trocou_marcha.connect(func() -> void: _tocar(_engate, 0.45))
+
+
+## Põe os sons no lugar certo do veículo e acerta o tom do motor.
+func _afinar() -> void:
+	_tom = Config.ficha("tom")
+	var motor := Config.ponto("motor")
+	for t in _motor_leve + _motor_forca + [_turbina]:
+		t.position = motor
+	_guincho.position = Config.ponto("tambor")
+	for t in _na_frente:
+		t.position = Config.ponto("guincho_frente")
+	_buzina.position = Config.ponto("olho") + Vector3(0.0, 0.6, 0.0)
 
 
 func _criar(nome: String, laco: bool, onde: Vector3) -> AudioStreamPlayer3D:
@@ -106,10 +124,11 @@ func _process(dt: float) -> void:
 
 func _tocar_motor(dt: float) -> void:
 	var tr := _caminhao.transmissao
-	var carga := clampf(maxf(tr.torque_embreagem, 0.0) / 650.0, 0.0, 1.0)
+	var carga := clampf(maxf(tr.torque_embreagem, 0.0) / maxf(tr.torque_maximo(), 1.0), 0.0, 1.0)
 	_esforco = lerpf(_esforco, clampf(carga * 0.8 + tr.acelerador * 0.35, 0.0, 1.0), 1.0 - exp(-10.0 * dt))
-	var rpm := maxf(tr.rpm, 300.0)
-	var vivo := clampf((tr.rpm - 150.0) / 300.0, 0.0, 1.0)
+	# Motor menor gira mais alto: procura o laço pela rotação equivalente e sobe o tom.
+	var rpm := maxf(tr.rpm / _tom, 300.0)
+	var vivo := clampf((rpm - 150.0) / 300.0, 0.0, 1.0) if tr.rpm > 150.0 else 0.0
 	for i in ROTACOES.size():
 		var base := float(ROTACOES[i])
 		var peso := 0.0
@@ -120,9 +139,9 @@ func _tocar_motor(dt: float) -> void:
 			peso = 1.0 if i == ROTACOES.size() - 1 else \
 				clampf((ROTACOES[i + 1] - rpm) / (ROTACOES[i + 1] - base), 0.0, 1.0)
 		peso = sqrt(peso) * vivo
-		_ajustar(_motor_leve[i], peso * sqrt(1.0 - _esforco) * 0.55, rpm / base)
+		_ajustar(_motor_leve[i], peso * sqrt(1.0 - _esforco) * 0.55, rpm / base * _tom)
 		# Motor perto de "morrer" com carga: tom cai um pouco e fica mais pesado.
-		_ajustar(_motor_forca[i], peso * sqrt(_esforco) * 0.85, rpm / base * (1.0 - 0.02 * _esforco))
+		_ajustar(_motor_forca[i], peso * sqrt(_esforco) * 0.85, rpm / base * _tom * (1.0 - 0.02 * _esforco))
 
 
 func _bater_carga(forca: float, onde: Vector3) -> void:
@@ -176,7 +195,7 @@ func _tocar_pneus(dt: float) -> void:
 
 func _tocar_turbina(dt: float) -> void:
 	var tr := _caminhao.transmissao
-	var alvo := clampf((tr.rpm - 1000.0) / 1500.0, 0.0, 1.0) * _esforco if Carreira.tem("motor") else 0.0
+	var alvo := clampf((tr.rpm / tr.rpm_max() - 0.36) / 0.54, 0.0, 1.0) * _esforco if Carreira.tem("motor") else 0.0
 	# A turbina demora a pegar giro e demora mais ainda a perder.
 	_sopro = lerpf(_sopro, alvo, 1.0 - exp(-(2.6 if alvo > _sopro else 1.4) * dt))
 	_ajustar(_turbina, _sopro * 0.3, 0.55 + 0.95 * _sopro)
@@ -187,12 +206,12 @@ func _tocar_eventos(dt: float) -> void:
 	_espera_rangido -= dt
 	var pior := 0.0
 	var torcao := 0.0
-	for i in 4:
+	for i in _caminhao.rodas.size():
 		var r := _caminhao.rodas[i]
 		pior = maxf(pior, r.pancada)
 		torcao += absf(r.compressao - _caminhao.rodas[i ^ 1].compressao)
-	if pior > 700000.0 and _espera_pancada <= 0.0:
-		_tocar(_pancadas.pick_random(), clampf(pior / 4000000.0, 0.08, 0.8))
+	if pior > _caminhao.mass * 90.0 and _espera_pancada <= 0.0:
+		_tocar(_pancadas.pick_random(), clampf(pior / (_caminhao.mass * 520.0), 0.08, 0.8))
 		_espera_pancada = 0.13
 	if torcao > 0.12 and absf(_caminhao.velocidade) > 0.2 and _espera_rangido <= 0.0:
 		_tocar(_rangidos.pick_random(), clampf(torcao * 0.9, 0.08, 0.4))

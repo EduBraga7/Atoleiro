@@ -10,9 +10,20 @@ var _agua: Array[GPUParticles3D] = []
 
 func _ready() -> void:
 	_caminhao = get_parent() as Caminhao
+	set_physics_process(false)
 	if DisplayServer.get_name() == "headless":
-		set_physics_process(false)
 		return
+	_caminhao.montou.connect(_criar_todas)
+
+
+## Um jogo de partículas por roda do veículo.
+func _criar_todas() -> void:
+	set_physics_process(true)
+	for p in _barro + _poeira + _agua:
+		p.queue_free()
+	_barro.clear()
+	_poeira.clear()
+	_agua.clear()
 	var gota := SphereMesh.new()
 	gota.radius = 0.5
 	gota.height = 1.0
@@ -28,7 +39,7 @@ func _ready() -> void:
 	var nevoa := QuadMesh.new()
 	nevoa.size = Vector2.ONE
 	nevoa.material = _material_nuvem(Color(0.80, 0.78, 0.72), 0.6)
-	for i in 4:
+	for i in _caminhao.rodas.size():
 		_barro.append(_criar(gota, 90, 1.1, Vector2(0.018, 0.075), 9.0, 0.0))
 		_poeira.append(_criar(nuvem, 26, 2.2, Vector2(0.7, 1.5), 0.25, 1.4))
 		_agua.append(_criar(nevoa, 48, 0.8, Vector2(0.16, 0.5), 7.0, 1.2))
@@ -96,7 +107,7 @@ func _criar(malha: Mesh, qtd: int, vida: float, tamanho: Vector2, gravidade: flo
 
 
 func _physics_process(_dt: float) -> void:
-	for i in 4:
+	for i in _barro.size():
 		var r := _caminhao.rodas[i]
 		var solta := r.no_chao
 		var patina := absf(r.escorrega_long)

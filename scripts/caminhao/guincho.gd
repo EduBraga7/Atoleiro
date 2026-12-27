@@ -9,10 +9,6 @@ signal avisou(texto: String)
 signal prendeu
 signal soltou
 
-## Saída do cabo na frente e, para quem atolou de ré, na travessa de trás.
-const SAIDA_FRENTE := Vector3(0.0, 0.93, -3.36)
-const SAIDA_TRAS := Vector3(0.0, 0.80, 3.82)
-const TAMBOR := Vector3(0.0, 1.12, -3.24)
 const ALTURA_ARVORE := 0.95
 const LADOS := 6
 const TRECHOS := 24
@@ -40,7 +36,11 @@ var _terreno: Terreno
 var _pontos := PackedVector3Array()
 var _raios := PackedFloat32Array()
 var _arvores := PackedByteArray()
-var _saida := SAIDA_FRENTE
+## Saída do cabo na frente e, para quem atolou de ré, na travessa de trás. Da ficha do veículo.
+var _frente := Vector3.ZERO
+var _tras := Vector3.ZERO
+var _tambor := Vector3.ZERO
+var _saida := Vector3.ZERO
 var _p := {}
 var _consulta := PhysicsRayQueryParameters3D.new()
 var _cabo: MeshInstance3D
@@ -60,6 +60,13 @@ func _ready() -> void:
 		set_process(false)
 		return
 	_criar_visual()
+
+
+func montar() -> void:
+	_frente = Config.ponto("guincho_frente")
+	_tras = Config.ponto("guincho_tras")
+	_tambor = Config.ponto("tambor")
+	_saida = _frente
 
 
 func _configurar() -> void:
@@ -173,7 +180,7 @@ func prender(indice: int) -> bool:
 
 func _escolher_saida(destino: Vector3) -> Vector3:
 	var local := _caminhao.global_transform.affine_inverse() * destino
-	return SAIDA_FRENTE if local.z < 0.0 else SAIDA_TRAS
+	return _frente if local.z < 0.0 else _tras
 
 
 ## O cabo encosta na face do tronco virada para o caminhão.
@@ -333,8 +340,8 @@ func _process(_dt: float) -> void:
 	_olho = camera.global_position if camera != null else a
 	_malha.clear_surfaces()
 	_malha.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	if _saida == SAIDA_FRENTE:
-		_tubo(t * TAMBOR, a)
+	if _saida == _frente:
+		_tubo(t * _tambor, a)
 	var fim := ponto + (a - ponto).normalized() * 0.2
 	var antes := a
 	for i in range(1, TRECHOS + 1):

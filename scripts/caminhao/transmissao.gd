@@ -31,15 +31,21 @@ var potencia_extra := 0.0
 
 var _curva_rpm: PackedFloat32Array
 var _curva_torque: PackedFloat32Array
+var _torque_pico := 0.0
 var _marchas: PackedFloat32Array
 var _p := {}
 var _espera := 0.0
 var _giro_motor := 68.0
+## Eixos do veículo: muda o nome da tração (4x4, 6x6).
+var _eixos := 2
 
 
 func configurar() -> void:
 	_curva_rpm = Config.lista("motor", "curva_rpm")
 	_curva_torque = Config.lista("motor", "curva_torque")
+	_torque_pico = 0.0
+	for t in _curva_torque:
+		_torque_pico = maxf(_torque_pico, t)
 	_marchas = Config.lista("transmissao", "marchas")
 	for secao: String in ["motor", "transmissao", "combustivel"]:
 		for chave in Config.chaves(secao):
@@ -73,6 +79,11 @@ func texto_marcha() -> String:
 	return "N" if marcha == 0 else str(marcha)
 
 
+## "4x4", "6x6"... ligada; "4x2", "6x4" desligada.
+func texto_tracao(ligada := true) -> String:
+	return "%dx%d" % [_eixos * 2, (_eixos if ligada else _eixos - 1) * 2]
+
+
 func rpm_max() -> float:
 	return _p["rpm_max"]
 
@@ -96,7 +107,7 @@ func alternar_reduzida(kmh: float) -> void:
 
 func alternar_tracao() -> void:
 	quatro_por_quatro = not quatro_por_quatro
-	avisou.emit("Tração 4x4" if quatro_por_quatro else "Tração 4x2")
+	avisou.emit("Tração " + texto_tracao(quatro_por_quatro))
 
 
 func alternar_bloqueio() -> void:
@@ -125,6 +136,11 @@ func torque_disponivel(rotacao_rpm: float) -> float:
 	return 0.0
 
 
+## Pico da curva, com as melhorias.
+func torque_maximo() -> float:
+	return _torque_pico * (_p["potencia"] as float)
+
+
 ## Avança motor e rodas. `sentido`: 1 frente, -1 ré (só usado no automático).
 func passo(rodas: Array[Roda], pedal: float, sentido: int, freios: PackedFloat32Array,
 		velocidade: float, agua_no_motor: bool, dt: float) -> void:
@@ -143,16 +159,20 @@ func passo(rodas: Array[Roda], pedal: float, sentido: int, freios: PackedFloat32
 	var maximo: float = (_p["rpm_max"] as float) / RPM
 	var eficiencia: float = _p["eficiencia"]
 	var acoplado := quatro_por_quatro
-	var inercia_saida := (rodas[2].inercia + rodas[3].inercia)
-	if acoplado:
-		inercia_saida += rodas[0].inercia + rodas[1].inercia
+	# O eixo da frente só puxa com a tração ligada; os de trás, sempre.
+	var primeira := 0 if acoplado else 2
+	var puxam := rodas.size() - primeira
+	_eixos = rodas.size() / 2
+	var inercia_saida := 0.0
+	for i in range(primeira, rodas.size()):
+		inercia_saida += rodas[i].inercia
 	var soma_motor := 0.0
 	var soma_embreagem := 0.0
 
 	for s in SUBPASSOS:
-		var giro_saida := (rodas[2].giro + rodas[3].giro) * 0.5
-		if acoplado:
-			giro_saida = (giro_saida + (rodas[0].giro + rodas[1].giro) * 0.5) * 0.5
+		var giro_saida := 0.0
+		for i in range(primeira, rodas.size()):
+			giro_saida += rodas[i].giro / puxam
 
 		# Motor
 		var atual := _giro_motor * RPM
@@ -188,17 +208,16 @@ func passo(rodas: Array[Roda], pedal: float, sentido: int, freios: PackedFloat32
 		soma_embreagem += t_emb
 
 		# Diferenciais: torque igual para as rodas; os bloqueios igualam o giro depois.
-		var por_roda := t_saida * (0.25 if acoplado else 0.5)
-		rodas[0].girar(por_roda if acoplado else 0.0, freios[0], h)
-		rodas[1].girar(por_roda if acoplado else 0.0, freios[1], h)
-		rodas[2].girar(por_roda, freios[2], h)
-		rodas[3].girar(por_roda, freios[3], h)
+		for i in rodas.size():
+			rodas[i].girar(t_saida / puxam if i >= primeira else 0.0, freios[i], h)
 		if bloqueio:
-			_igualar(rodas[2], rodas[3], _p["bloqueio"])
-			if acoplado:
-				_igualar(rodas[0], rodas[1], _p["bloqueio"])
+			for i in range(primeira, rodas.size(), 2):
+				_igualar(rodas[i], rodas[i + 1], _p["bloqueio"])
+		# A caixa de transferência amarra os eixos; sem ela, o bloqueio amarra só os dois de trás.
 		if acoplado:
-			_igualar_eixos(rodas, _p["acoplamento_4x4"])
+			_igualar_eixos(rodas, 0, _p["acoplamento_4x4"])
+		elif bloqueio and _eixos > 2:
+			_igualar_eixos(rodas, 2, _p["bloqueio"])
 
 	rpm = _giro_motor * RPM
 	torque_motor = soma_motor / SUBPASSOS
@@ -213,18 +232,17 @@ func _igualar(a: Roda, b: Roda, forca: float) -> void:
 	b.giro += troca
 
 
-func _igualar_eixos(r: Array[Roda], forca: float) -> void:
-	var frente := (r[0].giro + r[1].giro) * 0.5
-	var tras := (r[2].giro + r[3].giro) * 0.5
-	var i_f := r[0].inercia + r[1].inercia
-	var i_t := r[2].inercia + r[3].inercia
-	var alvo := (frente * i_f + tras * i_t) / (i_f + i_t)
-	var df := (alvo - frente) * forca
-	var dt := (alvo - tras) * forca
-	r[0].giro += df
-	r[1].giro += df
-	r[2].giro += dt
-	r[3].giro += dt
+func _igualar_eixos(r: Array[Roda], primeira: int, forca: float) -> void:
+	var soma := 0.0
+	var inercia := 0.0
+	for i in range(primeira, r.size()):
+		soma += r[i].giro * r[i].inercia
+		inercia += r[i].inercia
+	var alvo := soma / inercia
+	for i in range(primeira, r.size(), 2):
+		var troca := (alvo - (r[i].giro + r[i + 1].giro) * 0.5) * forca
+		r[i].giro += troca
+		r[i + 1].giro += troca
 
 
 func _escolher_marcha(rodas: Array[Roda], sentido: int, velocidade: float) -> void:

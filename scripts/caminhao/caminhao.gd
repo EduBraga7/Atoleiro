@@ -1,11 +1,14 @@
 class_name Caminhao
 extends RigidBody3D
 ## Corpo do caminhão: lê comandos, junta rodas e transmissão e aplica as forças.
+## Serve para qualquer veículo: medidas e número de eixos vêm da ficha dele (config/veiculos/).
 ## Frente = -Z. Origem no chão, no meio entre os eixos.
 
 signal avisou(texto: String)
 ## Na carreira, desvirar é serviço pago: quem ouve abre a tela de resgate.
 signal pediu_resgate
+## Trocou de veículo e já está com as peças do novo.
+signal montou
 
 const GRUPO := &"caminhao"
 const DENSIDADE_AGUA := 1000.0
@@ -31,7 +34,8 @@ var sujeira := 0.0
 var molhado := 0.0
 
 var _terreno: Terreno
-var _freios := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+var _freios := PackedFloat32Array()
+var _formas: Array[CollisionShape3D] = []
 var _pressao_freio := 0.0
 var _sentido := 1
 ## Recém-colocado no lugar: fica no freio até o primeiro comando, mesmo em ladeira.
@@ -64,9 +68,6 @@ func _ready() -> void:
 	angular_damp = 0.0
 	collision_layer = 4
 	collision_mask = Terreno.CAMADA_CHAO | Terreno.CAMADA_OBSTACULO | VolumeCarga.CAMADA
-	for nome in ["RodaDE", "RodaDD", "RodaTE", "RodaTD"]:
-		rodas.append(get_node(nome) as Roda)
-	_entre_eixos = absf(rodas[2].position.z - rodas[0].position.z)
 	# O mais recente do grupo: numa troca de cena o antigo ainda pode estar na árvore.
 	for no in get_tree().get_nodes_in_group(Terreno.GRUPO):
 		if not no.is_queued_for_deletion():
@@ -75,12 +76,50 @@ func _ready() -> void:
 	guincho.avisou.connect(func(t: String) -> void: avisou.emit(t))
 	carroceria.avisou.connect(func(t: String) -> void: avisou.emit(t))
 	carroceria.mudou.connect(_pesar)
-	Config.recarregada.connect(_configurar)
 	transmissao.avisou.connect(func(t: String) -> void: avisou.emit(t))
-	_configurar()
+	_montar()
+	Config.vestiu.connect(_montar)
+	Config.recarregada.connect(_configurar)
 	transmissao.encher_tanque()
+
+
+## Monta rodas e colisão do veículo em uso no lugar das do anterior.
+func _montar() -> void:
+	guincho.soltar()
+	for no: Node in rodas + _formas:
+		remove_child(no)
+		no.queue_free()
+	rodas.clear()
+	_formas.clear()
+	for eixo: Array in Config.ficha("eixos"):
+		for lado: float in [-1.0, 1.0]:
+			var r := Roda.new()
+			r.dianteira = rodas.size() < 2
+			r.esquerda = lado < 0.0
+			r.position = Vector3(lado * float(eixo[1]), 0.0, eixo[0])
+			add_child(r)
+			rodas.append(r)
+	_freios.resize(rodas.size())
+	_freios.fill(0.0)
+	var tras := 0.0
+	for i in range(2, rodas.size()):
+		tras += rodas[i].position.z / (rodas.size() - 2)
+	_entre_eixos = absf(tras - rodas[0].position.z)
+	for c: Array in Config.ficha("colisoes"):
+		var caixa := BoxShape3D.new()
+		caixa.size = Vector3(c[3], c[4], c[5])
+		var forma := CollisionShape3D.new()
+		forma.shape = caixa
+		forma.position = Vector3(c[0], c[1], c[2])
+		add_child(forma)
+		_formas.append(forma)
+	angulo_volante = 0.0
+	guincho.montar()
+	carroceria.montar()
+	_configurar()
 	for r in rodas:
 		r.zerar()
+	montou.emit()
 
 
 func _configurar() -> void:
@@ -172,8 +211,8 @@ func _physics_process(dt: float) -> void:
 
 	for r in rodas:
 		r.medir(estado, _terreno, dt)
-	_barra(rodas[0], rodas[1], _barra_d)
-	_barra(rodas[2], rodas[3], _barra_t)
+	for i in range(0, rodas.size(), 2):
+		_barra(rodas[i], rodas[i + 1], _barra_d if i == 0 else _barra_t)
 	for r in rodas:
 		r.preparar_pneu(dt)
 	transmissao.potencia_extra = guincho.potencia()
@@ -254,8 +293,8 @@ func _pedais(dt: float) -> float:
 			frente += _f["torque_dianteiro"]
 	_freios[0] = frente
 	_freios[1] = frente
-	_freios[2] = tras
-	_freios[3] = tras
+	for i in range(2, _freios.size()):
+		_freios[i] = tras
 	return pedal
 
 
@@ -280,12 +319,12 @@ func _forcas_da_agua(estado: PhysicsDirectBodyState3D) -> void:
 			continue
 		profundidade_agua = maxf(profundidade_agua, fundo)
 		var v := estado.linear_velocity + estado.angular_velocity.cross(p - centro)
-		# Um quarto da área molhada para cada canto: empurra e gira o caminhão de verdade.
-		var arrasto: float = 0.5 * DENSIDADE_AGUA * _agua["arrasto"] * 0.55 * minf(fundo, 2.5)
+		# Cada canto leva a sua parte da área molhada: empurra e gira o caminhão de verdade.
+		var arrasto: float = 0.5 * DENSIDADE_AGUA * _agua["arrasto"] * _agua["largura_por_roda"] * minf(fundo, 2.5)
 		var horizontal := Vector3(v.x, 0.0, v.z)
 		estado.apply_force(-horizontal * horizontal.length() * arrasto, p + Vector3.UP * fundo * 0.5 - origem)
 		if fundo > assoalho:
-			var volume := (fundo - assoalho) * 3.4
+			var volume: float = (fundo - assoalho) * _agua["base_por_roda"]
 			var empuxo: float = volume * DENSIDADE_AGUA * 9.81 * _agua["flutuacao"]
 			estado.apply_force(Vector3.UP * (empuxo - v.y * 1500.0), p + Vector3.UP * assoalho - origem)
 

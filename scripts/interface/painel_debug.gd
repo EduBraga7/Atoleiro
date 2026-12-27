@@ -4,10 +4,10 @@ extends CanvasLayer
 
 ## seção, chave, mínimo, máximo, rótulo
 const AJUSTES := [
-	["chassi", "massa", 3500.0, 12000.0, "Massa (kg)"],
+	["chassi", "massa", 1000.0, 20000.0, "Massa (kg)"],
 	["chassi", "cg_altura", 0.6, 1.9, "Altura do CG (m)"],
-	["suspensao", "mola_dianteira", 40000.0, 160000.0, "Mola dianteira"],
-	["suspensao", "mola_traseira", 40000.0, 160000.0, "Mola traseira"],
+	["suspensao", "mola_dianteira", 10000.0, 250000.0, "Mola dianteira"],
+	["suspensao", "mola_traseira", 10000.0, 250000.0, "Mola traseira"],
 	["suspensao", "amortecedor_compressao", 1000.0, 25000.0, "Amortecedor comprime"],
 	["suspensao", "amortecedor_extensao", 1000.0, 30000.0, "Amortecedor abre"],
 	["suspensao", "barra_dianteira", 0.0, 80000.0, "Barra dianteira"],
@@ -16,7 +16,7 @@ const AJUSTES := [
 	["motor", "potencia", 0.4, 2.0, "Força do motor"],
 	["direcao", "angulo_max_graus", 20.0, 48.0, "Ângulo da direção"],
 	["direcao", "velocidade_giro", 15.0, 140.0, "Rapidez do volante"],
-	["freio", "torque_dianteiro", 2000.0, 20000.0, "Freio dianteiro"],
+	["freio", "torque_dianteiro", 500.0, 30000.0, "Freio dianteiro"],
 	["piso_lama", "pico", 0.2, 0.8, "Lama: aderência"],
 	["lama", "pressao_fundo_kpa", 80.0, 600.0, "Lama: firmeza"],
 	["lama", "cava", 0.0, 0.08, "Lama: cava ao patinar"],
@@ -59,7 +59,7 @@ func _ready() -> void:
 		coluna.add_child(_criar_ajuste(ajuste))
 	var botoes := HBoxContainer.new()
 	coluna.add_child(botoes)
-	_botao(botoes, "Gravar em fisica.cfg", func() -> void:
+	_botao(botoes, "Gravar", func() -> void:
 		if Config.gravar():
 			caminhao.avisou.emit("Ajustes gravados"))
 	_botao(botoes, "Desfazer (F5)", func() -> void: Config.recarregar())
@@ -140,8 +140,8 @@ func _process(_dt: float) -> void:
 	var e := caminhao.global_basis.get_euler()
 	t += "inclinação  frente %+.0f°  lado %+.0f°   água %.2f m\n\n" % [rad_to_deg(e.x), rad_to_deg(e.z), caminhao.profundidade_agua]
 	t += "roda  piso     carga  mola  escorr.  afunda  sulco  tração  limite\n"
-	var nomes := ["DE", "DD", "TE", "TD"]
-	for i in 4:
+	var nomes := ["DE", "DD", "TE", "TD", "3E", "3D"]
+	for i in caminhao.rodas.size():
 		var r := caminhao.rodas[i]
 		t += "%-4s  %-7s %5.1fkN  %3d%%  %5.1fm/s  %4.0fcm  %3.0fcm  %5.1fkN %5.1fkN\n" % [nomes[i],
 			r.piso.nome() if r.no_chao else "ar", r.carga / 1000.0, int(100.0 * r.compressao / r.curso),

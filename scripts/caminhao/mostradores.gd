@@ -4,8 +4,6 @@ extends Node3D
 
 const F_FORTE := preload("res://assets/fontes/barlow_condensed_700.woff2")
 const LADO := 256.0
-## Centro dos dois relógios no modelo (ver interior() em ferramentas/gerar_caminhao.py).
-const LUGARES := [Vector3(-0.53, 1.80, -0.902), Vector3(-0.31, 1.80, -0.902)]
 const TINTA := Color("2a2019")
 
 var caminhao: Caminhao
@@ -33,10 +31,12 @@ func _ready() -> void:
 	_material.emission_texture = _janela.get_texture()
 	_material.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	# Lugar e tamanho dos relógios no painel de cada modelo.
+	var lugares: Array = Config.ficha("relogios")
 	for i in 2:
 		var malha := ArrayMesh.new()
 		var quadro := QuadMesh.new()
-		quadro.size = Vector2.ONE * 0.170
+		quadro.size = Vector2.ONE * float(Config.ficha("relogio"))
 		var dados := quadro.get_mesh_arrays()
 		# Cada relógio usa metade da textura.
 		var uv: PackedVector2Array = dados[Mesh.ARRAY_TEX_UV]
@@ -47,7 +47,7 @@ func _ready() -> void:
 		var no := MeshInstance3D.new()
 		no.mesh = malha
 		no.material_override = _material
-		no.position = LUGARES[i]
+		no.position = Config.em_ponto(lugares[i])
 		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(no)
 
@@ -66,7 +66,9 @@ func _process(_dt: float) -> void:
 func _desenhar() -> void:
 	if caminhao == null:
 		return
-	_relogio(0, caminhao.transmissao.rpm / 100.0, 30.0, 5.0, "RPM x100", 25.0)
+	var maximo := caminhao.transmissao.rpm_max() / 100.0
+	var teto := ceilf((maximo + 1.0) / 5.0) * 5.0
+	_relogio(0, caminhao.transmissao.rpm / 100.0, teto, 5.0, "RPM x100", maximo * 0.9)
 	_relogio(1, absf(caminhao.velocidade_kmh()), 100.0, 20.0, "km/h", 1000.0)
 
 

@@ -2,9 +2,12 @@ class_name CameraJogo
 extends Camera3D
 ## Câmera externa livre (órbita, zoom, volta sozinha) e câmera de cabine.
 
-const OLHO := Vector3(-0.42, 2.14, -0.30)
-
-@export var alvo: Caminhao
+@export var alvo: Caminhao:
+	set(v):
+		alvo = v
+		if v != null and not v.montou.is_connected(_medir):
+			v.montou.connect(_medir)
+			_medir()
 @export var sensibilidade := 0.0026
 
 var cabine := false
@@ -21,6 +24,9 @@ var _cab_giro := 0.0
 var _cab_inclina := -0.06
 var _balanco := Vector3.ZERO
 var _vel_antes := Vector3.ZERO
+## Olho do motorista e altura do centro do veículo, da ficha dele.
+var _olho := Vector3.ZERO
+var _altura := 1.0
 var _forma := SphereShape3D.new()
 var _rebatida := OmniLight3D.new()
 
@@ -41,12 +47,19 @@ func _ready() -> void:
 	encaixar()
 
 
+func _medir() -> void:
+	_olho = Config.ponto("olho")
+	_distancia = Config.ficha("camera")
+	_dist_real = _distancia
+	_altura = _olho.y - 1.14
+
+
 ## Pula direto para trás do caminhão (ao iniciar ou teleportar).
 func encaixar() -> void:
 	if alvo == null:
 		return
 	_giro = alvo.global_rotation.y
-	_foco = alvo.global_position + Vector3.UP * 1.7
+	_foco = alvo.global_position + Vector3.UP * (_altura + 0.7)
 	_parado = 10.0
 
 
@@ -61,7 +74,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 	elif evento is InputEventMouseButton and evento.is_pressed():
 		var botao := (evento as InputEventMouseButton).button_index
 		if botao == MOUSE_BUTTON_WHEEL_UP:
-			_distancia = maxf(5.0, _distancia * 0.9)
+			_distancia = maxf(4.0, _distancia * 0.9)
 		elif botao == MOUSE_BUTTON_WHEEL_DOWN:
 			_distancia = minf(24.0, _distancia * 1.1)
 
@@ -100,7 +113,7 @@ func _por_fora(t: Transform3D, dt: float) -> void:
 		var forca := clampf((_parado - 2.5) * 0.8, 0.0, 1.0) * clampf(absf(alvo.velocidade) / 6.0, 0.25, 1.0)
 		_giro = lerp_angle(_giro, atras, 1.0 - exp(-1.9 * forca * dt))
 		_inclina = lerpf(_inclina, -0.2, 1.0 - exp(-0.6 * forca * dt))
-	var foco := t.origin + t.basis * Vector3(0.0, 1.0, 0.2) + Vector3.UP * 0.75
+	var foco := t.origin + t.basis * Vector3(0.0, _altura, 0.2) + Vector3.UP * 0.75
 	_foco.x = lerpf(_foco.x, foco.x, 1.0 - exp(-16.0 * dt))
 	_foco.z = lerpf(_foco.z, foco.z, 1.0 - exp(-16.0 * dt))
 	_foco.y = lerpf(_foco.y, foco.y, 1.0 - exp(-7.0 * dt))
@@ -130,5 +143,5 @@ func _na_cabine(t: Transform3D, dt: float) -> void:
 	var empurra := (t.basis.inverse() * -acel * 0.0032).limit_length(0.07)
 	_balanco = _balanco.lerp(empurra, 1.0 - exp(-9.0 * dt))
 	var base := t.basis * Basis.from_euler(Vector3(_cab_inclina, _cab_giro, -_balanco.x * 0.5))
-	global_transform = Transform3D(base, t * (OLHO + _balanco))
+	global_transform = Transform3D(base, t * (_olho + _balanco))
 	fov = 68.0

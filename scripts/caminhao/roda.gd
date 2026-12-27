@@ -13,9 +13,11 @@ const FOLGA_ACIMA := 0.75
 const ANGULOS: Array[float] = [-1.31, -0.87, -0.44, 0.0, 0.44, 0.87, 1.31]
 ## Raios a menos disto (m) do mais restritivo dividem o contato; evita o ponto de apoio pular.
 const FAIXA_CONTATO := 0.04
+## Raio (m) em que a marca do pneu no barro foi medida; roda maior apoia mais comprida.
+const RAIO_MEDIDO := 0.52
 
-@export var dianteira := false
-@export var esquerda := false
+var dianteira := false
+var esquerda := false
 
 # --- Ajustes (config/fisica.cfg)
 var raio := 0.52
@@ -285,7 +287,7 @@ func preparar_pneu(dt: float) -> void:
 	var prof := piso.profundidade_lama
 	if prof > 0.01:
 		# Pressão do pneu no barro: carga sobre a área de contato, que cresce ao afundar.
-		var area := largura * (0.42 + minf(afundamento, 0.4) * 0.8)
+		var area := largura * (0.42 + minf(afundamento, 0.4) * 0.8) * raio / RAIO_MEDIDO
 		var pressao_kpa := carga / area / 1000.0
 		afundamento_base = prof * clampf(pressao_kpa / (_lama["pressao_fundo_kpa"] as float), 0.0, 1.0)
 		# Chão já revirado cede mais: cada passagem no mesmo sulco vai mais fundo.

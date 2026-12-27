@@ -13,9 +13,7 @@ signal amarrou
 signal bateu(forca: float, onde: Vector3)
 
 const CATALOGO := "res://config/cargas.cfg"
-const TIPOS: Array[String] = ["sacas", "telhas", "toras", "gerador"]
-## Vão da carroceria no eixo do caminhão: dentro dele o volume ainda está a bordo.
-const VAO := AABB(Vector3(-1.25, 1.0, 0.1), Vector3(2.5, 3.0, 3.9))
+const TIPOS: Array[String] = ["sacas", "telhas", "toras", "gerador", "caixas"]
 const G := 9.81
 
 
@@ -42,6 +40,12 @@ var fragilidade := 0.0
 var troca_livre := true
 
 var _caminhao: Caminhao
+## Vão da carroceria no eixo do caminhão: dentro dele o volume ainda está a bordo.
+var _vao := AABB()
+var _meia_largura := 0.0
+var _tabua := 0.0
+var _assoalho := 0.0
+var _meio_z := 0.0
 var _volumes: Array[Volume] = []
 var _massa := 0.0
 var _tamanho := Vector3.ONE
@@ -78,13 +82,36 @@ func _configurar() -> void:
 		_p[chave] = Config.numero("carga", chave)
 
 
+## Mede a carroceria do veículo em uso. A carga do anterior fica para trás.
+func montar() -> void:
+	_meia_largura = Config.ficha("meia_largura")
+	_tabua = Config.ficha("tabua")
+	_assoalho = Config.ficha("assoalho")
+	var z: Array = Config.ficha("carga_z")
+	_meio_z = (float(z[0]) + float(z[1])) * 0.5
+	_vao = AABB(Vector3(-_meia_largura, _assoalho - 0.23, float(z[0]) - 0.16),
+		Vector3(_meia_largura * 2.0, 3.0, float(z[1]) - float(z[0]) + 0.34))
+	carregar("")
+
+
+## Onde vai cada volume da carga num veículo; vazio = não cabe.
+func lugares(qual: String, veiculo := "") -> Array:
+	return _do_veiculo(qual, "lugares", veiculo)
+
+
+func _do_veiculo(qual: String, chave: String, veiculo := "") -> Array:
+	if veiculo == "":
+		veiculo = Config.veiculo
+	return _catalogo.get_value(qual, chave if veiculo == Config.PADRAO else "%s_%s" % [chave, veiculo], [])
+
+
 func total() -> int:
 	return _volumes.size()
 
 
 ## Peso (kg) de uma carga do catálogo, sem carregar.
 func peso_de(qual: String) -> float:
-	return float(_catalogo.get_value(qual, "massa")) * (_catalogo.get_value(qual, "lugares") as Array).size()
+	return float(_catalogo.get_value(qual, "massa")) * lugares(qual).size()
 
 
 func presos() -> int:
@@ -103,7 +130,7 @@ func massa_a_bordo() -> float:
 func _dentro(v: Volume) -> bool:
 	if v.corpo == null:
 		return true
-	return VAO.has_point(_caminhao.global_transform.affine_inverse() * v.corpo.global_position)
+	return _vao.has_point(_caminhao.global_transform.affine_inverse() * v.corpo.global_position)
 
 
 func _parado() -> bool:
@@ -136,6 +163,8 @@ func acionar() -> void:
 		avisou.emit("Carga toda a bordo" if tipo != "" and longe == 0 else ("Nada caído por perto" if longe > 0 else "Sem carga"))
 		return
 	var n := TIPOS.find(tipo) + 1
+	while n < TIPOS.size() and lugares(TIPOS[n]).is_empty():
+		n += 1
 	carregar(TIPOS[n] if n < TIPOS.size() else "")
 	avisou.emit("%s: %s t" % [nome, _toneladas(total() * _massa)] if tipo != "" else "Carroceria vazia")
 
@@ -169,7 +198,7 @@ func carregar(novo: String) -> void:
 	for v in _volumes:
 		_desfazer(v)
 	_volumes.clear()
-	tipo = novo
+	tipo = novo if novo == "" or not lugares(novo).is_empty() else ""
 	aperto = 1.0
 	exigencia = 0.0
 	_aparente = Vector3(0.0, G, 0.0)
@@ -178,7 +207,7 @@ func carregar(novo: String) -> void:
 		_massa = _catalogo.get_value(tipo, "massa")
 		_atrito = _catalogo.get_value(tipo, "atrito")
 		fragilidade = _catalogo.get_value(tipo, "fragilidade")
-		_linhas_cinta = PackedFloat32Array(_catalogo.get_value(tipo, "cintas"))
+		_linhas_cinta = PackedFloat32Array(_do_veiculo(tipo, "cintas"))
 		var tam: Array = _catalogo.get_value(tipo, "tamanho")
 		_tamanho = Vector3(tam[0], tam[1], tam[2])
 		if _catalogo.get_value(tipo, "forma") == "cilindro":
@@ -192,7 +221,7 @@ func carregar(novo: String) -> void:
 			caixa.size = _tamanho
 			_forma = caixa
 			_giro_forma = Basis.IDENTITY
-		for p: Array in _catalogo.get_value(tipo, "lugares"):
+		for p: Array in lugares(tipo):
 			var v := Volume.new()
 			v.lugar = Transform3D(Basis.IDENTITY, Vector3(p[0], p[1], p[2]))
 			_volumes.append(v)
@@ -308,7 +337,7 @@ func acompanhar(estado: PhysicsDirectBodyState3D, dt: float) -> void:
 		trepidacao = 0.0
 		return
 	var t := estado.transform
-	var meio := t * Vector3(0.0, 1.8, 2.0)
+	var meio := t * Vector3(0.0, _assoalho + 0.57, _meio_z)
 	var v := estado.linear_velocity + estado.angular_velocity.cross(meio - t * estado.center_of_mass_local)
 	if not _tem_antes:
 		_tem_antes = true
@@ -389,10 +418,10 @@ func _desenhar_cintas() -> void:
 			if v.corpo == null and v.onde.origin.y + _tamanho.y * 0.5 > topo - 0.05:
 				meia = maxf(meia, absf(v.onde.origin.x) + _tamanho.x * (0.5 if _tamanho.x > 0.6 else 0.2))
 		topo += 0.012
-		var tabua := 2.055
-		var pts := PackedVector2Array([Vector2(1.262, 1.14), Vector2(1.262, tabua - 0.02), Vector2(1.235, tabua)])
-		if topo < tabua:
-			pts.append(Vector2(1.16, tabua))
+		var pts := PackedVector2Array([Vector2(_meia_largura + 0.027, _assoalho - 0.09), Vector2(_meia_largura + 0.027, _tabua - 0.02),
+			Vector2(_meia_largura, _tabua)])
+		if topo < _tabua:
+			pts.append(Vector2(_meia_largura - 0.075, _tabua))
 		pts.append(Vector2(meia, topo))
 		var volta := pts.duplicate()
 		volta.reverse()
