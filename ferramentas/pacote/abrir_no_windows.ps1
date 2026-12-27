@@ -12,6 +12,16 @@ $dados = Join-Path $env:APPDATA "Godot/app_userdata/ATOLEIRO"
 $registro = Join-Path $dados "logs/godot.log"
 New-Item -ItemType Directory -Force $dados | Out-Null
 Set-Content (Join-Path $dados "ajustes.cfg") "[imagem]`nqualidade=2"
+# Só para esta máquina sem placa: o jogo lê este arquivo se ele estiver ao lado do executável.
+Set-Content (Join-Path $pasta "ATOLEIRO/override.cfg") @"
+[rendering]
+anti_aliasing/quality/msaa_3d=0
+lights_and_shadows/directional_shadow/size=1024
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=0
+lights_and_shadows/positional_shadow/atlas_size=1024
+environment/volumetric_fog/volume_size=32
+environment/volumetric_fog/volume_depth=32
+"@
 
 function Fotografar([string]$nome) {
 	$area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -30,19 +40,26 @@ function Imprimir([string]$nome) {
 }
 
 $jogo = Start-Process $exe -ArgumentList "--windowed", "--resolution", "640x360", "--audio-driver", "Dummy", "--rendering-driver", "d3d12" -PassThru
-$teclas = @{ 30 = " "; 150 = "{ENTER}"; 270 = " " }
-for ($t = 15; $t -le 420; $t += 15) {
+$carreira = Join-Path $dados "carreira.json"
+$fim = 0
+# Espaço pula a abertura e o prólogo; Enter escolhe "Nova carreira", que já vem marcada no menu. Insiste até o jogo salvar.
+for ($t = 15; $t -le 1200; $t += 15) {
 	Start-Sleep 15
 	if ($jogo.HasExited) { break }
-	$nome = "{0:d3}" -f $t
+	$nome = "{0:d4}" -f $t
 	Fotografar $nome
-	if ($t -in 30, 150, 270, 345, 420) { Imprimir $nome }
-	if ($teclas.ContainsKey($t)) { [System.Windows.Forms.SendKeys]::SendWait($teclas[$t]) }
+	if ($t % 120 -eq 0) { Imprimir $nome }
+	if ($fim -eq 0 -and (Test-Path $carreira)) {
+		Write-Host "Carreira criada aos $t s"
+		$fim = $t + 120
+	}
+	if ($fim -gt 0 -and $t -ge $fim) { Imprimir $nome; break }
+	if ($fim -eq 0 -and $t % 30 -eq 0) { [System.Windows.Forms.SendKeys]::SendWait($(if ($t % 60 -eq 0) { "{ENTER}" } else { " " })) }
 }
 $morreu = $jogo.HasExited
 if ($morreu) { Write-Host "O jogo fechou sozinho, codigo $($jogo.ExitCode)" } else { $jogo.Kill(); $jogo.WaitForExit() }
 Copy-Item $registro fotos/ -ErrorAction SilentlyContinue
 Get-Content $registro -ErrorAction SilentlyContinue
-$entrou = Test-Path (Join-Path $dados "carreira.json")
+$entrou = Test-Path $carreira
 Write-Host "Carreira criada: $entrou"
 if ($morreu -or -not $entrou -or (Select-String -Path $registro -Pattern "^\s*(SCRIPT )?ERROR" -Quiet)) { exit 1 }
