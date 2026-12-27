@@ -72,6 +72,7 @@ func _ready() -> void:
 
 ## Janela fechada no meio: a linha tem de terminar antes de sumir.
 func _exit_tree() -> void:
+	get_viewport().disable_3d = false
 	if _linha.is_started():
 		_linha.wait_to_finish()
 
@@ -301,6 +302,8 @@ func _situar(t: float) -> void:
 	_mirar(t)
 	var claro := smoothstep(0.1, 1.3, t) * (1.0 - smoothstep(T_APAGA, T_APAGA + 0.5, t))
 	_preto.color.a = 1.0 - claro
+	# Tudo preto: não desenha o 3D, e a máquina fica para carregar o menu.
+	get_viewport().disable_3d = t > T_APAGA + 0.5
 	_um_jogo.modulate.a = smoothstep(4.5, 5.3, t) * (1.0 - smoothstep(T_APAGA - 0.2, T_APAGA + 0.3, t))
 	_motor.modulate.a = smoothstep(T_GODOT, T_GODOT + 0.5, t) * (1.0 - smoothstep(T_FIM - 0.5, T_FIM - 0.05, t))
 
