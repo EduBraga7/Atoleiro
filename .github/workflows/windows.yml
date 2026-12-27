@@ -60,4 +60,4 @@ jobs:
         # Nome sem versão: o botão do site aponta para releases/latest/download/ATOLEIRO-Windows.zip.
         run: |
           mv export/ATOLEIRO-*-Windows.zip export/ATOLEIRO-Windows.zip
-          gh release create "$GITHUB_REF_NAME" export/ATOLEIRO-Windows.zip --title "ATOLEIRO $GITHUB_REF_NAME" --notes-file ferramentas/pacote/LEIA-ME.txt
+          gh release create "$GITHUB_REF_NAME" export/ATOLEIRO-Windows.zip --title "ATOLEIRO $GITHUB_REF_NAME" --notes-file ferramentas/pacote/notas.md
