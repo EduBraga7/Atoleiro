@@ -4,7 +4,7 @@ import wave
 from pathlib import Path
 
 import numpy as np
-from scipy.signal import butter, fftconvolve, sosfilt
+from scipy.signal import butter, fftconvolve, lfilter, sosfilt
 
 FS = 32000
 SAIDA = Path(__file__).resolve().parent.parent / "assets/sons"
@@ -270,4 +270,95 @@ t = np.arange(int(D * FS)) / FS
 fase = 2 * np.pi * np.cumsum(2600 * (1 + 0.004 * banda(ruido(D), 0, 9) * 20)) / FS
 turbina = np.sin(fase) + 0.35 * np.sin(2.01 * fase) + 0.5 * banda(ruido(D), 1800, 5200) / 0.4
 gravar("turbina", laco(turbina, 0.3), 0.4)
+# ---------------------------------------------------------------- abertura: caminhão passando e viola
+# Os tempos são os do roteiro em scripts/interface/abertura.gd (T_NOME, T_GODOT, T_FIM).
+
+
+def abrir(nome):
+    with wave.open(str(SAIDA / f"{nome}.wav")) as w:
+        return np.frombuffer(w.readframes(w.getnframes()), "<i2") / 32768.0
+
+
+def corda(f, dur, brilho=0.5, dedo=0.17):
+    """Corda dedilhada (Karplus-Strong): ruído que gira numa linha de atraso e vai ficando macio."""
+    n, p = int(dur * FS), FS / f
+    m = int(p)
+    x = np.zeros(n)
+    x[:m] = rng.uniform(-1, 1, m)
+    k = max(1, int(dedo * m))  # beliscada longe do cavalete: corta parte dos harmônicos
+    x[k:m + k] -= 0.8 * x[:m]
+    frac = p - m
+    # Laço: atraso fracionário + média de vizinhos = um filtro recursivo só.
+    a = np.zeros(m + 3)
+    a[0] = 1.0
+    g = 0.5 ** (1.0 / (f * 1.5 * (220 / f) ** 0.4))
+    b0, b1 = 0.5 + 0.5 * brilho, 0.5 - 0.5 * brilho
+    for d, c in ((m, (1 - frac) * b0), (m + 1, frac * b0 + (1 - frac) * b1), (m + 2, frac * b1)):
+        a[d] -= g * c
+    y = lfilter([1.0], a, x)
+    return y * np.minimum(1, np.arange(n) / 40.0) * np.interp(np.arange(n), [0, n * 0.8, n], [1, 1, 0])
+
+
+def viola(notas, dur):
+    """Viola caipira: cada ordem é um par, em uníssono nas agudas e em oitava nas graves."""
+    y = np.zeros((int(dur * FS), 2))
+    for ini, f, vol in notas:
+        for fator, v, lado, atraso in ((1.0, 1.0, 0.42, 0.0), (2.004 if f < 200 else 1.0025, 0.55 if f < 200 else 0.8, 0.60, 0.011)):
+            c = corda(f * fator, dur - ini - atraso) * vol * v
+            j = int((ini + atraso) * FS)
+            c = c[:len(y) - j]
+            y[j:j + len(c)] += np.outer(c, (np.cos(lado * np.pi / 2), np.sin(lado * np.pi / 2)))
+    return y
+
+
+DUR = 13.0
+n = int(DUR * FS)
+t = np.arange(n) / FS
+# Posição do meio do caminhão e distância até a câmera, que fica a uns 3 m da trilha.
+xc = 1.45 + 3.2 * (t - 3.7) + 2.0
+dist = np.hypot(xc - 0.8, 2.4)
+perto = (2.4 / dist) ** 1.15
+lado = np.clip(0.5 + (xc - 0.8) / 14.0, 0.12, 0.88)
+some = np.interp(t, [0, 0.4, 6.4, 7.6], [0, 1, 1, 0])
+# Efeito Doppler exagerado de leve: agudo chegando, grave indo.
+passo = 1.03 - 0.07 / (1 + np.exp(-(xc - 0.8) / 1.6))
+mot = abrir("motor_1000_forca")
+mot = np.interp(np.cumsum(passo) % (len(mot) - 1), np.arange(len(mot)), mot)
+abafado = banda(mot, 0, 420)
+mot = abafado * 0.9 * perto ** 0.8 + (mot - abafado) * perto ** 1.6
+barro = np.resize(abrir("lama"), n)
+rodas = sum(np.exp(-((1.45 + 3.2 * (t - 3.7) + d - 0.8) / 0.9) ** 2) for d in (0.0, 4.0))
+centro = mot * 0.75 + barro * (0.15 * perto + 0.75 * rodas)
+mix = np.column_stack([centro * np.cos(lado * np.pi / 2), centro * np.sin(lado * np.pi / 2)]) * some[:, None]
+noite = np.resize(abrir("noite"), n) * np.interp(t, [0, 0.8, 6.8, 7.6], [0, 0.20, 0.20, 0])
+mix += noite[:, None]
+# Cada letra sai do barro com um estalo chupado, da esquerda para a direita.
+for k in range(12):
+    c = batida(95 + 10 * (k % 3), 1.6, 0.16, 0.9) * 0.16
+    j = int((3.7 - (11.5 - k) * 0.072) * FS)
+    mix[j:j + len(c)] += np.outer(c, (1.1 - k * 0.05, 0.55 + k * 0.05))
+# Viola em ré (cebolão): o acorde abre quando o nome fica pronto, sobe na água, muda no motor e resolve no menu.
+D3, A3, D4, E4, Fs4, A4, B4, D5, G3 = 146.83, 220.0, 293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 196.0
+notas = [(3.72, D3, 0.9), (3.79, A3, 0.75), (3.86, D4, 0.75), (3.93, Fs4, 0.7), (4.00, A4, 0.7),
+         (4.75, D4, 0.45), (5.05, Fs4, 0.5), (5.35, A4, 0.55), (5.65, D5, 0.6), (6.05, B4, 0.5), (6.35, A4, 0.45),
+         (7.62, G3, 0.7), (7.69, D4, 0.6), (7.76, G3 * 2, 0.6), (7.83, B4, 0.6), (8.45, A4, 0.5), (8.75, Fs4, 0.5), (9.10, E4, 0.5),
+         (9.85, D3, 0.9), (9.92, A3, 0.7), (9.99, D4, 0.7), (10.06, Fs4, 0.65), (10.13, A4, 0.6), (10.20, D5, 0.5)]
+vio = viola(notas, DUR)
+vio /= np.abs(vio).max()
+# Batida grave embaixo dos três acordes, para dar peso.
+for ini, vol in ((3.70, 0.55), (7.60, 0.35), (9.85, 0.5)):
+    j = int(ini * FS)
+    tt = np.arange(n - j) / FS
+    vio[j:] += (np.sin(2 * np.pi * (42 * tt + 1.6 * (1 - np.exp(-tt * 14)))) * np.exp(-tt * 2.4) * vol * np.minimum(1, tt / 0.004))[:, None]
+sala = np.random.default_rng(9).standard_normal((int(2.2 * FS), 2)) * np.exp(-np.arange(int(2.2 * FS)) / FS * 3.1)[:, None]
+for canal in range(2):
+    cauda = fftconvolve(vio[:, canal], banda(sala[:, canal], 180, 5200))[:n]
+    vio[:, canal] += cauda / (np.abs(cauda).max() + 1e-9) * 0.32
+mix = mix / np.abs(mix).max() * 0.62 + vio * 0.62
+mix *= np.interp(t, [0, 11.2, DUR], [1, 1, 0])[:, None]
+mix = np.tanh(mix / np.abs(mix).max() * 1.25)
+mix = mix / np.abs(mix).max() * 0.82
+with wave.open(str(SAIDA / "abertura.wav"), "wb") as w:
+    w.setnchannels(2), w.setsampwidth(2), w.setframerate(FS)
+    w.writeframes((mix * 32767).astype("<i2").tobytes())
 print("ok", sum(f.stat().st_size for f in SAIDA.glob("*.wav")) // 1024, "KB em", len(list(SAIDA.glob("*.wav"))), "arquivos")

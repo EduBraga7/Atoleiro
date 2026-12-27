@@ -1,6 +1,6 @@
 # ATOLEIRO
 
-Entregas offroad no interior do Brasil. Godot 4.8, Forward+, Jolt, GDScript.
+Entregas offroad no interior do Brasil. Um jogo de **Eduardo Braga**. Godot 4.8, Forward+, Jolt, GDScript.
 
 **Estado:** etapa 6. Mapa de 2 × 2 km com vale, cidade, represa, serra, chapada e brejão; 7 veículos que ficam
 de verdade no mundo; 25 serviços (fretes, socorros e obras) em 8 quadros; exploração com névoa, mirantes, 22
@@ -13,7 +13,7 @@ esconderijos e veículos abandonados para recuperar.
 ## Abrir
 1. Baixe o **Godot 4.8 (estável, versão padrão, sem .NET)** em godotengine.org.
 2. No gerenciador de projetos: *Importar* → escolha `project.godot` desta pasta.
-3. Espere a primeira importação e aperte **F5** no editor.
+3. Espere a primeira importação e aperte **F5** no editor. Qualquer tecla pula a abertura.
 
 ## Controles principais
 F1 no jogo mostra todos.

@@ -144,6 +144,7 @@ static func estatico(id: String, lameiro: bool, pintura := "", sujo := 0.06) -> 
 		for lado: float in [-1.0, 1.0]:
 			var roda := MeshInstance3D.new()
 			_por_pneu(roda, modelo, vira, lameiro)
+			roda.name = "Pneu%d%s" % [i, "E" if lado < 0.0 else "D"]
 			roda.position = Vector3(lado * float(eixos[i][1]), altura, eixos[i][0])
 			roda.rotation = Vector3(float(i) * 0.7 + lado, 0.0 if lado > 0.0 else PI, 0.0)
 			modelo.add_child(roda)

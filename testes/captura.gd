@@ -21,6 +21,9 @@ func _rodar() -> void:
 	var pista: Node3D = null
 	for i in range(1, args.size()):
 		var c := args[i].split(":")
+		if c[0] == "abertura":
+			await _abertura(pasta, c.slice(1))
+			continue
 		if c[0] == "medir":
 			await _medir()
 			continue
@@ -175,6 +178,20 @@ func _abrir_pista() -> Node3D:
 			"ssao": amb.ssao_enabled = false
 			_: pista.get_node(nome).set("visible", false)
 	return pista
+
+
+## Fotografa a abertura nos segundos pedidos: abertura:2.4:3.6:6
+func _abertura(pasta: String, instantes: PackedStringArray) -> void:
+	var cena := (load("res://cenas/abertura.tscn") as PackedScene).instantiate() as Abertura
+	cena.parada = true
+	add_child(cena)
+	for t in instantes:
+		# Alguns quadros antes do instante, andando, para o barro já estar no ar.
+		for k in 3:
+			cena.call("_situar", float(t) - (2 - k) * 0.1)
+			await RenderingServer.frame_post_draw
+		await _foto("%s/abertura_%s.png" % [pasta, t], 1)
+	cena.queue_free()
 
 
 func _foto(arquivo: String, quadros: int) -> void:

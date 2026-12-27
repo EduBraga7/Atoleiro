@@ -94,6 +94,11 @@ quebra fácil; tora não quebra. O desconto sai no recibo.
 **Resgate:** o Tião do reboque desvira, puxa até o último trecho firme, leva à cooperativa ou traz
 diesel. Vale fiado: sempre existe saída, só custa.
 
+### Abertura
+Dez segundos antes do menu, que carrega por trás: o Tropeiro cruza o barro de madrugada, o pneu de trás carimba
+"Eduardo Braga" e a água enche as letras; depois a Godot e o menu. Qualquer tecla pula. O roteiro (tempos e câmera)
+está em `scripts/interface/abertura.gd`; o som foi composto em cima dele.
+
 ## 6. Mundo
 Um mapa de **2 × 2 km**, a **Serra do Jacu**, com mais de 15 km de estrada em volta do Vale do Barreiro.
 
