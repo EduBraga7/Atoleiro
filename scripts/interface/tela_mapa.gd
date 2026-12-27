@@ -134,11 +134,14 @@ func _process(dt: float) -> void:
 		_mapa.andar(passo.limit_length() * PASSO_TECLA * dt)
 
 
-func _unhandled_input(evento: InputEvent) -> void:
+## Antes dos botões: o Tab, que também abre o mapa, passaria o foco adiante em vez de fechar.
+func _input(evento: InputEvent) -> void:
 	if evento.is_action_pressed("mapa") or evento.is_action_pressed("veiculo"):
 		get_viewport().set_input_as_handled()
 		fechar()
-		return
+
+
+func _unhandled_input(evento: InputEvent) -> void:
 	if evento is InputEventJoypadButton and evento.is_pressed():
 		match (evento as InputEventJoypadButton).button_index:
 			JOY_BUTTON_LEFT_SHOULDER:

@@ -147,6 +147,62 @@ E = {}
 ruas = []
 
 
+# Encosta aberta: a serra desce até a estrada em rampa de gente, em vez de a estrada furar o morro num corte de parede.
+# Contas numa grade de 4 m. `piso_vias` guarda até onde o chão pode baixar sem comer as estradas já prontas.
+G = 8
+xs, zs = X[0], Z[:, 0]
+piso_vias = np.full((LADO // G, LADO // G), -1e3)
+fora_vale = suave(256, 330, np.maximum(np.abs(X[::G, ::G] - OX), np.abs(Z[::G, ::G] - OZ)))
+piso_lago = np.where((GX > X_BARRAGEM - 6) & (lago < 80), NIVEL_LAGO + 1.6, -1e3)[:: GX.shape[0] * G // LADO, :: GX.shape[0] * G // LADO]
+TALUDE = {"asfalto": 0.5, "rua": 0.5, "terra": 0.58, "trilha": 0.72}
+ONDA_T = AMP(M.grosso(48, 3))[::G, ::G]
+
+
+def cone(v, inclina):
+    """Menor altura a que se chega subindo `inclina` a partir de qualquer ponto da estrada."""
+    c = np.full(piso_vias.shape, 1e4)
+    i, j = (np.clip(np.round((p + LADO * CELULA / 2) / (G * CELULA)).astype(int), 0, c.shape[0] - 1) for p in (v.z, v.x))
+    np.minimum.at(c, (i, j), v.y)
+    n = c.shape[0]
+    for salto in (32, 16, 8, 4, 2, 1, 1):
+        for a, b in ((0, 1), (1, 0), (1, 1), (1, -1), (1, 2), (2, 1), (1, -2), (2, -1)):
+            for s in (1, -1):
+                p, q = a * salto * s, b * salto * s
+                if max(abs(p), abs(q)) >= n:
+                    continue
+                de = np.s_[max(0, -p):n - max(0, p), max(0, -q):n - max(0, q)]
+                para = np.s_[max(0, p):n - max(0, -p), max(0, q):n - max(0, -q)]
+                c[para] = np.minimum(c[para], c[de] + inclina * G * CELULA * salto * np.hypot(a, b))
+    return c
+
+
+def abrir_encosta(v):
+    global alt, solo, piso_vias
+    k = TALUDE[v.tipo]
+    sobe = cone(v, k)
+    longe = cKDTree(np.column_stack([v.x, v.z])[::10]).query(np.column_stack([X[::G, ::G].ravel(), Z[::G, ::G].ravel()]), workers=-1)[0].reshape(sobe.shape)
+    teto = sobe + 3.2 + np.minimum(longe * 0.16, 11) * ONDA_T
+    teto = np.maximum(np.maximum(teto, piso_vias), piso_lago)
+    # Perto do vale o corte some aos poucos: lá o relevo já veio pronto.
+    teto = teto * fora_vale + np.maximum(teto, alt[::G, ::G] + 6) * (1 - fora_vale)
+    # As prontas seguram o chão em volta delas; a que nasce agora também, para as próximas.
+    menos = cone(type("Nega", (), dict(x=v.x, z=v.z, y=-v.y)), 0.85)
+    piso_vias = np.maximum(piso_vias, 1.0 - menos)
+    mexe = np.argwhere(teto < alt[::G, ::G] + 4)
+    if not len(mexe):
+        return
+    (a0, b0), (a1, b1) = np.maximum(mexe.min(0) - 1, 0), np.minimum(mexe.max(0) + 2, len(sobe) - 1)
+    caixa = np.s_[a0 * G:a1 * G, b0 * G:b1 * G]
+    w = np.arange(G) / G
+    t = teto[a0:a1 + 1, b0:b1 + 1]
+    t = (t[:-1, None] * (1 - w[:, None]) + t[1:, None] * w[:, None]).reshape(-1, t.shape[1])
+    t = (t[:, :-1, None] * (1 - w) + t[:, 1:, None] * w).reshape(len(t), -1).astype("f4")
+    for chao in (alt, solo):
+        # Mínimo macio: a crista nova não tem quina.
+        h = np.clip(0.5 + (t - chao[caixa]) / 6.0, 0, 1)
+        chao[caixa] = t * (1 - h) + chao[caixa] * h - 3.0 * h * (1 - h)
+
+
 def via(nome, pontos, tipo="terra", pinos=(), **k):
     """Assenta a estrada já emendada nas anteriores e corta o terreno."""
     global alt
@@ -183,11 +239,12 @@ def via(nome, pontos, tipo="terra", pinos=(), **k):
             if 12 < v.s[i] < v.s[-1] - 12 and all(abs(v.s[v.perto(q[0], q[1])] - v.s[i]) > 5 for q in pinos):
                 pinos.append((v.x[i], v.z[i], o.y[j[i]]))
     v.assentar(solo, pinos + v.pinos, k.pop("alisar", 14.0))
+    abrir_encosta(v)
     c = v.cel
     a = alt[c]
     altura = v.y[v.i].astype("f4")
-    corte, aterro = np.clip(a - altura, 0, 7), np.clip(altura - a, 0, 5)
-    acost = (2.4 + 0.8 * corte + 2.1 * aterro) if tipo != "trilha" else (1.2 + 0.7 * corte + 1.7 * aterro)
+    corte, aterro = np.clip(a - altura, 0, 9), np.clip(altura - a, 0, 5)
+    acost = (2.4 + 1.1 * corte + 2.1 * aterro) if tipo != "trilha" else (1.2 + 0.95 * corte + 1.7 * aterro)
     m = suave(v.meia + 0.5 + acost, v.meia + 0.5, v.dist + treme[c])
     # Estrada feita antes manda no encontro: a nova encosta nela sem cavar.
     antes = perto_via[c]

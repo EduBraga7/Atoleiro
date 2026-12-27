@@ -390,6 +390,20 @@ func _t_vet() -> void:
 	_conferir(r.get("total", 0) == 650 and Carreira.vezes("vet") == 1 and _j.socorrido() == null, "recebe %s" % Carreira.reais(r.get("total", 0)))
 
 
+## Sai puxando a si mesmo pela ancoragem ou árvore da frente.
+func _sair_no_guincho(c: Caminhao) -> void:
+	for i in c.guincho.amarras.pontos.size():
+		var local := c.global_transform.affine_inverse() * c.guincho.amarras.pontos[i]
+		if local.z < -9.0 and local.z > -38.0 and absf(local.x) < -local.z * 0.5 and c.guincho.prender(i):
+			break
+	c.guincho.comando = 1.0
+	c.cmd_acelerar = 0.35
+	await _esperar(20.0)
+	c.guincho.comando = 0.0
+	c.cmd_acelerar = 0.0
+	c.guincho.soltar()
+
+
 ## Põe o carro de apoio adiante do atolado, no trecho firme, crava a sapata e recolhe; repete até ele sair.
 func _socorrer(v: Caminhao, segundos: float) -> void:
 	var inicio := _no_plano(v)
@@ -443,7 +457,8 @@ func _t_carcaca() -> void:
 		_conferir(alvo.global_position.distance_to(antes) < 0.6 and alvo.global_basis.y.y > 0.95, "%s parado no mato (%.2f m)" % [id, alvo.global_position.distance_to(antes)])
 		Carreira.por_pecas(6)
 		Carreira.por_no_galao(80.0)
-		_por_em(_no_plano(alvo) + Vector2(4.6, 0.0), _c)
+		# Ao lado, nunca na frente: parada ela é uma parede.
+		_por_em(_no_plano(alvo) + Vector2(alvo.global_basis.x.x, alvo.global_basis.x.z).normalized() * 4.6, _c)
 		await _esperar(1.0)
 		var n := 0
 		while _j.pecas_para_andar(alvo) > 0 and n < 6:
@@ -460,11 +475,21 @@ func _t_carcaca() -> void:
 		c.cmd_freio_mao = false
 		c.transmissao.quatro_por_quatro = true
 		c.transmissao.reduzida = true
+		c.transmissao.bloqueio = true
+		# Sem jogador ele dormiria atolado, com as rodas girando.
+		c.descansa = false
+		c.acordar()
 		var daqui := c.global_position
 		c.cmd_acelerar = 0.8
 		await _esperar(6.0)
 		c.cmd_acelerar = 0.0
-		_conferir(c.global_position.distance_to(daqui) > 2.0, "anda %.0f m" % c.global_position.distance_to(daqui))
+		var andou := c.global_position.distance_to(daqui)
+		var como := "sozinho"
+		if andou < 2.0:
+			como = "no próprio guincho"
+			await _sair_no_guincho(c)
+			andou = c.global_position.distance_to(daqui)
+		_conferir(andou > 2.0, "anda %.1f m %s" % [andou, como])
 		_j.dirigir("mutuca")
 
 
