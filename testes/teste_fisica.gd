@@ -37,7 +37,7 @@ func _rodar() -> void:
 		_mundo.add_child(ancoras)
 		ancoras.criar(_dados["ancoras"])
 		_c.guincho.adicionar_pontos(ancoras.pontos, Ancoragens.RAIO, false)
-		_c.guincho.adicionar_pontos(Arvores.pontos_guincho(_dados["arvores"]), Arvores.RAIO_TRONCO, true)
+		Arvores.ligar_guincho(_c.guincho, _dados["arvores"])
 		_c.avisou.connect(func(t: String) -> void: print("       aviso: " + t))
 		await get_tree().physics_frame
 		await call("_t_" + caso)

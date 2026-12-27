@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://cenas/pista.tscn" id="1"]
+
+[sub_resource type="PlaneMesh" id="plano"]
+size = Vector2(512, 512)
+
+[node name="Vale" instance=ExtResource("1")]
+
+[node name="Terreno" parent="." index="2"]
+pasta = "res://assets/terreno/vale"
+
+[node name="Agua" parent="." index="9"]
+mesh = SubResource("plano")

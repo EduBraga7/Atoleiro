@@ -19,7 +19,7 @@ const AJUDA := [
 	["Mouse", "Olhar e zoom", "Analógico dir."], ["F / H", "Farol / buzina", "D-pad baixo / dir."],
 	["V", "Guincho: mirar, prender, soltar", "Apertar R"], ["X / Z", "Recolher / soltar cabo", "Apertar L / D-pad baixo"],
 	["K", "Trocar ou recolher a carga", "—"], ["L", "Apertar as cintas", "—"],
-	["N", "Mudar a hora do dia", "—"], ["Backspace", "Desvirar o caminhão", "Back"],
+	["N", "Mudar a hora do dia", "—"], ["M", "Mudar o tempo: seco, garoa, temporal", "—"], ["Backspace", "Desvirar o caminhão", "Back"],
 	["1 a 9", "Ir para um obstáculo", "—"], ["F3 / F5", "Painel de física / recarregar", "—"],
 	["F6", "Alisar o chão (apaga os sulcos)", "—"],
 	["Esc", "Pausa", "Start"]]

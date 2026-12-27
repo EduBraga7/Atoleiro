@@ -14,9 +14,15 @@ const BORDA := 1
 const LADO_BLOCO := BLOCO + BORDA * 2
 const BLOCO_METROS := BLOCO * CELULA_VISUAL
 const ENVIOS_POR_QUADRO := 2
+## A placa guarda só os blocos perto do caminhão (~51 MB); o resto espera na memória comum.
+const CAMADAS := 192
+const ALCANCE_VOLTA := 100.0
+const QUADROS_REVISAO := 30
 const PASSO_GARRA := 0.21
 
 var textura: Texture2DArray
+## Um pixel por bloco: camada do bloco em `textura` + 1, ou 0 se não está na placa.
+var indice: ImageTexture
 
 var _lado := 0
 var _meio := 0.0
@@ -25,6 +31,10 @@ var _blocos_lado := 0
 ## Bytes RG de 16 bits por bloco; só existe para bloco já pisado.
 var _bytes := {}
 var _sujos: Array[int] = []
+var _camada_de := {}
+var _livres: Array[int] = []
+var _mapa_indice: Image
+var _revisao := 0
 
 
 func preparar(metros: float, com_visual: bool) -> void:
@@ -36,10 +46,14 @@ func preparar(metros: float, com_visual: bool) -> void:
 		return
 	var vazia := Image.create_empty(LADO_BLOCO, LADO_BLOCO, false, Image.FORMAT_RGH)
 	var camadas: Array[Image] = []
-	for i in _blocos_lado * _blocos_lado:
+	var total := mini(CAMADAS, _blocos_lado * _blocos_lado)
+	for i in total:
 		camadas.append(vazia)
+		_livres.append(total - 1 - i)
 	textura = Texture2DArray.new()
 	textura.create_from_images(camadas)
+	_mapa_indice = Image.create_empty(_blocos_lado, _blocos_lado, false, Image.FORMAT_R8)
+	indice = ImageTexture.create_from_image(_mapa_indice)
 
 
 ## Deixa o chão como novo.
@@ -152,9 +166,51 @@ func _desenhar_bloco(bx: int, bz: int, ini: Vector2, fim: Vector2, metade: float
 
 
 ## Sobe para a placa de vídeo os blocos mexidos. Chamar uma vez por quadro.
-func enviar() -> void:
+func enviar(foco: Vector2) -> void:
 	if textura == null:
 		return
+	_revisao += 1
+	if _revisao >= QUADROS_REVISAO:
+		_revisao = 0
+		_revisar(foco)
+	var mudou := false
 	for i in mini(ENVIOS_POR_QUADRO, _sujos.size()):
 		var bloco: int = _sujos.pop_front()
-		textura.update_layer(Image.create_from_data(LADO_BLOCO, LADO_BLOCO, false, Image.FORMAT_RGH, _bytes[bloco]), bloco)
+		if not _camada_de.has(bloco):
+			if _livres.is_empty():
+				_despejar_mais_longe(foco)
+			_camada_de[bloco] = _livres.pop_back()
+			_marcar(bloco, int(_camada_de[bloco]) + 1)
+			mudou = true
+		textura.update_layer(Image.create_from_data(LADO_BLOCO, LADO_BLOCO, false, Image.FORMAT_RGH, _bytes[bloco]), _camada_de[bloco])
+	if mudou:
+		indice.update(_mapa_indice)
+
+
+## Bloco pisado antes, que saiu da placa e voltou a ficar perto.
+func _revisar(foco: Vector2) -> void:
+	for bloco: int in _bytes:
+		if not _camada_de.has(bloco) and _centro(bloco).distance_to(foco) < ALCANCE_VOLTA and not _sujos.has(bloco):
+			_sujos.append(bloco)
+
+
+func _despejar_mais_longe(foco: Vector2) -> void:
+	var pior := -1
+	var maior := -1.0
+	for bloco: int in _camada_de:
+		var d := _centro(bloco).distance_squared_to(foco)
+		if d > maior:
+			maior = d
+			pior = bloco
+	_livres.append(_camada_de[pior])
+	_camada_de.erase(pior)
+	_marcar(pior, 0)
+
+
+func _marcar(bloco: int, valor: int) -> void:
+	_mapa_indice.set_pixel(bloco % _blocos_lado, bloco / _blocos_lado, Color8(valor, 0, 0))
+
+
+func _centro(bloco: int) -> Vector2:
+	var meio := _blocos_lado * 0.5 - 0.5
+	return Vector2(bloco % _blocos_lado - meio, bloco / _blocos_lado - meio) * BLOCO_METROS

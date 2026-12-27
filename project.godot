@@ -53,6 +53,22 @@ sujeira_caminhao={
 "type": "float",
 "value": 0.0
 }
+chuva={
+"type": "float",
+"value": 0.0
+}
+molhado={
+"type": "float",
+"value": 0.0
+}
+noite={
+"type": "float",
+"value": 0.0
+}
+vento={
+"type": "float",
+"value": 1.0
+}
 molhado_caminhao={
 "type": "float",
 "value": 0.0

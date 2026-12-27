@@ -6,6 +6,8 @@ shader_type sky;
 uniform vec3 zenite : source_color = vec3(0.16, 0.31, 0.52);
 uniform vec3 linha : source_color = vec3(0.70, 0.74, 0.74);
 uniform vec3 chao : source_color = vec3(0.20, 0.15, 0.10);
+uniform float carregado : hint_range(0.0, 1.0) = 0.0;
+uniform float clarao = 0.0;
 uniform float cobertura : hint_range(0.0, 1.0) = 0.52;
 
 void sky() {
@@ -27,8 +29,13 @@ void sky() {
 		nuv += sol * pow(c, 10.0) * 0.35 * (1.0 - d);
 		cor = mix(cor, nuv, d * smoothstep(0.02, 0.24, EYEDIR.y));
 	}
+	// Tempo fechado: tudo vira nuvem de chuva, mais clara no horizonte.
+	float manto = nuvem(EYEDIR.xz / (h + 0.25) * 0.6 + TIME * 0.004);
+	vec3 cinza = mix(vec3(0.34, 0.37, 0.40), vec3(0.17, 0.19, 0.22), pow(h, 0.5)) * mix(0.75, 1.25, manto);
+	cor = mix(cor, cinza * mix(vec3(1.0), sol, 0.35), carregado);
+	cor += vec3(0.75, 0.82, 1.0) * clarao * (0.3 + manto);
 	if (!AT_CUBEMAP_PASS && LIGHT0_ENABLED) {
-		cor += LIGHT0_COLOR * LIGHT0_ENERGY * smoothstep(0.99985, 0.99996, dot(EYEDIR, LIGHT0_DIRECTION)) * 14.0;
+		cor += LIGHT0_COLOR * LIGHT0_ENERGY * smoothstep(0.99985, 0.99996, dot(EYEDIR, LIGHT0_DIRECTION)) * 14.0 * (1.0 - carregado);
 	}
 	COLOR = EYEDIR.y < 0.0 ? mix(cor, chao, smoothstep(0.0, -0.12, EYEDIR.y)) : cor;
 }

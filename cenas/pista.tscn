@@ -19,8 +19,8 @@
 [ext_resource type="Shader" path="res://shaders/folha.gdshader" id="17"]
 [ext_resource type="Shader" path="res://shaders/casca.gdshader" id="18"]
 [ext_resource type="Shader" path="res://shaders/ceu.gdshader" id="19"]
-[ext_resource type="Texture2D" path="res://assets/texturas/folhas.png" id="20"]
-[ext_resource type="AudioStream" path="res://assets/sons/ambiente.wav" id="21"]
+[ext_resource type="Script" path="res://scripts/mundo/construcoes.gd" id="construcoes"]
+[ext_resource type="Script" path="res://scripts/mundo/clima.gd" id="clima"]
 [ext_resource type="Texture2D" path="res://assets/texturas/pisos/terra_cor.png" id="22"]
 [ext_resource type="Texture2D" path="res://assets/texturas/pisos/terra_det.png" id="23"]
 [ext_resource type="Texture2D" path="res://assets/texturas/pisos/lama_cor.png" id="24"]
@@ -34,9 +34,34 @@
 [ext_resource type="Texture2D" path="res://assets/texturas/pisos/casca_cor.png" id="casca_cor"]
 [ext_resource type="Texture2D" path="res://assets/texturas/pisos/casca_det.png" id="casca_det"]
 [ext_resource type="Script" path="res://scripts/mundo/ancoragens.gd" id="ancoragens"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/folhico_cor.png" id="folhico_cor"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/folhico_det.png" id="folhico_det"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/calcamento_cor.png" id="calcamento_cor"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/calcamento_det.png" id="calcamento_det"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/palmeira_cor.png" id="palmeira_cor"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/palmeira_det.png" id="palmeira_det"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/tronco_canela_cor.png" id="canela_cor"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/tronco_canela_det.png" id="canela_det"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/tronco_jacaranda_cor.png" id="jacaranda_cor"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/tronco_jacaranda_det.png" id="jacaranda_det"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/tronco_figueira_cor.png" id="figueira_cor"]
+[ext_resource type="Texture2D" path="res://assets/texturas/pisos/tronco_figueira_det.png" id="figueira_det"]
+[ext_resource type="Texture2D" path="res://assets/texturas/mata_cor.png" id="mata_cor"]
+[ext_resource type="Texture2D" path="res://assets/texturas/mata_nor.png" id="mata_nor"]
+[ext_resource type="Texture2D" path="res://assets/texturas/mata_longe_cor.png" id="mata_longe_cor"]
+[ext_resource type="Texture2D" path="res://assets/texturas/mata_longe_nor.png" id="mata_longe_nor"]
+[ext_resource type="Texture2D" path="res://assets/texturas/rasteiras_cor.png" id="rasteiras_cor"]
+[ext_resource type="Texture2D" path="res://assets/texturas/rasteiras_nor.png" id="rasteiras_nor"]
+[ext_resource type="Shader" path="res://shaders/mata_longe.gdshader" id="sh_longe"]
+[ext_resource type="Shader" path="res://shaders/rasteira.gdshader" id="sh_rasteira"]
+[ext_resource type="Script" path="res://scripts/mundo/rasteiras.gd" id="rasteiras"]
 
 [sub_resource type="ShaderMaterial" id="terreno"]
 shader = ExtResource("12")
+shader_parameter/folhico_cor = ExtResource("folhico_cor")
+shader_parameter/folhico_det = ExtResource("folhico_det")
+shader_parameter/calcamento_cor = ExtResource("calcamento_cor")
+shader_parameter/calcamento_det = ExtResource("calcamento_det")
 shader_parameter/terra_cor = ExtResource("22")
 shader_parameter/terra_det = ExtResource("23")
 shader_parameter/lama_cor = ExtResource("24")
@@ -65,12 +90,66 @@ shader = ExtResource("16")
 
 [sub_resource type="ShaderMaterial" id="folha"]
 shader = ExtResource("17")
-shader_parameter/folhas = ExtResource("20")
+shader_parameter/folhas = ExtResource("mata_cor")
+shader_parameter/folhas_normal = ExtResource("mata_nor")
 
-[sub_resource type="ShaderMaterial" id="casca"]
+[sub_resource type="ShaderMaterial" id="longe"]
+shader = ExtResource("sh_longe")
+shader_parameter/fotos = ExtResource("mata_longe_cor")
+shader_parameter/fotos_normal = ExtResource("mata_longe_nor")
+
+[sub_resource type="ShaderMaterial" id="rasteira"]
+shader = ExtResource("sh_rasteira")
+shader_parameter/folhas = ExtResource("rasteiras_cor")
+shader_parameter/folhas_normal = ExtResource("rasteiras_nor")
+
+[sub_resource type="ShaderMaterial" id="t_canela"]
+shader = ExtResource("18")
+shader_parameter/casca_cor = ExtResource("canela_cor")
+shader_parameter/casca_det = ExtResource("canela_det")
+
+[sub_resource type="ShaderMaterial" id="t_jacaranda"]
+shader = ExtResource("18")
+shader_parameter/casca_cor = ExtResource("jacaranda_cor")
+shader_parameter/casca_det = ExtResource("jacaranda_det")
+
+[sub_resource type="ShaderMaterial" id="t_figueira"]
+shader = ExtResource("18")
+shader_parameter/casca_cor = ExtResource("figueira_cor")
+shader_parameter/casca_det = ExtResource("figueira_det")
+shader_parameter/limo = 0.4
+
+[sub_resource type="ShaderMaterial" id="t_angico"]
+shader = ExtResource("18")
+shader_parameter/casca_cor = ExtResource("canela_cor")
+shader_parameter/casca_det = ExtResource("canela_det")
+shader_parameter/tinta = Color(0.80, 0.78, 0.74, 1)
+
+[sub_resource type="ShaderMaterial" id="t_embauba"]
+shader = ExtResource("18")
+shader_parameter/casca_cor = ExtResource("palmeira_cor")
+shader_parameter/casca_det = ExtResource("palmeira_det")
+shader_parameter/tinta = Color(1.25, 1.27, 1.22, 1)
+shader_parameter/limo = 0.25
+
+[sub_resource type="ShaderMaterial" id="t_palmeira"]
+shader = ExtResource("18")
+shader_parameter/casca_cor = ExtResource("palmeira_cor")
+shader_parameter/casca_det = ExtResource("palmeira_det")
+shader_parameter/tinta = Color(0.80, 0.78, 0.76, 1)
+shader_parameter/limo = 0.45
+
+[sub_resource type="ShaderMaterial" id="galho"]
 shader = ExtResource("18")
 shader_parameter/casca_cor = ExtResource("casca_cor")
 shader_parameter/casca_det = ExtResource("casca_det")
+
+[sub_resource type="ShaderMaterial" id="palmito"]
+shader = ExtResource("18")
+shader_parameter/casca_cor = ExtResource("palmeira_cor")
+shader_parameter/casca_det = ExtResource("palmeira_det")
+shader_parameter/tinta = Color(0.62, 0.80, 0.30, 1)
+shader_parameter/limo = 0.0
 
 [sub_resource type="PlaneMesh" id="plano"]
 size = Vector2(256, 256)
@@ -145,8 +224,15 @@ material = SubResource("pedra")
 
 [node name="Arvores" type="StaticBody3D" parent="."]
 script = ExtResource("4")
-material_casca = SubResource("casca")
 material_folha = SubResource("folha")
+material_longe = SubResource("longe")
+materiais_tronco = Array[ShaderMaterial]([SubResource("t_canela"), SubResource("t_jacaranda"), SubResource("t_figueira"), SubResource("t_angico"), SubResource("t_embauba"), SubResource("t_palmeira"), SubResource("palmito")])
+material_galho = SubResource("galho")
+material_palmito = SubResource("palmito")
+
+[node name="Rasteiras" type="Node3D" parent="."]
+script = ExtResource("rasteiras")
+material = SubResource("rasteira")
 
 [node name="Ancoragens" type="StaticBody3D" parent="."]
 script = ExtResource("ancoragens")
@@ -180,8 +266,12 @@ script = ExtResource("9")
 [node name="Pausa" type="CanvasLayer" parent="."]
 script = ExtResource("10")
 
-[node name="SomAmbiente" type="AudioStreamPlayer" parent="."]
-stream = ExtResource("21")
-volume_db = -14.0
+[node name="Construcoes" type="Node3D" parent="."]
+script = ExtResource("construcoes")
+
+[node name="Clima" type="Node3D" parent="." node_paths=PackedStringArray("sol", "ambiente")]
+script = ExtResource("clima")
+sol = NodePath("../Sol")
+ambiente = NodePath("../Ambiente")
 
 [connection signal="voltar_ponto" from="Pausa" to="." method="voltar_ao_ultimo"]

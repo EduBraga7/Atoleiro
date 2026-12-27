@@ -12,77 +12,22 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from scipy.interpolate import PchipInterpolator, splev, splprep
-from scipy.ndimage import gaussian_filter, gaussian_filter1d, zoom
-from scipy.spatial import cKDTree
+from scipy.ndimage import gaussian_filter
+
+from relevo import Caminho, Grade, previa, suave
 
 LADO, CELULA, SEMENTE = 1024, 0.25, 7
 NIVEL_AGUA = -1.0
 SAIDA = Path(__file__).resolve().parent.parent / "assets/terreno/pista"
-rng = np.random.default_rng(SEMENTE)
-
-eixo = (np.arange(LADO) - (LADO - 1) / 2) * CELULA
-X, Z = np.meshgrid(eixo, eixo)
-XZ = np.column_stack([X.ravel(), Z.ravel()])
-
-
-def suave(a, b, x):
-    t = np.clip((x - a) / (b - a), 0, 1)
-    return t * t * (3 - 2 * t)
-
-
-def ruido(escala_m, oitavas=4, ganho=0.5):
-    """Ruído de valor suave, média 0, amplitude ~1."""
-    total, amp, soma = np.zeros((LADO, LADO)), 1.0, 0.0
-    for _ in range(oitavas):
-        n = max(4, int(np.ceil(LADO * CELULA / escala_m)) + 3)
-        g = rng.standard_normal((n, n))
-        total += amp * zoom(g, LADO / (n - 3), order=3)[:LADO, :LADO]
-        soma += amp
-        amp *= ganho
-        escala_m /= 2.03
-    return total / soma
-
-
-class Caminho:
-    """Curva suave pelos pontos (x, z, altura) com distância de cada célula até ela."""
-
-    def __init__(self, pontos, suavizar=0.0):
-        p = np.array(pontos, float)
-        tck, u = splprep(p[:, :2].T, s=suavizar, k=min(3, len(p) - 1))
-        t = np.linspace(0, 1, 4000)
-        self.x, self.z = splev(t, tck)
-        d = np.hypot(np.diff(self.x), np.diff(self.z))
-        self.s = np.concatenate([[0], np.cumsum(d)])
-        # Altura à parte, monótona entre pontos: spline comum cria lombadas que ninguém pediu.
-        self.y = PchipInterpolator(np.interp(u, t, self.s), p[:, 2])(self.s)
-        self.y = gaussian_filter1d(self.y, 2.5 / (self.s[-1] / 4000), mode="nearest")
-        tx, tz = np.gradient(self.x), np.gradient(self.z)
-        n = np.hypot(tx, tz)
-        self.tx, self.tz = tx / n, tz / n
-        dist, i = cKDTree(np.column_stack([self.x, self.z])).query(XZ, workers=-1)
-        self.dist = dist.reshape(X.shape)
-        self.i = i.reshape(X.shape)
-        self.altura = self.y[self.i]
-        self.ao_longo = self.s[self.i]
-        self.lateral = (X - self.x[self.i]) * -self.tz[self.i] + (Z - self.z[self.i]) * self.tx[self.i]
-
-    def perto(self, x, z):
-        return int(np.argmin(np.hypot(self.x - x, self.z - z)))
-
-    def ponto(self, x, z):
-        i = self.perto(x, z)
-        # Rumo em graus no padrão do Godot (frente -Z).
-        return {"x": float(self.x[i]), "z": float(self.z[i]),
-                "rumo": float(np.degrees(np.arctan2(-self.tx[i], -self.tz[i])))}
-
+grade = Grade(LADO, CELULA, SEMENTE)
+rng, ruido, X, Z = grade.rng, grade.ruido, grade.X, grade.Z
 
 # ---------------------------------------------------------------- relevo de base
 base = ruido(70, 5) * 2.6 + 1.2
 borda = np.maximum(np.abs(X), np.abs(Z))
 base += suave(100, 128, borda) * (9 + 6 * ruido(40, 3))
 
-rio = Caminho([(-98, -135, 0), (-90, -90, 0), (-97, -40, 0), (-88, 0, 0), (-93, 40, 0),
+rio = Caminho(grade, [(-98, -135, 0), (-90, -90, 0), (-97, -40, 0), (-88, 0, 0), (-93, 40, 0),
                (-86, 80, 0), (-96, 135, 0)])
 largura_rio = 7.5 + 1.2 * ruido(25, 2)
 vale = suave(30, 10, rio.dist)
@@ -91,7 +36,7 @@ leito = -2.3 + 0.18 * ruido(5, 3)
 base = base + (leito - base) * suave(largura_rio + 5, largura_rio - 2.5, rio.dist)
 
 # ---------------------------------------------------------------- estradas
-volta = Caminho([
+volta = Caminho(grade, [
     (0, 96, 1.2), (30, 97, 1.2), (62, 96, 1.2), (92, 84, 1.3), (104, 58, 1.2),  # asfalto
     (103, 32, 0.6), (101, 8, 0.5),                                                # lama rasa
     (94, -18, 1.2), (80, -40, 0.7), (58, -58, 0.4), (36, -70, 0.7),               # lama funda
@@ -101,7 +46,7 @@ volta = Caminho([
     (-74, 5, -0.6), (-88, 7, -1.9), (-101, 11, -0.7), (-113, 24, 1.0),            # vau fundo
     (-112, 48, 1.2), (-103, 62, 0.0), (-88, 67, -1.38), (-74, 72, 0.0),           # vau raso
     (-52, 84, 1.0), (-28, 93, 1.2), (0, 96, 1.2)], suavizar=6)
-atalho = Caminho([
+atalho = Caminho(grade, [
     (22, 92, 1.2), (18, 74, 1.2), (14, 55, 1.2), (10, 34, 1.2), (4, 12, 1.4),
     (-5, -7, 1.6), (-14, -18, 2.0), (-24.5, -29, 7.4), (-34, -38, 11.2), (-52, -50, 11.2)], suavizar=0.3)
 
@@ -116,9 +61,7 @@ no_asfalto = (volta.ao_longo < i_asfalto) | (volta.ao_longo > volta.s[volta.pert
 
 
 def trecho(c, a, b, folga=6.0):
-    """1 entre os pontos a e b do caminho, com transição."""
-    sa, sb = c.s[c.perto(*a)], c.s[c.perto(*b)]
-    return suave(sa - folga, sa + folga, c.ao_longo) * suave(sb + folga, sb - folga, c.ao_longo)
+    return c.trecho(a, b, folga)
 
 
 borda_irregular = 0.7 * ruido(4, 3)
@@ -179,11 +122,7 @@ alt += subida * 0.07 * np.sin(volta.ao_longo * 2 * np.pi / 3.4 + volta.lateral *
 alt = gaussian_filter(alt, 0.7)
 
 # ---------------------------------------------------------------- pedras e vegetação
-def na_grade(m, x, z):
-    c = np.clip(np.round(np.array([z, x]) / CELULA + (LADO - 1) / 2).astype(int), 0, LADO - 1)
-    return float(m[c[0], c[1]])
-
-
+na_grade = grade.ler
 pedras, ocupado = [], []
 
 
@@ -261,13 +200,5 @@ print(f"altura {alt.min():.1f}..{alt.max():.1f} m | volta {volta.s[-1]:.0f} m | 
       f"{rampa.max():.0%} min {rampa.min():.0%} | paredao {rampa_a.max():.0%} | pedras {len(pedras)} arvores {len(arvores)}")
 
 if len(sys.argv) > 1:
-    from PIL import Image
-    gy, gx = np.gradient(alt, CELULA)
-    luz = np.clip(0.65 + 0.5 * (gx + gy) / np.sqrt(1 + gx**2 + gy**2), 0.15, 1.2)[..., None]
-    cor = np.array([0.62, 0.32, 0.2]) * np.ones((LADO, LADO, 3))
-    for m, c in ((grama, (0.33, 0.45, 0.2)), (pedra, (0.55, 0.53, 0.5)), (asfalto, (0.25, 0.25, 0.27)),
-                 (np.minimum(1, lama * 1.6), (0.22, 0.1, 0.06))):
-        cor = cor * (1 - m[..., None]) + np.array(c) * m[..., None]
-    agua = (alt < NIVEL_AGUA)[..., None]
-    cor = np.where(agua, cor * 0.5 + np.array([0.1, 0.2, 0.25]) * 0.6, cor) * luz
-    Image.fromarray((np.clip(cor, 0, 1) * 255).astype("u1")).save(sys.argv[1])
+    previa(sys.argv[1], alt, CELULA, ((grama, (0.33, 0.45, 0.2)), (pedra, (0.55, 0.53, 0.5)), (asfalto, (0.25, 0.25, 0.27)),
+                                      (np.minimum(1, lama * 1.6), (0.22, 0.1, 0.06))), NIVEL_AGUA)

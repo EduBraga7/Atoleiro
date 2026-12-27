@@ -5,3 +5,4 @@ build/
 __pycache__/
 *.blend1
 override.cfg
+ferramentas/.cache/

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://28ol0v3a8eai"
-path="res://.godot/imported/arvores.glb-629707900758f5875a695b94be3e6d44.scn"
+uid="uid://cdjnf1w8rg0lh"
+path="res://.godot/imported/rasteiras.glb-fd6f9cab4a10a9cf6fec684afb3b1f33.scn"
 
 [deps]
 
-source_file="res://assets/modelos/arvores.glb"
-dest_files=["res://.godot/imported/arvores.glb-629707900758f5875a695b94be3e6d44.scn"]
+source_file="res://assets/modelos/rasteiras.glb"
+dest_files=["res://.godot/imported/rasteiras.glb-fd6f9cab4a10a9cf6fec684afb3b1f33.scn"]
 
 [params]
 

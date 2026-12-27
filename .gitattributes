@@ -6,3 +6,6 @@
 *.jpg binary
 *.wav binary
 *.ogg binary
+*.r32z binary
+*.rgbaz binary
+*.binz binary

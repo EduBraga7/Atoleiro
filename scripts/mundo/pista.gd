@@ -1,12 +1,5 @@
 extends Node3D
-## Pista de teste: monta o cenário, liga caminhão, câmera e interface.
-
-const HORAS := [
-	{"nome": "Manhã com neblina", "sol": Vector3(-24, 62, 0), "cor": Color(1.0, 0.89, 0.75), "luz": 2.3, "ceu": 1.15, "nevoa": 0.0036, "volume": 0.0075},
-	{"nome": "Meio-dia", "sol": Vector3(-58, 30, 0), "cor": Color(1.0, 0.96, 0.90), "luz": 2.3, "ceu": 1.05, "nevoa": 0.0014, "volume": 0.0},
-	{"nome": "Fim de tarde", "sol": Vector3(-9, -118, 0), "cor": Color(1.0, 0.64, 0.36), "luz": 2.4, "ceu": 1.05, "nevoa": 0.0030, "volume": 0.006},
-	{"nome": "Noite", "sol": Vector3(-38, 140, 0), "cor": Color(0.55, 0.68, 1.0), "luz": 0.42, "ceu": 0.10, "nevoa": 0.0030, "volume": 0.006},
-]
+## Um mapa (pista de teste ou Vale do Barreiro): monta o cenário, liga caminhão, câmera e interface.
 
 @export var hora := 0
 ## No menu a pista é só cenário: sem HUD, sem comando e sem capturar o mouse.
@@ -20,12 +13,13 @@ var _ultimo := 0
 @onready var caminhao: Caminhao = $Caminhao
 @onready var camera: CameraJogo = $Camera
 @onready var hud: Hud = $Hud
+@onready var clima: Clima = $Clima
 @onready var debug: PainelDebug = $Debug
 @onready var pausa: MenuPausa = $Pausa
 
 
 func _ready() -> void:
-	var dados: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(terreno.pasta + "/pista.json"))
+	var dados := terreno.dados
 	_pontos = dados["pontos"]
 	($Pedras as Pedras).criar(dados["pedras"])
 	if DisplayServer.get_name() != "headless":
@@ -33,20 +27,20 @@ func _ready() -> void:
 		($Capim as Capim).criar(terreno, ($Capim as Capim).material_override as ShaderMaterial)
 		($Capim as Capim).foco = caminhao
 		(terreno.get_node("Malha") as MalhaTerreno).foco = caminhao
+		($Rasteiras as Rasteiras).criar(terreno)
+		($Rasteiras as Rasteiras).foco = caminhao
 		($Agua as Node3D).position.y = terreno.nivel_agua
-		($Arvores as Arvores).criar(dados["arvores"])
+	($Arvores as Arvores).criar(dados["arvores"])
 	($Ancoragens as Ancoragens).criar(dados["ancoras"])
-	caminhao.guincho.adicionar_pontos(Arvores.pontos_guincho(dados["arvores"]), Arvores.RAIO_TRONCO, true)
+	Arvores.ligar_guincho(caminhao.guincho, dados["arvores"])
 	caminhao.guincho.adicionar_pontos(($Ancoragens as Ancoragens).pontos, Ancoragens.RAIO, false)
+	($Construcoes as Construcoes).criar(dados)
+	clima.ligar(terreno, caminhao, camera, ($Construcoes as Construcoes).luzes)
 	hud.ligar(caminhao)
 	debug.caminhao = caminhao
 	camera.alvo = caminhao
 	_ir_para(0)
 	_aplicar_hora()
-	var ambiente := ($SomAmbiente as AudioStreamPlayer).stream as AudioStreamWAV
-	ambiente.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	ambiente.loop_end = int(ambiente.get_length() * ambiente.mix_rate)
-	($SomAmbiente as AudioStreamPlayer).play()
 	if modo_menu:
 		caminhao.jogador = false
 		hud.hide()
@@ -59,7 +53,6 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	($SomAmbiente as AudioStreamPlayer).stop()
 	Objetos.esquecer()
 
 
@@ -76,9 +69,11 @@ func _unhandled_input(evento: InputEvent) -> void:
 		terreno.sulcos.alisar()
 		hud.avisar("Chão alisado")
 	elif evento.is_action_pressed("hora"):
-		hora = (hora + 1) % HORAS.size()
+		hora = (hora + 1) % Clima.HORAS.size()
 		_aplicar_hora()
-		hud.avisar(HORAS[hora]["nome"])
+		hud.avisar(Clima.HORAS[hora]["nome"])
+	elif evento.is_action_pressed("tempo"):
+		hud.avisar(clima.proximo_tempo())
 	elif evento is InputEventKey and evento.is_pressed() and not evento.is_echo():
 		var n := (evento as InputEventKey).physical_keycode - KEY_1
 		if n >= 0 and n < _pontos.size():
@@ -116,15 +111,5 @@ func _process(_dt: float) -> void:
 
 
 func _aplicar_hora() -> void:
-	var h: Dictionary = HORAS[hora]
-	var sol := $Sol as DirectionalLight3D
-	sol.rotation_degrees = h["sol"]
-	sol.light_color = h["cor"]
-	sol.light_energy = h["luz"]
-	var amb := ($Ambiente as WorldEnvironment).environment
-	amb.background_energy_multiplier = h["ceu"]
-	amb.fog_density = h["nevoa"]
-	amb.fog_light_energy = h["ceu"]
-	amb.volumetric_fog_enabled = h["volume"] > 0.0
-	amb.volumetric_fog_density = h["volume"]
-	caminhao.farol = hora == 3
+	clima.hora = hora
+	caminhao.farol = hora == Clima.NOITE

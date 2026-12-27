@@ -3,6 +3,7 @@ render_mode blend_mix, depth_draw_always, cull_disabled, diffuse_burley, specula
 // Rio barrento: refração, cor que fecha com a profundidade, ondulação e espuma na beira.
 
 #include "res://shaders/comum.gdshaderinc"
+#include "res://shaders/clima.gdshaderinc"
 
 uniform sampler2D tela : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform sampler2D profundidade : hint_depth_texture, repeat_disable, filter_nearest;
@@ -21,7 +22,7 @@ void vertex() {
 float onda(vec2 p) {
 	vec2 q = p - corrente * TIME;
 	float h = nuvem(q * 0.9 + 0.35 * nuvem(p * 0.4 - corrente * TIME * 0.4)) * 0.6;
-	h += nuvem(q * 3.1 + vec2(TIME * 0.12, 0.0)) * 0.22;
+	h += nuvem(q * 2.3 + vec2(TIME * 0.12, 0.0)) * 0.16;
 	float d = distance(p, caminhao.xz);
 	h += sin(d * 5.0 - TIME * 9.0) * exp(-d * 0.35) * agito * 0.35;
 	return h;
@@ -29,9 +30,12 @@ float onda(vec2 p) {
 
 void fragment() {
 	vec2 p = mundo.xz;
-	float e = 0.06;
+	float e = 0.09;
 	float h = onda(p);
-	vec2 inclina = vec2(onda(p + vec2(e, 0.0)) - h, onda(p + vec2(0.0, e)) - h) / e * 0.11;
+	vec2 inclina = vec2(onda(p + vec2(e, 0.0)) - h, onda(p + vec2(0.0, e)) - h) / e * 0.075;
+	if (chuva > 0.01) {
+		inclina += gotas(p, TIME) * chuva * 0.22 * smoothstep(26.0, 10.0, -VERTEX.z);
+	}
 	// Ao longe a onda é menor que o pixel: achata e passa para a rugosidade, senão cintila.
 	float longe = smoothstep(8.0, 70.0, -VERTEX.z);
 	inclina *= mix(1.0, 0.18, longe);

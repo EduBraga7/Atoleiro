@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b2n8pyija6yf4"
-path.bptc="res://.godot/imported/folhas.png-24015c27915f07ebd6edf58b1cc16285.bptc.ctex"
+uid="uid://fmqvdxuplhmf"
+path.bptc="res://.godot/imported/tabua_det.png-844978d414b70bd5b365eaa5d564e1f4.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/texturas/folhas.png"
-dest_files=["res://.godot/imported/folhas.png-24015c27915f07ebd6edf58b1cc16285.bptc.ctex"]
+source_file="res://assets/texturas/pisos/tabua_det.png"
+dest_files=["res://.godot/imported/tabua_det.png-844978d414b70bd5b365eaa5d564e1f4.bptc.ctex"]
 
 [params]
 

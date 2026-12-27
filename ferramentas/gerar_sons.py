@@ -207,4 +207,44 @@ gravar("cinta_rompe", y, 0.85)
 for i, f in enumerate((105, 128)):  # volume batendo na madeira e no chão
     y = batida(f, 2.6, 0.45, 0.8) + 0.4 * batida(f * 3.3, 6, 0.45, 0.3)
     gravar(f"carga_{i}", y, 0.85)
+
+# ---------------------------------------------------------------- etapa 3: chuva, trovão e noite
+
+D = 9.3
+chuva = banda(ruido(D), 900, 9000) * (1 + 0.8 * banda(ruido(D), 0, 0.6) * 8) + 0.6 * banda(ruido(D), 200, 900)
+chuva = chuva / chuva.std() + 1.5 * graos(D, 900, 1500, 7500, (0.002, 0.008), 3)
+gravar("chuva", laco(chuva, 0.6), 0.6)
+# Dentro da cabine: a chapa do teto tamborila e o resto chega abafado.
+teto = graos(D, 420, 260, 900, (0.008, 0.03), 4) + 0.6 * graos(D, 160, 900, 2400, (0.003, 0.01), 3)
+teto = teto / teto.std() + 0.55 * banda(chuva, 60, 500) / banda(chuva, 60, 500).std()
+gravar("chuva_cabine", laco(teto, 0.6), 0.7)
+for i, (dur, estalo) in enumerate(((7.0, 0.9), (8.5, 0.25), (6.0, 0.5))):
+    n = int(dur * FS)
+    tt = np.arange(n) / FS
+    rolo = np.zeros(n)
+    for _ in range(9):
+        p, l = rng.uniform(0, dur * 0.55), rng.uniform(0.5, 1.8)
+        rolo += np.exp(-((tt - p) / l) ** 2) * rng.uniform(0.3, 1.0) * np.exp(-tt / (dur * 0.35))
+    y = banda(ruido(dur)[:n], 22, 130) * rolo * 3 + banda(ruido(dur)[:n], 100, 500) * rolo ** 2 * 0.6
+    y += estalo * banda(ruido(dur)[:n], 500, 5000) * np.exp(-tt / 0.10) * np.abs(banda(ruido(dur)[:n], 0, 60)) * 12
+    gravar(f"trovao_{i}", y * np.minimum(1, (dur - tt) / 1.0), 0.9)
+# Noite: grilos em camadas, sapos do brejo e um bacurau ao longe.
+D = 14.6
+tt = np.arange(int(D * FS)) / FS
+noite = 0.05 * banda(ruido(D), 120, 700)
+for f, m, g in ((4700, 29, 0.10), (4320, 23, 0.08), (5350, 37, 0.05), (3650, 11, 0.05)):
+    canto = np.clip(np.sin(2 * np.pi * tt / D * round(D * m / 9)) * 3, 0, 1) if g > 0.06 else 1.0
+    noite += g * np.sin(2 * np.pi * f * tt) * np.clip(np.sin(2 * np.pi * m * tt), 0, 1) ** 2 * canto
+for _ in range(34):
+    p, f, l = rng.uniform(0.1, D - 0.8), rng.choice([310, 420, 540, 690]), int(rng.uniform(0.10, 0.24) * FS)
+    u = np.arange(l) / FS
+    i = int(p * FS)
+    noite[i:i + l] += rng.uniform(0.03, 0.12) * np.sin(2 * np.pi * f * u + 3 * np.sin(2 * np.pi * 38 * u)) * np.hanning(l)
+for p in (3.1, 9.8):
+    for k, f in enumerate((1150, 1500, 980)):
+        l = int(0.22 * FS)
+        u = np.linspace(0, 1, l)
+        i = int((p + k * 0.27) * FS)
+        noite[i:i + l] += 0.10 * np.sin(2 * np.pi * np.cumsum(f * (1 + 0.12 * np.sin(np.pi * u))) / FS) * np.hanning(l)
+gravar("noite", laco(noite, 0.5), 0.5)
 print("ok", sum(f.stat().st_size for f in SAIDA.glob("*.wav")) // 1024, "KB em", len(list(SAIDA.glob("*.wav"))), "arquivos")

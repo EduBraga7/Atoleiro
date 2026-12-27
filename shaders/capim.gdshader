@@ -4,6 +4,7 @@ render_mode cull_disabled, skip_vertex_transform, diffuse_burley, specular_schli
 // recalculado na CPU quando o caminhão anda.
 
 #include "res://shaders/comum.gdshaderinc"
+#include "res://shaders/clima.gdshaderinc"
 #include "res://shaders/sulcos.gdshaderinc"
 
 uniform sampler2D mapa_altura : filter_linear, repeat_disable;
@@ -15,7 +16,6 @@ uniform vec2 centro;
 uniform vec3 cor_base : source_color = vec3(0.18, 0.24, 0.065);
 uniform vec3 cor_ponta : source_color = vec3(0.33, 0.43, 0.14);
 uniform vec3 cor_seca : source_color = vec3(0.52, 0.45, 0.22);
-uniform float vento = 1.0;
 uniform vec3 caminhao = vec3(9999.0);
 
 varying float subida;
@@ -63,9 +63,12 @@ void vertex() {
 }
 
 void fragment() {
+	// O motor vira a normal no verso da lâmina; aqui os dois lados recebem a luz do chão.
+	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	vec3 cor = mix(cor_base, mix(cor_ponta, cor_seca, seco), subida) * tom;
+	cor *= mix(1.0, 0.80, molhado);
 	ALBEDO = cor;
-	ROUGHNESS = 0.75;
+	ROUGHNESS = mix(0.75, 0.42, molhado);
 	SPECULAR = 0.25;
 	BACKLIGHT = cor * 0.22;
 	AO = mix(0.6, 1.0, subida);

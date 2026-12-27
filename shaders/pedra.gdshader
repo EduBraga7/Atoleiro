@@ -3,6 +3,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 // Pedra solta: projeção por três lados, líquen e terra vermelha acumulada no pé.
 
 #include "res://shaders/comum.gdshaderinc"
+#include "res://shaders/clima.gdshaderinc"
 
 uniform sampler2D pedra_cor : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D pedra_det : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -42,7 +43,7 @@ void fragment() {
 	cor = mix(cor, vec3(0.20, 0.23, 0.12), liquen * 0.55);
 	float terra = smoothstep(0.30, 0.0, altura_local + (r - 0.5) * 0.35);
 	cor = mix(cor, vec3(0.23, 0.10, 0.052), terra * 0.8);
-	float m = umidade * (0.5 + 0.5 * (1.0 - c.a));
+	float m = mix(umidade, 1.0, molhado * 0.85) * (0.5 + 0.5 * (1.0 - c.a));
 	ALBEDO = cor * mix(1.0, 0.62, m);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
 	ROUGHNESS = clamp(mix(det.b, det.b * 0.45, m), 0.08, 1.0);

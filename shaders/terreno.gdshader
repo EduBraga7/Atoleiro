@@ -2,10 +2,13 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
 #include "res://shaders/comum.gdshaderinc"
+#include "res://shaders/clima.gdshaderinc"
 #include "res://shaders/sulcos.gdshaderinc"
 
 uniform sampler2D mapa_altura : filter_linear, repeat_disable;
 uniform sampler2D mapa_controle : filter_linear, repeat_disable;
+// R folhiço, G plantas baixas, B calçamento, A encharcado.
+uniform sampler2D mapa_extra : filter_linear_mipmap, repeat_disable;
 uniform float lado_metros = 256.0;
 uniform float lado_amostras = 1024.0;
 uniform vec2 centro;
@@ -22,6 +25,10 @@ uniform sampler2D asfalto_cor : source_color, filter_linear_mipmap_anisotropic, 
 uniform sampler2D asfalto_det : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grama_cor : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grama_det : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D folhico_cor : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D folhico_det : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D calcamento_cor : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D calcamento_det : filter_linear_mipmap_anisotropic, repeat_enable;
 group_uniforms aparencia;
 uniform float nivel_agua = -1.0;
 uniform float umidade : hint_range(0.0, 1.0) = 0.35;
@@ -53,6 +60,10 @@ void vertex() {
 	p = clamp(p, vec2(-limite), vec2(limite));
 	// A malha só tem vértices para um sulco perto do foco; mais longe sobra a normal.
 	float h = altura(p) - ler_sulco(p, lado_metros).x * smoothstep(24.0, 17.0, d);
+	// O anel mais grosso passa por baixo da emenda com o de dentro.
+	if (c > 3.5) {
+		h -= smoothstep(236.0, 222.0, d) * 1.2;
+	}
 	VERTEX = vec3(p.x - origem.x, h, p.y - origem.y);
 	mundo = vec3(p.x, h, p.y);
 	float e = 0.25;
@@ -96,6 +107,7 @@ void fragment() {
 	vec3 n = normalize(vec3(altura(p - vec2(e, 0.0)) - altura(p + vec2(e, 0.0)), 2.0 * e,
 		altura(p - vec2(0.0, e)) - altura(p + vec2(0.0, e))));
 	vec4 ctrl = texture(mapa_controle, uv_mapa(p));
+	vec4 extra = texture(mapa_extra, uv_mapa(p));
 	float longe = distance(mundo, CAMERA_POSITION_WORLD);
 	vec2 sulco = longe < 90.0 ? ler_sulco(p, lado_metros) : vec2(0.0);
 	float revirado = smoothstep(0.05, 0.75, sulco.y) * smoothstep(90.0, 60.0, longe);
@@ -108,6 +120,7 @@ void fragment() {
 		// Rodou em cima: arranca o capim e mostra a terra.
 		ctrl.a *= 1.0 - revirado * 0.92;
 		ctrl.b *= 1.0 - revirado * 0.35;
+		extra.r *= 1.0 - revirado * 0.92;
 	}
 	float macro = nuvem(p * 0.045);
 	float medio = nuvem(p * 0.31 + 11.0);
@@ -117,7 +130,11 @@ void fragment() {
 
 	float p_lama = smoothstep(0.02, 0.32, ctrl.g + (medio - 0.5) * 0.12);
 	float p_terra = max(0.0, 1.0 - ctrl.r - ctrl.b - ctrl.a);
-	vec4 pesos = vec4(p_terra, ctrl.b, ctrl.r, ctrl.a);
+	// Debaixo da mata o chão é folha morta: toma o lugar da terra e de parte do capim.
+	float p_folha = smoothstep(0.15, 0.75, extra.r + (medio - 0.5) * 0.5) * (1.0 - ctrl.r) * (1.0 - ctrl.b);
+	// Nunca zero: a mistura divide pela soma.
+	vec4 pesos = vec4(max(p_terra * (1.0 - p_folha), 0.011), ctrl.b, ctrl.r, ctrl.a * (1.0 - p_folha));
+	bool pedras_da_rua = extra.b > 0.5;
 	Piso terra;
 	Piso lama;
 	Piso asfalto;
@@ -136,7 +153,12 @@ void fragment() {
 		lama = ler(lama_cor, lama_det, p / 2.4, gx / 2.4, gy / 2.4, troca);
 	}
 	if (pesos.z > 0.01) {
-		asfalto = ler(asfalto_cor, asfalto_det, p / 2.2, gx / 2.2, gy / 2.2, troca);
+		if (pedras_da_rua) {
+			// Sem giro: calçamento é fileira assentada à mão.
+			asfalto = ler(calcamento_cor, calcamento_det, p / 2.6, gx / 2.6, gy / 2.6, 0.0);
+		} else {
+			asfalto = ler(asfalto_cor, asfalto_det, p / 2.2, gx / 2.2, gy / 2.2, troca);
+		}
 	}
 	if (pesos.w > 0.01) {
 		grama = ler(grama_cor, grama_det, p / 2.2, gx / 2.2, gy / 2.2, troca);
@@ -160,6 +182,13 @@ void fragment() {
 	vec3 cor = terra.cor.rgb * v.x + pedra.cor.rgb * v.y + asfalto.cor.rgb * v.z + grama.cor.rgb * v.w;
 	vec4 det = terra.det * v.x + pedra.det * v.y + asfalto.det * v.z + grama.det * v.w;
 	float relevo = dot(alturas, v);
+	if (p_folha > 0.01) {
+		Piso folha = ler(folhico_cor, folhico_det, p / 1.7, gx / 1.7, gy / 1.7, troca);
+		float f = smoothstep(0.2, 0.7, p_folha * 1.25 + (folha.cor.a - relevo) * 0.35 - 0.1);
+		cor = mix(cor, folha.cor.rgb, f);
+		det = mix(det, folha.det, f);
+		relevo = mix(relevo, folha.cor.a, f);
+	}
 	// Terra vermelha suja a beira do asfalto e o pé do capim.
 	cor = mix(cor, terra.cor.rgb * 0.85, v.z * smoothstep(0.52, 0.72, macro * 0.6 + medio * 0.45) * 0.75);
 
@@ -172,16 +201,20 @@ void fragment() {
 
 	// Umidade: escurece e alisa. Junto da água e na lama, encharca.
 	float beira = smoothstep(0.55, 0.0, mundo.y - nivel_agua);
-	float molhado = clamp(umidade * (0.35 + 0.9 * (1.0 - relevo)) + beira + m * 0.75 + revirado * mix(0.22, 0.5, m), 0.0, 1.0) * (1.0 - v.w * 0.5);
-	cor *= mix(1.0, 0.52, molhado * (1.0 - v.z * 0.4));
+	float umido = clamp(mix(umidade, 1.0, molhado * 0.8) * (0.35 + 0.9 * (1.0 - relevo)) + extra.a * 0.45 + beira + m * 0.75 + revirado * mix(0.22, 0.5, m), 0.0, 1.0) * (1.0 - v.w * 0.5);
+	cor *= mix(1.0, 0.52, umido * (1.0 - v.z * 0.4));
 	// Fundo do sulco na sombra e encharcado; a crista empurrada seca e clareia.
 	cor *= mix(1.0, sulco.x > 0.0 ? 0.66 : 1.15, revirado * smoothstep(0.004, 0.05, abs(sulco.x)));
-	float rug = clamp(mix(det.b, det.b * 0.38, molhado), 0.05, 1.0);
+	float rug = clamp(mix(det.b, det.b * 0.38, umido), 0.05, 1.0);
 
 	// Água parada nos pontos baixos da lama.
 	float fundo = 1.0 - relevo;
 	float poca = m * smoothstep(0.61, 0.76, fundo * 0.62 + nuvem(p * 0.55 + 3.0) * 0.62 + (ctrl.g - 0.3) * 0.18)
 		* smoothstep(0.93, 0.985, n.y);
+	// Chovendo, a pista empoça nas baixadas mesmo fora do atoleiro; o que está em rampa escorre.
+	float junta = smoothstep(0.60, 0.80, nuvem(p * 0.23 + 1.7) * 0.75 + fundo * 0.35 + molhado * 0.14)
+		* smoothstep(0.35, 0.95, molhado) * smoothstep(0.985, 0.998, n.y) * (1.0 - v.w) * (1.0 - p_folha);
+	poca = max(poca, junta * 0.95);
 	// O sulco fundo junta água: é o ponto mais baixo do atoleiro.
 	poca = max(poca, m * revirado * smoothstep(0.075, 0.125, sulco.x + (nuvem(p * 1.7) - 0.5) * 0.07));
 	// Barro recém-aberto é liso e sem grão.
@@ -194,6 +227,10 @@ void fragment() {
 	vec3 tx = normalize(vec3(n.y, -n.x, 0.0));
 	vec3 tz = normalize(cross(tx, n));
 	vec3 nn = normalize(mix(n, vec3(0.0, 1.0, 0.0), poca * 0.85) + tx * nd.x + tz * -nd.y);
+	if (chuva > 0.01 && longe < 28.0) {
+		vec2 g = gotas(p, TIME) * chuva * smoothstep(28.0, 14.0, longe) * mix(0.05, 0.30, poca) * step(0.5, umido + poca);
+		nn = normalize(nn + vec3(g.x, 0.0, g.y));
+	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
 	ALBEDO = cor;
 	ROUGHNESS = rug;

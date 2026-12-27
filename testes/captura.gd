@@ -1,6 +1,7 @@
 extends Node
 ## Tira fotos da pista para revisar o visual.
-##   godot --path . res://testes/captura.tscn -- pasta nome:ponto:hora:giro:inclina:dist[:sujeira[:avanco]] ...
+##   godot --path . res://testes/captura.tscn -- pasta nome:ponto:hora[g|c]:giro:inclina:dist[:sujeira[:avanco]] ...
+## Mapa: ATOLEIRO_MAPA=vale (padrão) ou pista. "M/x/y/z/ax/ay/az" em dist: câmera e alvo no mapa, y acima do chão.
 ## ponto = índice em pista.json (com "+metros" para adiantar); "cab" em dist usa a câmera de cabine. "menu" fotografa o menu.
 
 
@@ -33,23 +34,31 @@ func _rodar() -> void:
 			continue
 		if pista == null:
 			pista = _abrir_pista()
-		if pista.get("hora") != int(c[2]) or i == 1:
-			pista.set("hora", int(c[2]))
-			pista.call("_aplicar_hora")
+		# "3c" = noite com temporal, "0g" = manhã com garoa.
+		pista.set("hora", int(c[2].left(1)))
+		pista.call("_aplicar_hora")
+		(pista.get_node("Clima") as Clima).fixar(2 if c[2].ends_with("c") else (1 if c[2].ends_with("g") else 0))
 		var caminhao := pista.get_node("Caminhao") as Caminhao
 		var camera := pista.get_node("Camera") as CameraJogo
 		# "=" fica onde está: várias vistas do mesmo trajeto.
 		if c[1] != "=":
 			await _levar(pista, caminhao, c)
 		camera.encaixar()
-		var livre := c[5].begins_with("L")
+		var livre := c[5].begins_with("L") or c[5].begins_with("M")
 		camera.set_process(not livre)
 		if livre:
 			# "L/x/y/z/ax/ay/az": câmera e alvo em metros, no eixo do caminhão (frente -z).
 			var n := Array(c[5].split("/")).slice(1).map(func(v: String) -> float: return float(v))
 			var eixo := Transform3D(Basis(Vector3.UP, caminhao.global_rotation.y), caminhao.global_position)
-			camera.global_position = eixo * Vector3(n[0], n[1], n[2])
-			camera.look_at(eixo * Vector3(n[3], n[4], n[5]))
+			var de := Vector3(n[0], n[1], n[2])
+			var para := Vector3(n[3], n[4], n[5])
+			if c[5].begins_with("M"):
+				var chao := pista.get_node("Terreno") as Terreno
+				eixo = Transform3D.IDENTITY
+				de.y += chao.altura(de.x, de.z)
+				para.y += chao.altura(para.x, para.z)
+			camera.global_position = eixo * de
+			camera.look_at(eixo * para)
 			camera.fov = 56.0
 		camera.cabine = c[5] == "cab"
 		if not camera.cabine and not livre:
@@ -106,6 +115,11 @@ func _esperar_parado(quadros: int) -> void:
 	get_viewport().disable_3d = false
 
 
+func _mapa() -> PackedScene:
+	var nome := OS.get_environment("ATOLEIRO_MAPA")
+	return load("res://cenas/%s.tscn" % ("vale" if nome == "" else nome))
+
+
 const ROTA: Array[Vector2] = [Vector2(62, 96), Vector2(92, 84), Vector2(104, 58), Vector2(103, 32), Vector2(102, 18),
 	Vector2(100.5, 3), Vector2(94, -18), Vector2(88, -28), Vector2(80, -40), Vector2(69, -50), Vector2(58, -58), Vector2(46, -65),
 	Vector2(34, -71), Vector2(14, -80), Vector2(-10, -88), Vector2(-28, -90), Vector2(-46, -80), Vector2(-54, -62)]
@@ -134,7 +148,7 @@ func _dirigir(c: Caminhao, segundos: float) -> void:
 
 
 func _abrir_pista() -> Node3D:
-	var pista := (load("res://cenas/pista.tscn") as PackedScene).instantiate() as Node3D
+	var pista := _mapa().instantiate() as Node3D
 	add_child(pista)
 	var amb := (pista.get_node("Ambiente") as WorldEnvironment).environment
 	# Reflexo do céu em baixa: calcular em alta sem GPU leva minutos.
@@ -160,7 +174,7 @@ func _foto(arquivo: String, quadros: int) -> void:
 
 ## Mostra quanto cada elemento custa, desligando um por vez.
 func _medir() -> void:
-	var pista := (load("res://cenas/pista.tscn") as PackedScene).instantiate()
+	var pista := _mapa().instantiate()
 	add_child(pista)
 	(pista.get_node("Caminhao") as Caminhao).jogador = false
 	var amb := (pista.get_node("Ambiente") as WorldEnvironment).environment

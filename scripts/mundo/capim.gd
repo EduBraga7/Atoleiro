@@ -14,11 +14,7 @@ var _material: ShaderMaterial
 
 func criar(terreno: Terreno, material: ShaderMaterial) -> void:
 	_material = material
-	material.set_shader_parameter("mapa_altura", terreno.textura_altura)
-	material.set_shader_parameter("mapa_controle", terreno.textura_controle)
-	material.set_shader_parameter("sulcos", terreno.sulcos.textura)
-	material.set_shader_parameter("lado_metros", terreno.lado * terreno.celula)
-	material.set_shader_parameter("lado_amostras", float(terreno.lado))
+	terreno.ligar_material(material)
 	material.set_shader_parameter("janela", janela)
 	var sorte := RandomNumberGenerator.new()
 	sorte.seed = 4
