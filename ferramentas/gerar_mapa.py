@@ -107,7 +107,7 @@ for cor, l in (((60, 52, 46, 255), 7.0), ((238, 226, 196, 255), 4.4)):
 for c in dados["construcoes"]:
     if c["tipo"] in ("placa", "porteira", "ponte", "caixa_dagua"):
         continue
-    m = {"galpao": (11, 5), "venda": (5, 3.4), "posto": (6, 4), "capela": (3, 5)}.get(c["tipo"], (4, 3))
+    m = {"galpao": (11, 5), "venda": (5, 3.4), "posto": (6, 4), "capela": (3, 5), "vereda": (7, 6), "oficina": (8.5, 5), "bomba": (2.2, 1.8)}.get(c["tipo"], (4, 3))
     r = np.radians(c["rumo"])
     canto = [(c["x"] + u * m[0] * np.cos(r) + v * m[1] * np.sin(r), c["z"] - u * m[0] * np.sin(r) + v * m[1] * np.cos(r))
              for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]

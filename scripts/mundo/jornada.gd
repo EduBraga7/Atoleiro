@@ -1,9 +1,9 @@
 class_name Jornada
 extends Node3D
-## A carreira acontecendo no vale: cooperativa, descarga, avaria, resgate e salvamento.
+## A carreira acontecendo no vale: cooperativa, oficina, bombas, descarga, avaria, resgate e salvamento.
 ## As regras de dinheiro ficam em Carreira; as telas chamam as funções daqui.
 
-enum Zona { NENHUMA, COOPERATIVA, DESTINO }
+enum Zona { NENHUMA, COOPERATIVA, DESTINO, OFICINA, BOMBA }
 
 const PASSO_FIRME := 8.0
 const FIRMES := 60
@@ -11,6 +11,8 @@ const FIRMES := 60
 const LAMA_FIRME := 0.22
 
 var zona := Zona.NENHUMA
+## Qual bomba, quando a zona é BOMBA.
+var bomba := ""
 var estradas: Estradas
 ## O que falta até o destino (ou até a cooperativa), pela estrada.
 var falta := 0.0
@@ -25,6 +27,8 @@ var _mudar_hora: Callable
 var _baliza: Baliza
 var _cortina: Cortina
 var _e := {}
+## id -> [lugar, raio]
+var _bombas := {}
 var _firmes: Array[Transform3D] = []
 var _espera_rota := 0.0
 var _espera_gravar := 0.0
@@ -42,6 +46,9 @@ func ligar(terreno: Terreno, caminhao: Caminhao, clima: Clima, camera: CameraJog
 	add_to_group(Carreira.GRUPO_SALVAR)
 	for chave: String in ["raio_zona", "parado_kmh", "gravar_a_cada_s"]:
 		_e[chave] = Carreira.numero("economia", chave)
+	_e["oficina"] = Carreira.numero("oficina", "raio")
+	for id in Carreira.lista("bomba"):
+		_bombas[id] = [_lugar("bomba_" + id), Carreira.numero("bomba_" + id, "raio")]
 	for chave: String in ["limite_g", "por_segundo", "pancada"]:
 		_e[chave] = Carreira.numero("avaria", chave)
 	estradas = Estradas.new(terreno.dados["rotas"], Carreira.valor("cooperativa", "asfalto"))
@@ -72,11 +79,7 @@ func _physics_process(dt: float) -> void:
 		return
 	var aqui := _aqui()
 	var parado := absf(_caminhao.velocidade_kmh()) < (_e["parado_kmh"] as float)
-	zona = Zona.NENHUMA
-	if aqui.distance_to(_lugar("cooperativa")) < (_e["raio_zona"] as float) * 1.5:
-		zona = Zona.COOPERATIVA
-	elif Carreira.atual != "" and aqui.distance_to(destino()) < (_e["raio_zona"] as float):
-		zona = Zona.DESTINO
+	zona = _zona_em(aqui)
 	_estava_parado = parado
 	_anotar_firme(aqui)
 	if Carreira.atual != "":
@@ -93,15 +96,34 @@ func _physics_process(dt: float) -> void:
 		_guardar(false)
 
 
+func _zona_em(aqui: Vector2) -> Zona:
+	if Carreira.atual != "" and aqui.distance_to(destino()) < (_e["raio_zona"] as float):
+		return Zona.DESTINO
+	if aqui.distance_to(_lugar("oficina")) < (_e["oficina"] as float):
+		return Zona.OFICINA
+	for id: String in _bombas:
+		if aqui.distance_to(_bombas[id][0]) < (_bombas[id][1] as float):
+			bomba = id
+			return Zona.BOMBA
+	if aqui.distance_to(cooperativa()) < (_e["raio_zona"] as float) * 1.5:
+		return Zona.COOPERATIVA
+	return Zona.NENHUMA
+
+
 func _unhandled_input(evento: InputEvent) -> void:
 	if evento.is_echo():
 		return
 	if evento.is_action_pressed("interagir") and pode_interagir():
 		get_viewport().set_input_as_handled()
-		if zona == Zona.COOPERATIVA:
-			_abrir(TelaCooperativa.new(self))
-		else:
-			_descarregar()
+		match zona:
+			Zona.COOPERATIVA:
+				_abrir(TelaCooperativa.new(self))
+			Zona.OFICINA:
+				_abrir(TelaOficina.new(self))
+			Zona.BOMBA:
+				_abrir(TelaBomba.new(self, bomba))
+			_:
+				_descarregar()
 	elif evento.is_action_pressed("mapa"):
 		get_viewport().set_input_as_handled()
 		abrir_mapa()
@@ -116,10 +138,11 @@ func convite() -> String:
 	if zona == Zona.NENHUMA or _caminhao.global_basis.y.y < 0.6:
 		return ""
 	if not _estava_parado:
-		return "Pare o caminhão para %s" % ["ser atendido" if zona == Zona.COOPERATIVA else "descarregar"]
+		return "Pare o caminhão para %s" % ["descarregar" if zona == Zona.DESTINO else "ser atendido"]
 	if zona == Zona.DESTINO and _caminhao.carroceria.a_bordo() == 0:
 		return "A carga ficou pelo caminho"
-	return "Buzine para %s" % ["chamar a cooperativa" if zona == Zona.COOPERATIVA else "descarregar"]
+	return "Buzine para %s" % {Zona.COOPERATIVA: "chamar a cooperativa", Zona.DESTINO: "descarregar", Zona.OFICINA: "chamar o Nivaldo",
+		Zona.BOMBA: "abastecer"}[zona]
 
 
 func _aqui() -> Vector2:
@@ -229,25 +252,60 @@ func marcar_rota(rota: int) -> void:
 ## Dorme na boleia e acorda na cooperativa: gasta o diesel da volta e a chuva passa.
 func dormir() -> void:
 	var tr := _caminhao.transmissao
-	tr.combustivel = maxf(minf(tr.combustivel, 5.0), tr.combustivel - Carreira.numero("economia", "diesel_volta"))
+	tr.combustivel = maxf(minf(tr.combustivel, 5.0), tr.combustivel - diesel_volta())
 	_por_na_cooperativa()
 	_amanhecer()
 	_guardar(true)
 
 
-func abastecer(litros: float) -> void:
+## Litros da volta, no apetite do veículo em uso.
+func diesel_volta() -> float:
+	return Carreira.numero("economia", "diesel_volta") * float(Config.ficha("consumo"))
+
+
+## Compra ou pega na garagem: o outro veículo sai pronto do pátio da oficina. Falso se não deu.
+func usar_veiculo(id: String) -> bool:
+	_anotar_veiculo()
+	if not (Carreira.trocar(id) if Carreira.possui(id) else Carreira.comprar_veiculo(id)):
+		return false
+	var guardado: Dictionary = Carreira.frota[id]
+	var tr := _caminhao.transmissao
+	tr.combustivel = minf(guardado["diesel"], tr.tanque())
+	tr.quatro_por_quatro = false
+	tr.bloqueio = false
+	tr.reduzida = false
+	_caminhao.sujeira = guardado["sujeira"]
+	_por_em("oficina")
+	_guardar(true)
+	if _hud != null:
+		_hud.anunciar(Config.ficha("nome"), Config.ficha("classe"))
+	return true
+
+
+## Passa o que mudou rodando (tanque e barro) para a ficha do veículo na frota.
+func _anotar_veiculo() -> void:
+	var v: Dictionary = Carreira.frota[Carreira.veiculo]
+	v["diesel"] = _caminhao.transmissao.combustivel
+	v["sujeira"] = _caminhao.sujeira
+
+
+func abastecer(litros: float, onde: String) -> void:
 	var tr := _caminhao.transmissao
 	var cabe := minf(litros, tr.tanque() - tr.combustivel)
 	tr.combustivel += cabe
 	if Carreira.atual != "":
 		Carreira.diesel_posto += cabe
-	Carreira.pagar(Carreira.preco_diesel(cabe))
+	Carreira.pagar(Carreira.preco_diesel(cabe, onde))
 	_guardar(false)
 
 
 func _por_na_cooperativa() -> void:
-	var p := _lugar("cooperativa")
-	_caminhao.reposicionar(Transform3D(Basis(Vector3.UP, deg_to_rad(Carreira.numero("cooperativa", "rumo"))),
+	_por_em("cooperativa")
+
+
+func _por_em(secao: String) -> void:
+	var p := _lugar(secao)
+	_caminhao.reposicionar(Transform3D(Basis(Vector3.UP, deg_to_rad(Carreira.numero(secao, "rumo"))),
 		Vector3(p.x, _terreno.altura(p.x, p.y) + 0.12, p.y)))
 	_firmes.clear()
 	if _camera != null:
@@ -361,6 +419,7 @@ func salvar_ja() -> void:
 func _guardar(com_chao: bool) -> void:
 	_espera_gravar = 0.0
 	var tr := _caminhao.transmissao
+	_anotar_veiculo()
 	Carreira.mundo = {
 		"caminhao": Carroceria.em_numeros(_caminhao.global_transform), "diesel": tr.combustivel,
 		"tracao": [tr.quatro_por_quatro, tr.bloqueio, tr.reduzida, tr.automatico], "farol": _caminhao.farol,

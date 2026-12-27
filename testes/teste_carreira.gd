@@ -8,7 +8,8 @@ var _j: Jornada
 
 
 func _init() -> void:
-	_casos = ["regras", "arquivo", "melhorias", "cafe", "cafe_vau", "telhas", "gerador", "gerador_vau", "resgate", "salvar"]
+	_casos = ["regras", "arquivo", "melhorias", "cafe", "cafe_vau", "telhas", "gerador", "gerador_vau", "resgate", "salvar",
+		"frota", "patio", "feira", "feira_vau", "toras", "toras_vau", "cafe_mutuca", "cafe_boiadeiro"]
 
 
 func _rodar() -> void:
@@ -122,10 +123,7 @@ func _fazer(id: String, rota: int, kmh: float, limite: float) -> Dictionary:
 	await _esperar(1.0)
 	var antes := _c.transmissao.combustivel
 	var t := await _dirigir(_pontos(), limite, kmh)
-	_c.cmd_acelerar = 0.0
-	_c.cmd_frear = 1.0
-	await _esperar(3.0)
-	_c.cmd_frear = 0.0
+	await _parar()
 	print("       %s: %.0f s, %.1f L, avaria %.0f%%, a bordo %d/%d, em %s, zona %d" % [id, t, antes - _c.transmissao.combustivel, Carreira.dano * 100.0,
 		_c.carroceria.a_bordo(), _c.carroceria.total(), _c.global_position.round(), _j.zona])
 	return _j.entregar()
@@ -147,6 +145,147 @@ func _t_regras() -> void:
 	_conferir(Carreira.reais(1234567) == "R$ 1.234.567" and Carreira.reais(-450) == "− R$ 450" and Carreira.reais(0) == "R$ 0", "dinheiro escrito à brasileira")
 
 
+func _t_frota() -> void:
+	_conferir(Carreira.frota.keys() == ["tropeiro"] and not Carreira.liberada("feira") and not Carreira.liberada("toras"), "começa só com o Tropeiro, serviços extras fechados")
+	_conferir(not Carreira.comprar_veiculo("mutuca") and not Carreira.trocar("boiadeiro"), "sem dinheiro não compra, sem comprar não usa")
+	Carreira.dinheiro = 20000
+	Carreira.comprar("pneu")
+	var preco := Carreira.preco_melhoria("motor")
+	Carreira.aceitar("cafe", 0, 50.0)
+	_conferir(not Carreira.comprar_veiculo("mutuca"), "com carga a bordo não troca")
+	Carreira.desistir()
+	var antes := Carreira.dinheiro
+	_conferir(Carreira.comprar_veiculo("mutuca") and Config.veiculo == "mutuca" and Carreira.dinheiro == antes - Carreira.preco_veiculo("mutuca"), "comprou a Mutuca e saiu com ela")
+	_conferir(not Carreira.tem("pneu") and Carreira.preco_melhoria("motor") < preco, "as peças são de cada um, e na leve custam menos (%d contra %d)" % [Carreira.preco_melhoria("motor"), preco])
+	_conferir(Carreira.liberada("feira") and Carreira.cabe("feira") and not Carreira.cabe("gerador") and Carreira.frete("cafe") == 300, "leva a feira, não leva o gerador, café paga por saca")
+	Carreira.comprar("motor")
+	_conferir(Carreira.comprar_veiculo("boiadeiro") and Carreira.frete("cafe") == 1500 and Carreira.melhorias.is_empty(), "Boiadeiro leva dez sacas e recebe por dez")
+	_conferir(not Carreira.todas_feitas(), "extras não contam para o fim")
+	Carreira.feitas = {"cafe": 1, "telhas": 1, "gerador": 1}
+	_conferir(Carreira.todas_feitas(), "as três do quadro contam")
+	Carreira.trocar("mutuca")
+	Carreira.salvar()
+	Carreira.nova()
+	_conferir(Carreira.carregar() and Config.veiculo == "mutuca" and Carreira.tem("motor") and Carreira.frota.size() == 3 and Carreira.frota["tropeiro"]["melhorias"] == ["pneu"],
+		"frota inteira volta do disco")
+	# Carreira gravada na versão de um caminhão só.
+	Carreira.apagar()
+	var f := FileAccess.open(Carreira.arquivo, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"versao": 1, "dinheiro": 1234, "melhorias": ["motor"], "feitas": {"cafe": 2}, "atual": "", "mundo": {"diesel": 41.5, "sujeira": 0.3}}))
+	f.close()
+	_conferir(Carreira.carregar() and Carreira.dinheiro == 1234 and Config.veiculo == "tropeiro" and Carreira.tem("motor") and is_equal_approx(Carreira.frota["tropeiro"]["diesel"], 41.5),
+		"carreira salva antiga abre com tudo")
+
+
+## Oficina, bombas e pátio no mapa de verdade.
+func _t_patio() -> void:
+	Carreira.dinheiro = 9000
+	await _abrir()
+	_conferir(_estacionados() == 2, "dois veículos à venda no pátio")
+	_config(false, false, false)
+	# Da cooperativa ao posto e do posto à oficina, dirigindo.
+	_c.cmd_freio_mao = false
+	var t := await _dirigir(_caminho_ate("bomba_vereda"), 90, 14)
+	await _parar()
+	_conferir(t > 0.0 and _j.zona == Jornada.Zona.BOMBA and _j.bomba == "vereda" and _j.pode_interagir(), "para na bomba do Vereda (%s, %s)" % [_c.global_position.round(), _j.convite()])
+	var litros := _c.transmissao.combustivel
+	_j.abastecer(50.0, _j.bomba)
+	_conferir(is_equal_approx(_c.transmissao.combustivel, litros + 50.0) and Carreira.dinheiro == 9000 - 310, "50 L por R$ 310")
+	_conferir(Carreira.preco_diesel(50.0, "vila") == 355, "na vila é mais caro")
+	t = await _dirigir(_caminho_ate("oficina"), 120, 14)
+	await _parar()
+	_conferir(t > 0.0 and _j.zona == Jornada.Zona.OFICINA and _j.pode_interagir(), "chega na oficina (%s, %s)" % [_c.global_position.round(), _j.convite()])
+	litros = _c.transmissao.combustivel
+	_conferir(_j.usar_veiculo("boiadeiro"), "compra o Boiadeiro")
+	await _esperar(1.5)
+	_conferir(_c.rodas.size() == 6 and _c.mass > 8000.0 and _j.zona == Jornada.Zona.OFICINA and _c.global_basis.y.y > 0.98 and _estacionados() == 2, "sai de 6x6 do pátio, com o Tropeiro estacionado")
+	_conferir(_c.transmissao.fracao_combustivel() > 0.35 and is_equal_approx(Carreira.frota["tropeiro"]["diesel"], litros), "cada tanque com o seu diesel")
+	_conferir(_j.usar_veiculo("tropeiro") and absf(_c.transmissao.combustivel - litros) < 0.1, "volta para o Tropeiro")
+	await _esperar(1.0)
+	# Os dois têm de sair do pátio sem bater em nada.
+	for id: String in ["tropeiro", "boiadeiro"]:
+		if id != Carreira.veiculo:
+			_j.usar_veiculo(id)
+		await _esperar(1.0)
+		t = await _dirigir([Vector2(-172, 172), Vector2(-185, 173), Vector2(-205, 173)], 60, 12)
+		_conferir(t > 0.0, "%s sai da oficina para o asfalto em %.0f s" % [id, t])
+		await _parar()
+
+
+## Freio até parar e então o de mão: segurar o pedal com o caminhão parado engata a ré.
+func _parar() -> void:
+	_c.cmd_acelerar = 0.0
+	_c.cmd_volante = 0.0
+	for i in 480:
+		_c.cmd_frear = 1.0 if _c.velocidade > 0.4 else 0.0
+		_c.cmd_freio_mao = _c.velocidade <= 0.4
+		await get_tree().physics_frame
+	_c.cmd_freio_mao = false
+
+
+func _estacionados() -> int:
+	for no in _mundo.get_children():
+		if no is Patio:
+			return no.get_child_count()
+	return -1
+
+
+func _caminho_ate(secao: String) -> Array:
+	var alvo := Vector2(Carreira.numero(secao, "x"), Carreira.numero(secao, "z"))
+	var aqui := Vector2(_c.global_position.x, _c.global_position.z)
+	# Pela faixa de asfalto e daí para dentro do pátio.
+	return [Vector2(lerpf(aqui.x, alvo.x, 0.35), 173), Vector2(alvo.x + (9.0 if alvo.x < aqui.x else -9.0), 174), alvo]
+
+
+func _com(veiculo: String) -> void:
+	Carreira.dinheiro = 20000
+	Carreira.comprar_veiculo(veiculo)
+	await _abrir()
+	_c.transmissao.encher_tanque()
+
+
+func _t_feira() -> void:
+	await _com("mutuca")
+	_config(false, false, false)
+	var r := await _fazer("feira", 0, 32, 260)
+	_conferir(not r.is_empty() and r["total"] > 1000, "Mutuca leva a feira à praça: R$ %s" % r.get("total", "—"))
+
+
+func _t_feira_vau() -> void:
+	await _com("mutuca")
+	_config(true, true, true)
+	var r := await _fazer("feira", 1, 16, 300)
+	_conferir(not r.is_empty(), "Mutuca passa vau e brejo com a feira: R$ %s" % r.get("total", "—"))
+
+
+func _t_toras() -> void:
+	await _com("boiadeiro")
+	_config(true, false, false)
+	var r := await _fazer("toras", 0, 24, 300)
+	_conferir(not r.is_empty() and r["perdidos"] == 0, "Boiadeiro atravessa a ponte com 14 toras: R$ %s" % r.get("total", "—"))
+
+
+func _t_toras_vau() -> void:
+	await _com("boiadeiro")
+	_config(true, true, true)
+	var r := await _fazer("toras", 1, 16, 600)
+	_conferir(not r.is_empty(), "Boiadeiro dá a volta por cima com as toras: R$ %s" % r.get("total", "—"))
+
+
+func _t_cafe_mutuca() -> void:
+	await _com("mutuca")
+	_config(false, false, false)
+	var r := await _fazer("cafe", 0, 32, 260)
+	_conferir(not r.is_empty(), "Mutuca entrega duas sacas: R$ %s" % r.get("total", "—"))
+
+
+func _t_cafe_boiadeiro() -> void:
+	await _com("boiadeiro")
+	_config(true, false, false)
+	var r := await _fazer("cafe", 0, 24, 300)
+	_conferir(not r.is_empty(), "Boiadeiro entrega dez sacas no vilarejo: R$ %s" % r.get("total", "—"))
+
+
 func _t_arquivo() -> void:
 	Carreira.dinheiro = 777
 	Carreira.salvar()
@@ -155,7 +294,7 @@ func _t_arquivo() -> void:
 	Carreira.dinheiro = 0
 	_conferir(Carreira.carregar() and Carreira.dinheiro == 888, "salva e carrega")
 	var f := FileAccess.open(Carreira.arquivo, FileAccess.WRITE)
-	f.store_string("{\"versao\": 1, \"dinh")
+	f.store_string("{\"versao\": 2, \"dinh")
 	f.close()
 	_conferir(Carreira.carregar() and Carreira.dinheiro == 777, "arquivo cortado no meio: volta ao anterior")
 	Carreira.apagar()

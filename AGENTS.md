@@ -10,7 +10,7 @@ Leia antes de mexer. Design em `docs/GDD.md`; origem de assets em `docs/CREDITOS
 ## Pastas
 | Pasta | Conteúdo |
 |---|---|
-| `config/` | valores ajustáveis (`fisica.cfg`, `cargas.cfg`, `entregas.cfg`) |
+| `config/` | valores ajustáveis (`fisica.cfg`, `cargas.cfg`, `entregas.cfg`) e a ficha de cada veículo (`veiculos/`) |
 | `scripts/` | código por área: `nucleo`, `caminhao`, `mundo`, `interface`, `audio` |
 | `cenas/` | cenas `.tscn` |
 | `shaders/` | `.gdshader` e `.gdshaderinc` |
@@ -30,6 +30,8 @@ Leia antes de mexer. Design em `docs/GDD.md`; origem de assets em `docs/CREDITOS
 - Não use `VehicleBody3D`.
 
 - Física lê sempre `Config.numero` (já com as melhorias); `Config.base` é o valor do arquivo.
+- Medida ou ponto de um veículo vem da ficha (`Config.ficha`, `Config.ponto`), nunca do código. Trocar de veículo é
+  `Config.vestir`; quem depende dele se refaz no sinal `vestiu`.
 - Regra de dinheiro mora em `Carreira`; o que acontece no mapa, em `Jornada`; tela só mostra e chama.
 
 ## Visual
@@ -54,6 +56,8 @@ As estradas do Vale têm teste próprio, que dirige sozinho: `res://testes/teste
 `gerar_vale.py` ou nos valores de lama, chuva ou piso: rode.
 A carreira também se joga sozinha: `res://testes/teste_carreira.tscn` (entregas, dinheiro, melhorias,
 resgate, salvamento). Mexeu em `entregas.cfg`, consumo ou `carreira.gd`: rode.
+Os mesmos testes de física valem para cada veículo: `... -- --veiculo=mutuca` (ou `boiadeiro`). Mexeu em
+`config/veiculos/` ou na física: rode os três.
 Dá para rodar só alguns casos: `... -- lama_funda_4x4 paredao_4x4`.
 Para fotos: `testes/captura.tscn` (mundo) e `testes/telas.tscn` (telas da carreira); uso no topo do script.
 Sem erro nem aviso no console, **também com janela**: shader e som não rodam em modo headless. Mudou visual: tire screenshot e olhe.

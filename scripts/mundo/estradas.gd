@@ -9,6 +9,8 @@ const DESVIO := 40.0
 
 var _grafo := AStar2D.new()
 var _trecho_de: Array[String] = []
+## Onde o ponto fica no trecho dele: 0 no começo, 1 no fim.
+var _fracao := PackedFloat32Array()
 
 
 func _init(rotas: Dictionary, asfalto: Array) -> void:
@@ -35,20 +37,25 @@ func _somar(nome: String, pontos: Array) -> void:
 	for i in pontos.size():
 		var id := _trecho_de.size()
 		_trecho_de.append(nome)
+		_fracao.append(float(i) / maxi(1, pontos.size() - 1))
 		_grafo.add_point(id, Vector2(pontos[i][0], pontos[i][1]))
 		if i > 0:
 			_grafo.connect_points(id - 1, id)
 
 
 ## Do lugar ao destino. `trechos` vazio = o caminho mais curto por estrada boa.
+## "longa/0.6" = só o pedaço da longa depois de 60%: é como se marca a chegada pelo outro lado.
 func caminho(de: Vector2, ate: Vector2, trechos: Array) -> PackedVector2Array:
+	var desde := {}
+	for t: String in trechos:
+		desde[t.get_slice("/", 0)] = float(t.get_slice("/", 1)) if t.contains("/") else 0.0
 	for i in _trecho_de.size():
 		var nome := _trecho_de[i]
 		var peso := 1.0
 		if nome != "asfalto":
 			if trechos.is_empty():
 				peso = 4.0 if nome == "atalho" or nome == "curta" else 1.0
-			elif not trechos.has(nome):
+			elif _fracao[i] < float(desde.get(nome, INF)):
 				peso = DESVIO
 		_grafo.set_point_weight_scale(i, peso)
 	var pontos := _grafo.get_point_path(_grafo.get_closest_point(de), _grafo.get_closest_point(ate))

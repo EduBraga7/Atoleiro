@@ -26,6 +26,8 @@ class Volume:
 	var corpo: VolumeCarga
 
 
+static var _catalogo := _ler_catalogo()
+
 var tipo := ""
 var nome := ""
 ## 1 = cintas bem apertadas, 0 = soltas.
@@ -53,7 +55,6 @@ var _atrito := 0.5
 var _forma: Shape3D
 var _giro_forma := Basis.IDENTITY
 var _linhas_cinta := PackedFloat32Array()
-var _catalogo := ConfigFile.new()
 var _p := {}
 var _vel_antes := Vector3.ZERO
 var _aparente := Vector3(0.0, G, 0.0)
@@ -63,11 +64,16 @@ var _cintas: MeshInstance3D
 
 func _ready() -> void:
 	_caminhao = get_parent() as Caminhao
-	var erro := _catalogo.load(CATALOGO)
-	if erro != OK:
-		push_error("Falha ao ler %s (erro %d)" % [CATALOGO, erro])
 	Config.recarregada.connect(_configurar)
 	_configurar()
+
+
+static func _ler_catalogo() -> ConfigFile:
+	var arquivo := ConfigFile.new()
+	var erro := arquivo.load(CATALOGO)
+	if erro != OK:
+		push_error("Falha ao ler %s (erro %d)" % [CATALOGO, erro])
+	return arquivo
 
 
 func _exit_tree() -> void:
@@ -95,11 +101,11 @@ func montar() -> void:
 
 
 ## Onde vai cada volume da carga num veículo; vazio = não cabe.
-func lugares(qual: String, veiculo := "") -> Array:
+static func lugares(qual: String, veiculo := "") -> Array:
 	return _do_veiculo(qual, "lugares", veiculo)
 
 
-func _do_veiculo(qual: String, chave: String, veiculo := "") -> Array:
+static func _do_veiculo(qual: String, chave: String, veiculo := "") -> Array:
 	if veiculo == "":
 		veiculo = Config.veiculo
 	return _catalogo.get_value(qual, chave if veiculo == Config.PADRAO else "%s_%s" % [chave, veiculo], [])
@@ -109,9 +115,13 @@ func total() -> int:
 	return _volumes.size()
 
 
-## Peso (kg) de uma carga do catálogo, sem carregar.
-func peso_de(qual: String) -> float:
-	return float(_catalogo.get_value(qual, "massa")) * lugares(qual).size()
+## Peso (kg) do que cabe de uma carga do catálogo num veículo, sem carregar.
+static func peso_de(qual: String, veiculo := "") -> float:
+	return float(_catalogo.get_value(qual, "massa")) * lugares(qual, veiculo).size()
+
+
+static func nome_de(qual: String) -> String:
+	return _catalogo.get_value(qual, "nome")
 
 
 func presos() -> int:

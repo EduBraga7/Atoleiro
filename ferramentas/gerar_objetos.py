@@ -181,6 +181,60 @@ def gerador():
     return juntar("Gerador", obs)
 
 
+def caixote():
+    """Caixa K de feira, de ripa, cheia de tomate. A ripa de cima fica acima da fruta: empilha sem amassar."""
+    lx, ly, lz = 0.62, 0.48, 0.42
+    z0 = -lz / 2
+    obs = []
+    torto = lambda k: (random.uniform(-k, k), random.uniform(-k, k), random.uniform(-k, k))
+    for sx in (-1, 1):
+        for sy in (-1, 1):  # cantoneiras por dentro
+            obs.append(caixa((0.030, 0.030, lz - 0.008), (sx * (lx / 2 - 0.026), sy * (ly / 2 - 0.026), 0), "Madeira", 0.003))
+    for k, z in enumerate((0.050, 0.150, 0.250, 0.350)):
+        for s in (-1, 1):
+            obs.append(caixa((lx - 0.004, 0.009, 0.078), (0, s * (ly / 2 - 0.006), z0 + z + random.uniform(-0.004, 0.004)), "Madeira", 0.002, 1, rot=torto(0.012)))
+            obs.append(caixa((0.011, ly - 0.024, 0.078), (s * (lx / 2 - 0.007), 0, z0 + z + 0.012), "Madeira", 0.002, 1, rot=torto(0.012)))
+            for x in (-1, 1):  # cabeça de prego
+                obs.append(cilindro(0.0035, 0.004, (x * (lx / 2 - 0.026), s * (ly / 2 + 0.0005), z0 + z), "Aco", "Y", 8, 0))
+    for i in range(5):
+        obs.append(caixa((lx - 0.02, 0.080, 0.009), (0, -0.19 + i * 0.095, z0 + 0.010), "Madeira", 0.002, 1))
+    # Só as duas camadas de cima e o que se vê pelas frestas; o miolo é uma caixa vermelha escura.
+    obs.append(caixa((lx - 0.09, ly - 0.08, 0.20), (0, 0, z0 + 0.13), "Tomate", 0.03))
+    for camada, z in enumerate((0.075, 0.155, 0.235, 0.305)):
+        for i in range(8):
+            for j in range(6):
+                borda = i in (0, 7) or j in (0, 5)
+                if camada < 3 and not borda:
+                    continue
+                r = random.uniform(0.032, 0.039)
+                desloca = 0.018 * (camada % 2)
+                p = (-0.252 + i * 0.072 + desloca * 0.5 + random.uniform(-0.006, 0.006), -0.180 + j * 0.072 + random.uniform(-0.006, 0.006),
+                     z0 + z + random.uniform(-0.008, 0.012))
+                bpy.ops.mesh.primitive_uv_sphere_add(segments=18 if camada == 3 else 12, ring_count=11 if camada == 3 else 8, radius=r)
+                t = bpy.context.object
+                for v in t.data.vertices:  # achatado, com gomos e a covinha do cabo
+                    a = math.atan2(v.co.y, v.co.x)
+                    d = math.hypot(v.co.x, v.co.y) / r
+                    v.co.x *= 1 + 0.035 * math.cos(5 * a) * d
+                    v.co.y *= 1 + 0.035 * math.cos(5 * a) * d
+                    v.co.z = v.co.z * 0.86 - (0.20 * r * math.exp(-(d * 4) ** 2) if v.co.z > 0 else 0)
+                finalizar(t, "Tomate", angulo=80)
+                giro = (random.uniform(-0.7, 0.7), random.uniform(-0.7, 0.7), random.uniform(0, 6))
+                t.rotation_euler, t.location = giro, p
+                obs.append(t)
+                if camada == 3:  # cabinho em estrela
+                    vs, fs = [(0, 0, 0.72 * r)], []
+                    for k in range(5):
+                        a = 2 * math.pi * k / 5
+                        vs += [(math.cos(a - 0.35) * r * 0.22, math.sin(a - 0.35) * r * 0.22, 0.78 * r), (math.cos(a) * r * 0.62, math.sin(a) * r * 0.62, 0.80 * r),
+                               (math.cos(a + 0.35) * r * 0.22, math.sin(a + 0.35) * r * 0.22, 0.78 * r)]
+                        fs += [(0, 1 + 3 * k, 2 + 3 * k), (0, 2 + 3 * k, 3 + 3 * k)]
+                    c = malha("cabo", vs, fs, "Folha", angulo=80)
+                    c.rotation_euler, c.location = giro, p
+                    obs.append(c)
+    return juntar("Caixote", obs)
+
+
 def ancora():
     """Morto de ancoragem: bloco de concreto enterrado, poste de aço e argola. Origem no chão."""
     obs = [loft([[(x, y, z) for x, y in ret_redondo(l, l, 0.06, 3)] for z, l in ((-0.6, 0.95), (0.16, 0.92), (0.20, 0.84))], "Concreto", chanfro=0.01)]
@@ -246,7 +300,7 @@ def baliza():
     return juntar("Baliza", obs)
 
 
-for faz in (sacas, telhas, tora, gerador, ancora, gancho, baliza):
+for faz in (sacas, telhas, tora, gerador, caixote, ancora, gancho, baliza):
     ob = faz()
     print(ob.name, [round(d, 2) for d in ob.dimensions], len(ob.data.polygons))
 bpy.ops.export_scene.gltf(filepath=str(SAIDA), export_apply=True, export_yup=True)

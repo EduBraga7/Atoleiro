@@ -1,7 +1,7 @@
 extends Node
 ## Fotografa as telas da carreira. Com "3d" desenha o mundo atrás (lento sem GPU).
 ##   godot --path . --fixed-fps 10 res://testes/telas.tscn -- pasta [3d] tela ...
-## telas: fretes, oficina, bomba, andamento, mapa, resgate, quadro_cheio, noite, recibo, recibo_ruim, estrada, convite, tombado, ajuda, pausa, menu, menu_novo
+## telas: fretes, fretes_mutuca, oficina, veiculos, bomba, andamento, mapa, resgate, quadro_cheio, noite, recibo, recibo_ruim, estrada, convite, tombado, ajuda, pausa, menu, menu_novo
 
 var _mundo: Node3D
 var _j: Jornada
@@ -55,8 +55,8 @@ func _passar(quadros: int) -> void:
 
 
 func _preparar(tela: String) -> void:
-	if tela in ["oficina", "bomba"]:
-		Carreira.dinheiro = 1650
+	if tela in ["oficina", "veiculos", "bomba", "fretes_mutuca"]:
+		Carreira.dinheiro = 3650
 		Carreira.feitas = {"cafe": 1}
 		Carreira.melhorias = ["pneu"]
 	if tela in ["andamento", "recibo", "recibo_ruim", "estrada", "convite", "mapa"]:
@@ -77,11 +77,19 @@ func _preparar(tela: String) -> void:
 			_por(c, _j.destino() + Vector2(-9, -9))
 			c.sujeira = 0.6
 			await _passar(20)
-		"fretes", "quadro_cheio", "oficina", "bomba":
+		"fretes", "quadro_cheio":
 			_j._abrir(TelaCooperativa.new(_j))
-			if tela in ["oficina", "bomba"]:
+		"fretes_mutuca":
+			Carreira.comprar_veiculo("mutuca")
+			_j._abrir(TelaCooperativa.new(_j))
+		"oficina", "veiculos":
+			var t := TelaOficina.new(_j)
+			_j._abrir(t)
+			if tela == "veiculos":
 				await _passar(2)
-				(_j.get_child(-1) as TelaCooperativa)._ir_para(1 if tela == "oficina" else 2)
+				t.ir_para(1)
+		"bomba":
+			_j._abrir(TelaBomba.new(_j, "vereda"))
 		"andamento":
 			_j.aceitar("telhas", 0)
 			_j._abrir(TelaCooperativa.new(_j))

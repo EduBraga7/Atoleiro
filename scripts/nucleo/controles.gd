@@ -23,6 +23,7 @@ const TECLAS := {
 	"recarregar": [KEY_F5],
 	"hora": [KEY_N],
 	"tempo": [KEY_M],
+	"veiculo": [KEY_T],
 	"guincho": [KEY_V],
 	"guincho_recolher": [KEY_X],
 	"guincho_soltar": [KEY_Z],

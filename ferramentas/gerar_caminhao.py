@@ -12,9 +12,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from malhas import *  # noqa: E402,F403
-
-RAIZ = Path(__file__).resolve().parent.parent
+from pecas_caminhao import *  # noqa: E402,F403
 
 
 # ------------------------------------------------------------------ cabine
@@ -34,74 +32,17 @@ PERFIL_CAB = [
 ]
 
 
-def lado_x(z):
-    return interp([(p[0], p[1]) for p in PERFIL_CAB], z)
-
-
-def frente_y(z):
-    return interp([(p[0], p[2]) for p in PERFIL_CAB], z)
-
-
-def secao_cab(p, folga=0.0):
-    z, mx, yf, yt, r = p
-    l, a = 2 * (mx - folga), (yf - yt) - 2 * folga
-    return [(x, y + (yf + yt) / 2, z) for x, y in ret_redondo(l, a, max(r - folga, 0.03), 7)]
-
-
 def cabine():
-    casca = loft([secao_cab(p) for p in PERFIL_CAB], None, nome="casca", angulo=28)
-    casca.data.materials.append(MAT["Pintura"])
-    casca.data.materials.append(MAT["Creme"])
-    casca.data.materials.append(MAT["Interior"])
-    dentro = [(1.10, *PERFIL_CAB[1][1:])] + PERFIL_CAB[2:8] + [(2.655, 0.74, 0.84, CAB_TRAS + 0.25, 0.22)]
-    miolo = loft([secao_cab(p, 0.045) for p in dentro], None, nome="miolo")
-    miolo.data.materials.append(MAT["Interior"])
-    cortar(casca, miolo)
-
-    obs = [casca]
-    # Janelas: recorte, borracha e vidro no plano inclinado de cada lado.
+    cab = Cabine(PERFIL_CAB, [(1.10, *PERFIL_CAB[1][1:])] + PERFIL_CAB[2:8] + [(2.655, 0.74, 0.84, CAB_TRAS + 0.25, 0.22)], 2.47)
+    obs, lado_x, frente_y = cab.obs, cab.lado_x, cab.frente_y
     zb, zt = 1.90, 2.46
-
-    def moldura(pts, vidro=True):
-        c = sum((Vector(p) for p in pts), Vector()) / len(pts)
-        obs.append(tubo(pts, 0.016, "Borracha", fechado=True, nome="borracha"))
-        if vidro:
-            v = malha("vidro", pts, [tuple(range(len(pts)))], "Vidro", suave=False)
-            obs.append(v)
-        return c
-
-    def prisma(pts, d, mat=None):
-        d = Vector(d)
-        return loft([[Vector(p) - d for p in pts], [Vector(p) + d for p in pts]], mat, suave=False)
-
-    # Para-brisa em duas folhas
-    for s in (-1, 1):
-        pts = []
-        for u, w in ret_redondo(0.80, zt - zb, 0.09, 5):
-            z = (zb + zt) / 2 + w
-            aperto = 1 - 0.09 * (z - zb) / (zt - zb)
-            pts.append((s * 0.425 + u * aperto - s * 0.012 * (z - zb), frente_y(z) - 0.012, z))
-        cortar(casca, prisma(pts, (0, 0.12, 0)))
-        moldura(pts)
+    cab.parabrisa(zb, zt, 0.80)
     # Portas
     for s in (-1, 1):
-        pts = []
-        for u, w in ret_redondo(0.86, zt - zb, 0.09, 5):
-            z = (zb + zt) / 2 + w
-            y = 0.70 + u
-            y = min(y, frente_y(z) - 0.17)
-            pts.append((s * (lado_x(z) - 0.010), y, z))
-        cortar(casca, prisma(pts, (0.12, 0, 0)))
-        moldura(pts)
+        cab.lateral(s, zb, zt, 0.70, 0.86)
         # Quebra-vento
         obs.append(tubo([(s * (lado_x(z) - 0.008), 0.86, z) for z in (zb, 2.18, zt)], 0.011, "Borracha"))
-        # Fresta da porta
-        porta = []
-        for u, w in ret_redondo(1.0, 1.44, 0.10, 6):
-            z = 1.79 + w
-            porta.append((s * (lado_x(z) - 0.0035), min(0.68 + u, frente_y(z) - 0.10), z))
-        # Tubo escuro quase todo embutido: lê como fresta e não depende de booleano.
-        obs.append(tubo(porta, 0.0055, "Borracha", fechado=True))
+        cab.fresta(s, 0.68, 1.79, 1.0, 1.44)
         obs.append(caixa((0.03, 0.15, 0.028), (s * 1.082, 0.29, 1.74), "Cromo", 0.012))
         obs.append(cilindro(0.017, 0.03, (s * 1.062, 0.36, 1.68), "Cromo", ch=0.004))
         for z in (1.36, 2.02):
@@ -119,15 +60,8 @@ def cabine():
                          (s * 1.30, 1.21, 1.98), (s * 1.22, 1.20, 1.90), (s * 1.04, 1.12, 1.93)], 0.011, "Aco"))
         obs.append(caixa((0.20, 0.045, 0.36), (s * 1.31, 1.225, 2.14), "Aco", 0.02, 3))
         obs.append(caixa((0.17, 0.006, 0.32), (s * 1.31, 1.200, 2.14), "Espelho", 0.002))
-    # Vigia traseira
-    pts = [(u, interp([(p[0], p[3]) for p in PERFIL_CAB], 2.18 + w) + 0.012, 2.18 + w)
-           for u, w in ret_redondo(1.05, 0.40, 0.08, 5)]
-    cortar(casca, prisma(pts, (0, 0.12, 0)))
-    moldura(pts)
-    # Teto creme, em dois tons como nos caminhões antigos
-    for f in casca.data.polygons:
-        if f.material_index == 0 and f.center.z > 2.47 and f.normal.z > -0.2:
-            f.material_index = 1
+    cab.vigia(2.18, 1.05, 0.40)
+    cab.pintar_teto()
     # Quebra-sol externo
     for sinal in (-1, 1):
         a = [(sinal * x, frente_y(2.52) + dy, 2.52 + dz) for x, dy, dz in
@@ -156,54 +90,6 @@ def cabine():
         obs.append(cilindro(0.090, 0.014, (-0.98, -0.235, 1.36 + i * 0.076), "Cromo", "Z", 24, 0.003))
     obs.append(tubo([(-0.98, -0.235, 2.2), (-0.98, -0.235, 2.72), (-0.98, -0.30, 2.84), (-0.98, -0.37, 2.88)], 0.043, "Cromo", res=16))
     return obs
-
-
-def interior():
-    obs = [caixa((1.92, 1.30, 0.05), (0, 0.62, 1.13), "Interior", 0.01)]
-    # Painel: chapa curva com capelinha
-    sec = [(1.235, 1.93), (1.02, 1.90), (0.965, 1.86), (0.955, 1.72), (1.0, 1.58), (1.235, 1.56)]
-    obs.append(loft([[(x, y, z) for y, z in sec] for x in (-0.95, 0.95)], "Pintura", chanfro=0.02, seg=3))
-    obs.append(loft([[(-0.42 + u, y, 1.80 + w * k) for u, w in ret_redondo(0.52, 0.24, 0.1, 6)]
-                     for y, k in ((1.0, 1.0), (0.92, 1.0))], "Interior", chanfro=0.008))
-    for x, r in ((-0.53, 0.088), (-0.31, 0.088)):
-        obs.append(cilindro(r, 0.012, (x, 0.916, 1.80), "Mostrador", "Y", 32, 0.002))
-        t = torno([(-0.012, r - 0.004), (-0.012, r + 0.008), (0.008, r + 0.008)], "Cromo", 32)
-        t.rotation_euler, t.location = (0, 0, math.pi / 2), (x, 0.912, 1.80)
-        obs.append(t)
-    obs.append(caixa((0.42, 0.02, 0.15), (0.45, 0.953, 1.72), "Interior", 0.01))
-    obs.append(caixa((0.10, 0.02, 0.02), (0.45, 0.942, 1.76), "Cromo", 0.006))
-    obs.append(caixa((0.20, 0.02, 0.07), (0.0, 0.95, 1.78), "Aco", 0.008))
-    for x in (-0.05, 0.05):
-        obs.append(cilindro(0.014, 0.03, (x, 0.935, 1.78), "Cromo", "Y", 16, 0.003))
-    # Banco inteiriço com gomos
-    for i in range(7):
-        x = -0.78 + i * 0.26
-        obs.append(caixa((0.262, 0.52, 0.15), (x, 0.30, 1.44), "Banco", 0.05, 4))
-        obs.append(caixa((0.262, 0.13, 0.58), (x, 0.045, 1.76), "Banco", 0.05, 4, rot=(0.16, 0, 0)))
-    obs.append(caixa((1.84, 0.46, 0.22), (0, 0.29, 1.25), "Interior", 0.02))
-    # Alavancas e pedais
-    for x, y, h in ((0.02, 0.72, 0.52), (0.15, 0.70, 0.34)):
-        obs.append(tubo([(x, y, 1.15), (x, y - 0.02, 1.15 + h * 0.6), (x - 0.02, y - 0.09, 1.15 + h)], 0.010, "Cromo"))
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.028, segments=16, ring_count=10, location=(x - 0.02, y - 0.09, 1.16 + h))
-        obs.append(finalizar(bpy.context.object, "Borracha"))
-    for x in (-0.62, -0.44, -0.28):
-        obs.append(caixa((0.08, 0.02, 0.10), (x, 1.02, 1.30), "Borracha", 0.006, rot=(0.5, 0, 0)))
-    obs.append(caixa((0.24, 0.03, 0.07), (0, 1.02, 2.42), "Aco", 0.012))
-    # Coluna de direção
-    obs.append(tubo([(-0.42, 1.02, 1.55), (-0.42, 0.72, 1.745)], 0.026, "Interior", suave=False))
-    return obs
-
-
-def volante():
-    t = 0.43
-    obs = []
-    anel = [(math.cos(a) * 0.215, math.sin(a) * 0.215, 0) for a in [i * math.tau / 48 for i in range(48)]]
-    obs.append(tubo(anel, 0.0145, "Borracha", fechado=True, res=12))
-    for a in (90, 210, 330):
-        a = math.radians(a)
-        obs.append(tubo([(0, 0, -0.02), (math.cos(a) * 0.21, math.sin(a) * 0.21, 0)], 0.009, "Cromo", suave=False))
-    obs.append(cilindro(0.045, 0.04, (0, 0, -0.012), "Creme", "Z", 24, 0.01))
-    return juntar("Volante", obs)
 
 
 # ------------------------------------------------------------------ dianteira
@@ -367,170 +253,6 @@ def chassi():
     return obs
 
 
-def carroceria():
-    """Carroceria de madeira com fueiros, no jeito das oficinas do interior."""
-    obs = []
-    y0, y1 = -0.26, -3.82
-    comp = y0 - y1
-    ym = (y0 + y1) / 2
-    for s in (-1, 1):  # vigas longitudinais
-        obs.append(caixa((0.12, comp - 0.26, 0.13), (s * 0.40, ym + 0.12, 1.04), "Madeira", 0.010))
-    for i in range(8):
-        obs.append(caixa((2.36, 0.09, 0.09), (0, y0 - 0.12 - i * (comp - 0.24) / 7, 1.15), "Madeira", 0.008))
-    for i in range(12):  # assoalho
-        x = -1.10 + i * 0.20
-        obs.append(caixa((0.192, comp, 0.036), (x, ym, 1.215), "Madeira", 0.005))
-    for s in (-1, 1):
-        obs.append(caixa((0.05, comp + 0.02, 0.10), (s * 1.215, ym, 1.20), "Aco", 0.010))
-    alturas = [(1.335, 0.20), (1.555, 0.20), (1.775, 0.20), (1.965, 0.14)]
-
-    def tabua(tam, pos, eixo_y, faixa):
-        t = caixa(tam, pos, "Filete", 0.008)
-        aplicar(t)
-        uv = t.data.uv_layers.new(name="UVMap")
-        larg = tam[1] if eixo_y else tam[0]
-        for lp in t.data.loops:
-            c = t.data.vertices[lp.vertex_index].co
-            # u em metros (a textura repete a cada 1,2 m); v escolhe a faixa pintada.
-            u = (c.y if eixo_y else c.x) / 1.2 + 0.5
-            v = (faixa + min(max(c.z / tam[2] + 0.5, 0.01), 0.99)) / 4
-            uv.data[lp.index].uv = (u, v)
-        return t
-    for k, (z, h) in enumerate(alturas):
-        for s in (-1, 1):
-            obs.append(tabua((0.032, comp - 0.02, h), (s * 1.185, ym, z), True, k))
-        obs.append(tabua((2.33, 0.032, h), (0, y1 + 0.018, z), False, k))
-        obs.append(tabua((2.33, 0.032, h), (0, y0 - 0.018, z), False, k))
-    for s in (-1, 1):
-        for i in range(7):  # fueiros
-            y = y0 - 0.10 - i * (comp - 0.20) / 6
-            obs.append(caixa((0.035, 0.075, 0.92), (s * 1.222, y, 1.60), "Creme", 0.008))
-            for z in (1.335, 1.555, 1.775, 1.965):
-                obs.append(cilindro(0.013, 0.016, (s * 1.245, y, z), "Aco", "X", 12, 0.004))
-        for y in (y0 - 0.02, y1 + 0.02):
-            obs.append(caixa((0.06, 0.06, 0.95), (s * 1.19, y, 1.60), "Aco", 0.008))
-    for x in (-0.6, 0, 0.6):
-        obs.append(caixa((0.075, 0.035, 0.86), (x, y1 - 0.012, 1.60), "Creme", 0.008))
-    # Malhal: grade que protege a cabine
-    for x in (-1.10, -0.55, 0, 0.55, 1.10):
-        obs.append(caixa((0.06, 0.05, 0.62), (x, y0 + 0.03, 2.32), "Aco", 0.008))
-    for z in (2.18, 2.40, 2.62):
-        obs.append(caixa((2.30, 0.045, 0.06), (0, y0 + 0.03, z), "Aco", 0.010))
-    return obs
-
-
-# ------------------------------------------------------------------ rodas e eixos
-def pneu(x, larg, lameiro=False):
-    """`lameiro`: garra mais alta, mais larga e bem mais espaçada, que sobe pelo ombro."""
-    r, m = 0.52, larg / 2
-    fundo = 0.022 if lameiro else 0.0
-    perfil = [(-m + 0.035, 0.265), (-m + 0.012, 0.285), (-m - 0.004, 0.34), (-m - 0.006, 0.40), (-m + 0.004, 0.445),
-              (-m + 0.022, 0.478 - fundo * 0.6), (-m + 0.05, 0.492 - fundo), (0, 0.497 - fundo), (m - 0.05, 0.492 - fundo), (m - 0.022, 0.478 - fundo * 0.6),
-              (m - 0.004, 0.445), (m + 0.006, 0.40), (m + 0.004, 0.34), (m - 0.012, 0.285), (m - 0.035, 0.265)]
-    obs = [torno(perfil, "Pneu", 64, angulo=50)]
-    for rr in (0.318, 0.425):  # frisos na lateral
-        for s in (-1, 1):
-            obs.append(torno([(s * (m + 0.001), rr - 0.006), (s * (m + 0.0085), rr), (s * (m + 0.001), rr + 0.006)], "Pneu", 64))
-    N = 15 if lameiro else 22
-    for i in range(N):  # garras em espinha de peixe
-        for s in (-1, 1):
-            a = math.tau * (i + (0.5 if s > 0 else 0)) / N
-            comp = m + (0.024 if lameiro else 0.012)
-            v, f = [], []
-            passos = 4
-            for j in range(passos + 1):
-                t = j / passos
-                xx = s * (0.012 + t * comp)
-                aa = a + (0.20 if lameiro else 0.105) * (t ** 0.8)
-                teto = r + fundo * 0.35 - 0.004 * t if t < 0.99 else r - 0.016
-                base = 0.47 - fundo if t < 0.99 else 0.40 - fundo * 1.5
-                meia = (0.046 if lameiro else 0.036) + 0.010 * t
-                for da, rr in ((-meia, base), (meia, base), (meia * 0.80, teto), (-meia * 0.80, teto)):
-                    v.append((xx, rr * math.cos(aa + da), rr * math.sin(aa + da)))
-            for j in range(passos):
-                b = j * 4
-                f += [(b + k, b + (k + 1) % 4, b + 4 + (k + 1) % 4, b + 4 + k) for k in range(4)]
-            f += [(0, 1, 2, 3), tuple(passos * 4 + k for k in range(4))]
-            obs.append(malha("garra", v, f, "Pneu", chanfro=0.006, seg=1, angulo=40))
-    for o in obs:
-        o.location.x = x
-    return obs
-
-
-def aro(x, s, larg, fundo):
-    """`s` = lado de fora; `fundo` = quanto o disco entra (roda traseira) ou sai (dianteira)."""
-    m = larg / 2
-    obs = [torno([(-m + 0.03, 0.272), (-m + 0.025, 0.285), (-m + 0.018, 0.275), (-m + 0.03, 0.255), (-0.03, 0.235),
-                  (0.03, 0.235), (m - 0.03, 0.255), (m - 0.018, 0.275), (m - 0.025, 0.285), (m - 0.03, 0.272)], "Creme", 48, angulo=40)]
-    d = fundo * s
-    disco = torno([(d * 0.2 - 0.006, 0.236), (d * 0.6 - 0.006, 0.205), (d - 0.006, 0.165), (d - 0.006, 0.07),
-                   (d + 0.006, 0.07), (d + 0.006, 0.165), (d * 0.6 + 0.006, 0.205), (d * 0.2 + 0.006, 0.236)], "Creme", 48, angulo=40)
-    for i in range(8):
-        a = math.tau * i / 8
-        cortar(disco, cilindro(0.027, 0.3, (d * 0.7, 0.193 * math.cos(a), 0.193 * math.sin(a)), None, "X", 16, 0))
-    disco.data.materials.clear()
-    disco.data.materials.append(MAT["Creme"])
-    finalizar(disco, "Creme", angulo=40)
-    obs.append(disco)
-    for o in obs:
-        o.location.x = x
-    return obs
-
-
-def cubo(x, s):
-    obs = [torno([(x, 0.10), (x + s * 0.03, 0.10), (x + s * 0.045, 0.085), (x + s * 0.12, 0.075), (x + s * 0.135, 0.06),
-                  (x + s * 0.14, 0.001)], "Aco", 28)]
-    for i in range(8):
-        a = math.tau * (i + 0.5) / 8
-        obs.append(cilindro(0.014, 0.035, (x + s * 0.015, 0.125 * math.cos(a), 0.125 * math.sin(a)), "Cromo", "X", 6, 0.003))
-    return obs
-
-
-def rodas():
-    # Rodas olhando para a direita (+X fora); o Godot gira 180° para o lado esquerdo.
-    d = juntar("RodaDianteira", pneu(0, 0.30) + aro(0, 1, 0.30, 0.10) + cubo(0.10, 1)
-               + [cilindro(0.19, 0.12, (-0.07, 0, 0), "Aco", "X", 28)])
-    t = juntar("RodaTraseira", pneu(0.165, 0.27) + pneu(-0.165, 0.27) + aro(0.165, 1, 0.27, -0.12) + aro(-0.165, -1, 0.27, -0.12)
-               + cubo(0.045, 1) + [cilindro(0.19, 0.10, (-0.20, 0, 0), "Aco", "X", 28)])
-    dl = juntar("RodaDianteiraLama", pneu(0, 0.32, True) + aro(0, 1, 0.30, 0.10) + cubo(0.10, 1)
-                + [cilindro(0.19, 0.12, (-0.07, 0, 0), "Aco", "X", 28)])
-    tl = juntar("RodaTraseiraLama", pneu(0.168, 0.285, True) + pneu(-0.168, 0.285, True) + aro(0.165, 1, 0.27, -0.12) + aro(-0.165, -1, 0.27, -0.12)
-                + cubo(0.045, 1) + [cilindro(0.19, 0.10, (-0.20, 0, 0), "Aco", "X", 28)])
-    return d, t, dl, tl
-
-
-def eixo_rigido(nome, dx):
-    # Centro na altura do cubo; comprimento cobre a distância entre as rodas.
-    obs = [cilindro(0.062, 1.62, (0, 0, 0), "Aco", "X", 24)]
-    dif = torno([(-0.13, 0.05), (-0.115, 0.13), (-0.05, 0.185), (0.05, 0.185), (0.115, 0.13), (0.13, 0.05)], "Aco", 32, angulo=50)
-    dif.location.x = dx
-    obs.append(dif)
-    obs.append(cilindro(0.07, 0.22, (dx, 0.20 if nome == "EixoTraseiro" else -0.20, 0.01), "Aco", "Y", 20, 0.01))
-    for i in range(10):
-        a = math.tau * i / 10
-        obs.append(cilindro(0.011, 0.02, (dx + 0.12 * math.cos(a), (-0.165 if nome == "EixoTraseiro" else 0.165), 0.12 * math.sin(a)), "Aco", "Y", 6, 0.002))
-    for s in (-1, 1):
-        obs.append(caixa((0.10, 0.13, 0.12), (s * 0.52, 0, 0.05), "Aco", 0.012))
-    return juntar(nome, obs)
-
-
-def texto(frase, tam, pos, mat, rot, extr=0.006):
-    cu = bpy.data.curves.new("txt", "FONT")
-    cu.body, cu.size, cu.extrude, cu.align_x, cu.align_y = frase, tam, extr, "CENTER", "CENTER"
-    cu.bevel_depth, cu.bevel_resolution, cu.resolution_u = 0.0012, 1, 3
-    ob = bpy.data.objects.new("txt", cu)
-    bpy.context.collection.objects.link(ob)
-    ob.location, ob.rotation_euler = pos, rot
-    bpy.context.view_layer.update()
-    me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    novo = bpy.data.objects.new("txt", me)
-    novo.matrix_world = ob.matrix_world.copy()
-    bpy.context.collection.objects.link(novo)
-    bpy.data.objects.remove(ob)
-    me.materials.clear()
-    return finalizar(novo, mat, angulo=30)
-
-
 def letreiros():
     h = math.pi / 2
     obs = [texto("DEVAGAR EU CHEGO  ·  COM PRESSA EU ATOLO", 0.082, (0, -3.752, 0.985), "Pintura", (h, 0, 0), 0.002)]
@@ -543,53 +265,9 @@ def letreiros():
 
 
 # ------------------------------------------------------------------ montagem
-corpo = juntar("Corpo", cabine() + capo() + chassi() + carroceria() + letreiros())
-inter = juntar("Interior", interior())
-vol = volante()
-rd, rt, rdl, rtl = rodas()
-ed, et = eixo_rigido("EixoDianteiro", 0.18), eixo_rigido("EixoTraseiro", 0.0)
-# Volante: inclinado, com o eixo de giro no Z local.
-vol.location, vol.rotation_euler = (-0.42, 0.70, 1.757), (math.radians(57), 0, 0)
-
-total = 0
-for o in (corpo, inter, vol, rd, rt, rdl, rtl, ed, et):
-    o.data.calc_loop_triangles()
-    print(f"{o.name}: {len(o.data.loop_triangles)} triângulos")
-bpy.ops.export_scene.gltf(filepath=str(RAIZ / "assets/modelos/caminhao.glb"), export_apply=True,
-                          export_yup=True, export_tangents=False, export_materials="EXPORT")
-
-# ------------------------------------------------------------------ prévia opcional
-args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-if args:
-    for x, y, src in ((-0.98, 2, rdl), (0.98, 2, rd), (-0.92, -2, rtl), (0.92, -2, rt)):
-        c = src.copy()
-        c.location, c.rotation_euler = (x, y, 0.52), (0, 0, math.pi if x < 0 else 0)
-        bpy.context.collection.objects.link(c)
-    rd.hide_render = rt.hide_render = rdl.hide_render = rtl.hide_render = True
-    ed.location, et.location = (0, 2, 0.52), (0, -2, 0.52)
-    bpy.ops.mesh.primitive_plane_add(size=60)
-    bpy.context.object.data.materials.append(MAT["Interior"])
-    cena = bpy.context.scene
-    w = bpy.data.worlds.new("w")
-    cena.world = w
-    w.use_nodes = True
-    ceu = w.node_tree.nodes.new("ShaderNodeTexSky")
-    ceu.sun_elevation, ceu.sun_rotation = math.radians(35), math.radians(200)
-    w.node_tree.links.new(ceu.outputs[0], w.node_tree.nodes["Background"].inputs[0])
-    w.node_tree.nodes["Background"].inputs[1].default_value = 0.12
-    cams = {"frente": ((5.2, 7.2, 2.3), (0, 0.4, 1.25), 38), "tras": ((-5.0, -7.6, 2.8), (0, -0.4, 1.2), 38),
-            "lado": ((10.5, 0, 1.7), (0, 0, 1.3), 42), "cabine": ((-0.42, 0.18, 2.13), (-0.30, 3, 1.75), 20),
-            "pneus": ((-4.2, 3.6, 1.0), (-0.9, 0.6, 0.6), 40), "nariz": ((1.6, 5.2, 1.6), (0, 2.6, 1.3), 40)}
-    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
-    bpy.context.collection.objects.link(cam)
-    cena.camera = cam
-    cena.render.engine = "CYCLES"
-    cena.cycles.samples, cena.cycles.use_denoising = 24, False
-    cena.view_settings.view_transform = "AgX"
-    cena.render.resolution_x, cena.render.resolution_y = 900, 560
-    for nome in (args[1:] or ["frente", "tras"]):
-        p, alvo, lente = cams[nome]
-        cam.location, cam.data.lens = p, lente
-        cam.rotation_euler = (Vector(alvo) - Vector(p)).to_track_quat("-Z", "Y").to_euler()
-        cena.render.filepath = args[0].replace(".png", f"_{nome}.png")
-        bpy.ops.render.render(write_still=True)
+corpo = juntar("Corpo", cabine() + capo() + chassi() + carroceria(-0.26, -3.82, 1.233, 1.235) + letreiros())
+pecas = [corpo, interior(), volante((-0.42, 0.70, 1.757)), *rodas(), eixo_rigido("EixoDianteiro", 0.18), eixo_rigido("EixoTraseiro", 0.0)]
+exportar("caminhao.glb", pecas, [(2.0, 0.98), (-2.0, 0.92)], 0.52, {
+    "frente": ((5.2, 7.2, 2.3), (0, 0.4, 1.25), 38), "tras": ((-5.0, -7.6, 2.8), (0, -0.4, 1.2), 38),
+    "lado": ((10.5, 0, 1.7), (0, 0, 1.3), 42), "cabine": ((-0.42, 0.18, 2.13), (-0.30, 3, 1.75), 20),
+    "pneus": ((-4.2, 3.6, 1.0), (-0.9, 0.6, 0.6), 40), "nariz": ((1.6, 5.2, 1.6), (0, 2.6, 1.3), 40)})

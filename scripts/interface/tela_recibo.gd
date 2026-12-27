@@ -46,7 +46,7 @@ func montar() -> void:
 		v.add_child(Papel.texto("Tem entrega nova no quadro da cooperativa.", 27, Papel.VERDE, Papel.F_FORTE, true))
 	var seguir := Papel.botao("Seguir dirigindo", fechar)
 	v.add_child(seguir)
-	v.add_child(Papel.botao("Dormir na boleia e acordar na cooperativa  (−%d L)" % int(Carreira.numero("economia", "diesel_volta")),
+	v.add_child(Papel.botao("Dormir na boleia e acordar na cooperativa  (−%d L)" % roundi(jornada.diesel_volta()),
 		func() -> void: fechar_e("Dormindo na boleia", jornada.dormir)))
 	seguir.grab_focus.call_deferred()
 	var carimbo := Papel.carimbo("ENTREGUE")

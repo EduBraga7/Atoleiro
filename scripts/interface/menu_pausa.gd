@@ -39,7 +39,7 @@ func _montar() -> void:
 	if _jornada != null:
 		itens += [["Mapa", _abrir_tela.bind("abrir_mapa")], ["Pedir resgate", _abrir_tela.bind("abrir_resgate")]]
 	else:
-		itens += [["Voltar ao último ponto", _voltar]]
+		itens += [["Voltar ao último ponto", _voltar], [texto_veiculo(), _veiculo]]
 	itens += [[Qualidade.texto(), _qualidade], ["Salvar e ir ao menu" if _jornada != null else "Menu inicial", _menu],
 		["Salvar e sair" if _jornada != null else "Sair do jogo", Controles.sair]]
 	for item: Array in itens:
@@ -52,12 +52,24 @@ func ligar(jornada: Jornada) -> void:
 	_montar()
 
 
+static func texto_veiculo() -> String:
+	return "Veículo: %s" % Config.ficha("nome")
+
+
+## Só fora da carreira: na carreira quem troca é a oficina.
+func _veiculo() -> void:
+	get_parent().call("trocar_veiculo")
+	(get_viewport().gui_get_focus_owner() as Button).text = texto_veiculo()
+
+
 func _abrir_tela(qual: String) -> void:
 	fechar()
 	_jornada.call(qual)
 
 
 func abrir() -> void:
+	# O veículo pode ter mudado pela tecla T.
+	_montar()
 	visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

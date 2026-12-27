@@ -139,7 +139,8 @@ for c, k in vias:
 
 # Pátios nivelados: (x, z, rumo, largura, comprimento, altura, piso duro)
 coop_y, praca_y = float(asfalto_e.y[asfalto_e.perto(-185, 175)]), 9.0
-PATIOS = [(-184, 153, 8, 46, 30, coop_y + 0.02, 1.0), (150, -2, 0, 26, 24, praca_y, 0.0), (188, 171, 20, 24, 19, 17.0, 0.0), (-190, -174, 0, 25, 24, 41.5, 0.0)]
+PATIOS = [(-184, 153, 8, 46, 30, coop_y + 0.02, 1.0), (150, -2, 0, 26, 24, praca_y, 0.0), (188, 171, 20, 24, 19, 17.0, 0.0), (-190, -174, 0, 25, 24, 41.5, 0.0),
+          (-206, 187, -6, 27, 19, coop_y + 0.02, 1.0), (-168, 188.5, 14, 36, 28, coop_y + 0.02, 1.0)]
 patio_duro = np.zeros_like(alt)
 patios = np.full_like(alt, 99.0)
 for x, z, r, lx, lz, y, duro in PATIOS:
@@ -158,6 +159,7 @@ CONSTRUCOES = [
     ("capela", -190, -180, 180, 7, 13), ("posto", 192, 177, 20, 11, 8), ("caixa_dagua", 203, 170, 0, 4, 4),
     ("casa_c", -118, 44, 100, 7.5, 7.5), ("paiol", -112, 58, 100, 6, 5), ("casa_b", 100, -116, 200, 9, 7), ("paiol", 88, -119, 200, 6, 5),
     ("casa_a", -96, 118, 10, 9, 8), ("paiol", -178, -56, 40, 6, 5),
+    ("vereda", -206, 187, -6, 15, 14), ("oficina", -166.7, 193.3, 14, 18, 10), ("bomba", 157.2, -10.2, 90, 3, 2.4),
 ]
 construcoes, predios = [], np.full_like(alt, 99.0)
 for tipo, x, z, r, lx, lz in CONSTRUCOES:
@@ -393,7 +395,9 @@ def posteacao(c, a, b, lado, passo):
     return saida
 
 
-postes = [posteacao(*q, 31.0) for q in ((asfalto_e, (-248, 170), (-150, 160), 7.0), (longa, (-134, 126), (-152, -36), 6.6), (longa, (120, -132), (148, 34), -6.8), (posto, (156, 54), (180, 164), 6.0))]
+# No asfalto o poste cai entre os pátios, não no meio da entrada do posto e da oficina.
+postes = [[posteacao(asfalto_e, (x, 172), (x, 172), 7.0, 31.0)[0] for x in (-250, -223, -189.5, -146)]]
+postes += [posteacao(*q, 31.0) for q in ((longa, (-134, 126), (-152, -36), 6.6), (longa, (120, -132), (148, 34), -6.8), (posto, (156, 54), (180, 164), 6.0))]
 porteiras = []
 for c, x, z, d, t in ((curta, -104, 103, 6.0, "porteira"), (longa, -146.5, 47, 6.4, "porteira"), (longa, 108, -140, 6.4, "porteira")):
     ax, az, r = c.ao_lado(x, z, d)

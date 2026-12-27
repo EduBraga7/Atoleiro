@@ -62,7 +62,8 @@ func _ready() -> void:
 	for i in 2:
 		_batidas.append(_criar("carga_%d" % i, false, Vector3(0, 1.4, 2)))
 	var gancho := _criar("gancho", false, Vector3.ZERO)
-	_na_frente = _cabos + [gancho]
+	_na_frente.append_array(_cabos)
+	_na_frente.append(gancho)
 	_caminhao.montou.connect(_afinar)
 	var catraca := _criar("catraca", false, Vector3(0, 1.6, 2))
 	var rompe := _criar("cinta_rompe", false, Vector3(0, 1.8, 2))

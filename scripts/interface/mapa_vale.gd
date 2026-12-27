@@ -7,7 +7,7 @@ const METROS := 512.0
 ## nome, lugar (m), alinhamento (-1 esquerda, 0 meio, 1 direita)
 const NOMES := [["Cooperativa", Vector2(-184, 133), 0], ["Ponte de madeira", Vector2(-6, -168), 0], ["Vau", Vector2(-6, 48), 0],
 	["Brejo", Vector2(62, 84), 0], ["Barreiro de Cima", Vector2(196, -62), 0], ["Capela", Vector2(-168, -184), -1],
-	["Posto de saúde", Vector2(204, 202), 0], ["Rio Barreiro", Vector2(42, 214), -1]]
+	["Posto de saúde", Vector2(204, 202), 0], ["Oficina", Vector2(-150, 212), 0], ["Posto Vereda", Vector2(-222, 212), 0], ["Rio Barreiro", Vector2(42, 214), -1]]
 
 var rota := PackedVector2Array():
 	set(v):

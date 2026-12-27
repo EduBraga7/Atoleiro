@@ -38,6 +38,10 @@ func _ready() -> void:
 	Arvores.ligar_guincho(caminhao.guincho, dados["arvores"])
 	caminhao.guincho.adicionar_pontos(($Ancoragens as Ancoragens).pontos, Ancoragens.RAIO, false)
 	($Construcoes as Construcoes).criar(dados)
+	if dados.has("construcoes"):
+		var patio := Patio.new()
+		add_child(patio)
+		patio.ligar(terreno)
 	clima.ligar(terreno, caminhao, camera, ($Construcoes as Construcoes).luzes)
 	hud.ligar(caminhao)
 	debug.caminhao = caminhao
@@ -104,6 +108,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 		hud.avisar(Clima.HORAS[hora]["nome"])
 	elif evento.is_action_pressed("tempo"):
 		hud.avisar(clima.proximo_tempo())
+	elif evento.is_action_pressed("veiculo"):
+		trocar_veiculo()
 	elif evento is InputEventKey and evento.is_pressed() and not evento.is_echo():
 		var n := (evento as InputEventKey).physical_keycode - KEY_1
 		if n >= 0 and n < _pontos.size():
@@ -114,6 +120,16 @@ func mudar_hora(nova: int) -> void:
 	hora = nova
 	_aplicar_hora()
 	caminhao.farol = hora == Clima.NOITE
+
+
+## Pista de teste e passeio livre: o próximo veículo, no mesmo ponto, de tanque cheio.
+func trocar_veiculo() -> void:
+	var ids := Config.veiculos()
+	Config.vestir(ids[(ids.find(Config.veiculo) + 1) % ids.size()])
+	caminhao.transmissao.encher_tanque()
+	caminhao.sujeira = 0.0
+	_ir_para(_ultimo)
+	hud.anunciar(Config.ficha("nome"), Config.ficha("classe"))
 
 
 func voltar_ao_ultimo() -> void:

@@ -13,7 +13,7 @@ const F_MEDIA := preload("res://assets/fontes/barlow_condensed_500.woff2")
 
 ## Marcadas com * só existem na pista de teste e no passeio livre; com +, só na carreira.
 const AJUDA := [
-	["+H", "Buzinar: chama quem carrega e descarrega", "D-pad dir."], ["+Tab", "Mapa", "Pausa > Mapa"], ["+Backspace", "Pedir resgate", "Back"],
+	["+H", "Buzinar: cooperativa, oficina, bomba e entrega", "D-pad dir."], ["+Tab", "Mapa", "Pausa > Mapa"], ["+Backspace", "Pedir resgate", "Back"],
 	["W / S", "Acelerar / frear e ré", "RT / LT"], ["A / D", "Virar", "Analógico esq."],
 	["Espaço", "Freio de mão", "A"], ["Q", "Tração em todas as rodas", "X"], ["E", "Bloqueio de diferencial", "B"],
 	["R", "Reduzida (quase parado)", "D-pad cima"], ["Shift / Ctrl", "Marcha + / −", "RB / LB"],
@@ -22,7 +22,7 @@ const AJUDA := [
 	["V", "Guincho: mirar, prender, soltar", "Apertar R"], ["X / Z", "Recolher / soltar cabo", "Apertar L / D-pad baixo"],
 	["*K", "Trocar ou recolher a carga", "—"], ["+K", "Recolher a carga caída", "—"], ["L", "Apertar as cintas", "—"],
 	["*N", "Mudar a hora do dia", "—"], ["*M", "Mudar o tempo: seco, garoa, temporal", "—"], ["*Backspace", "Desvirar o caminhão", "Back"],
-	["*1 a 9", "Ir para um lugar", "—"], ["F3 / F5", "Painel de física / recarregar", "—"],
+	["*T", "Trocar de veículo", "Na pausa"], ["*1 a 9", "Ir para um lugar", "—"], ["F3 / F5", "Painel de física / recarregar", "—"],
 	["*F6", "Alisar o chão (apaga os sulcos)", "—"],
 	["Esc", "Pausa", "Start"]]
 

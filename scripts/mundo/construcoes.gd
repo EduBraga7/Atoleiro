@@ -28,14 +28,23 @@ const MATERIAIS := {
 ## Cal, azul-claro, amarelo, rosa, verde-água e ocre: as cores de casa do interior.
 const PAREDES: Array[Color] = [Color(0.88, 0.86, 0.80), Color(0.56, 0.70, 0.75), Color(0.86, 0.72, 0.42),
 	Color(0.80, 0.56, 0.48), Color(0.62, 0.74, 0.60), Color(0.90, 0.87, 0.78), Color(0.78, 0.60, 0.38)]
-const CAIADAS := ["capela", "posto", "galpao", "venda"]
-const LETREIROS := {
-	"galpao": ["COOPERATIVA DO VALE", Vector3(0, 4.85, -5.47), 0.0072],
-	"venda": ["SECOS E MOLHADOS", Vector3(0, 3.86, -2.72), 0.0052],
-	"posto": ["POSTO DE SAÚDE", Vector3(0, 2.84, -4.31), 0.0028],
-	"escritorio": ["BALANÇA E NOTAS", Vector3(0.6, 2.62, -2.52), 0.0026],
-}
+const CAIADAS := ["capela", "posto", "galpao", "venda", "vereda", "oficina", "bomba"]
 const TINTA_ESCURA := Color(0.10, 0.05, 0.03)
+const TINTA_AZUL := Color(0.06, 0.16, 0.30)
+const TINTA_CLARA := Color(0.90, 0.86, 0.74)
+## texto, lugar, tamanho do pixel, cor. "%s" vira o preço do litro naquele lugar.
+const LETREIROS := {
+	"galpao": [["COOPERATIVA DO VALE", Vector3(0, 4.85, -5.47), 0.0072, TINTA_CLARA]],
+	"venda": [["SECOS E MOLHADOS", Vector3(0, 3.86, -2.72), 0.0052, TINTA_AZUL]],
+	"posto": [["POSTO DE SAÚDE", Vector3(0, 2.84, -4.31), 0.0028, TINTA_AZUL]],
+	"escritorio": [["BALANÇA E NOTAS", Vector3(0.6, 2.62, -2.52), 0.0026, TINTA_AZUL]],
+	"vereda": [["POSTO VEREDA", Vector3(0, 5.50, -6.62), 0.0092, TINTA_CLARA], ["VEREDA", Vector3(-7.7, 4.38, -6.69), 0.0050, TINTA_CLARA],
+		["24 HORAS", Vector3(-7.7, 3.90, -6.69), 0.0030, TINTA_CLARA], ["DIESEL", Vector3(-7.7, 3.30, -6.68), 0.0042, TINTA_AZUL],
+		["%s", Vector3(-7.7, 2.86, -6.68), 0.0062, TINTA_ESCURA], ["ÓLEO  ·  FILTRO  ·  CAFÉ", Vector3(0, 2.62, 3.09), 0.0026, TINTA_AZUL]],
+	"bomba": [["DIESEL  %s", Vector3(0, 2.42, -1.16), 0.0030, TINTA_AZUL]],
+	"oficina": [["OFICINA DO NIVALDO", Vector3(2.75, 4.88, -4.77), 0.0085, TINTA_CLARA],
+		["MECÂNICA · SOLDA · PNEU", Vector3(-5.5, 4.88, -4.77), 0.0032, TINTA_CLARA], ["BORRACHARIA", Vector3(9.6, 3.35, -8.65), 0.0034, TINTA_ESCURA]],
+}
 const SOMBRA_ATE := 150.0
 
 var luzes: Array[Light3D] = []
@@ -93,9 +102,11 @@ func _desenhar(malha: Mesh, tipo: String, t: Transform3D, i: int, lampadas: Arra
 	if acende:
 		for l: Array in lampadas:
 			_acender(t * Vector3(l[0], l[1], l[2]), l[3], tipo == "poste")
-	if LETREIROS.has(tipo):
-		var d: Array = LETREIROS[tipo]
-		_escrever(t, d[0], d[1], d[2], FONTE, Color(0.90, 0.86, 0.74) if tipo == "galpao" else Color(0.06, 0.16, 0.30))
+	for d: Array in LETREIROS.get(tipo, []):
+		var frase: String = d[0]
+		if frase.contains("%s"):
+			frase = frase % ("R$ %.2f" % Carreira.preco_litro(Carreira.bomba_perto(Vector2(t.origin.x, t.origin.z)))).replace(".", ",")
+		_escrever(t, frase, d[1], d[2], FONTE, d[3])
 	if c.has("texto"):
 		var linhas := (c["texto"] as String).split("|")
 		var duas := linhas.size() > 1 and linhas[1] != ""

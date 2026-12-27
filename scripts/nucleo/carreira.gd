@@ -1,12 +1,15 @@
 extends Node
-## Progresso do jogador: dinheiro, entregas, melhorias e o caminhão guardado. Autoload "Carreira".
+## Progresso do jogador: dinheiro, entregas, frota com as melhorias de cada veículo e o mundo guardado. Autoload "Carreira".
 ## Só cuida de dados e regras; quem mexe no mundo é scripts/mundo/jornada.gd.
 
 signal mudou
 signal melhorou(id: String)
+## Comprou ou trocou de veículo.
+signal frota_mudou
 
 const CATALOGO := "res://config/entregas.cfg"
-const VERSAO := 1
+## 1: um caminhão só. 2: frota.
+const VERSAO := 2
 const GRUPO_SALVAR := &"salvar_ao_sair"
 
 ## Os testes apontam para outro arquivo, para não tocar no jogo de quem joga.
@@ -15,7 +18,17 @@ var arquivo := "user://carreira.json"
 var ativa := false
 
 var dinheiro := 0
-var melhorias: Array[String] = []
+## Veículo em uso e, para cada um que é do jogador, {"melhorias": [...], "diesel": litros, "sujeira": 0 a 1}.
+var veiculo := Config.PADRAO
+var frota := {}
+## Melhorias do veículo em uso.
+var melhorias: Array[String]:
+	get:
+		var lista_: Array[String] = []
+		lista_.assign(frota.get(veiculo, {}).get("melhorias", []))
+		return lista_
+	set(v):
+		frota[veiculo]["melhorias"] = Array(v)
 ## Vezes que cada entrega foi feita.
 var feitas := {}
 ## Entrega em andamento ("" = nenhuma), rota marcada no mapa e avaria da carga (0 a 1).
@@ -69,7 +82,8 @@ func melhoria(id: String, chave: String) -> Variant:
 
 func nova() -> void:
 	dinheiro = int(valor("economia", "dinheiro_inicial"))
-	melhorias.clear()
+	veiculo = Config.PADRAO
+	frota = {veiculo: _novo_em_folha(numero("economia", "diesel_inicial"))}
 	feitas.clear()
 	mundo = {}
 	_zerar_entrega()
@@ -78,7 +92,7 @@ func nova() -> void:
 
 func ativar() -> void:
 	ativa = true
-	_aplicar_melhorias()
+	_vestir()
 	mudou.emit()
 
 
@@ -90,11 +104,23 @@ func desativar() -> void:
 
 # ------------------------------------------------------------------ entregas
 
-## A primeira está sempre aberta; cada uma libera a próxima.
+## Veículo que um serviço extra exige ("" = entrega da carreira, qualquer um onde a carga caiba).
+func exige(id: String) -> String:
+	return _catalogo.get_value("entrega_" + id, "exige", "")
+
+
+## A primeira está sempre aberta; cada uma libera a próxima. Serviço extra abre com o veículo certo na garagem.
 func liberada(id: String) -> bool:
+	if exige(id) != "":
+		return possui(exige(id))
 	var ids := lista("entrega")
 	var n := ids.find(id)
 	return n == 0 or vezes(ids[n - 1]) > 0
+
+
+## O veículo em uso serve para esta entrega?
+func cabe(id: String) -> bool:
+	return exige(id) in ["", veiculo] and not Carroceria.lugares(entrega(id, "carga"), veiculo).is_empty()
 
 
 func vezes(id: String) -> int:
@@ -102,11 +128,14 @@ func vezes(id: String) -> int:
 
 
 func todas_feitas() -> bool:
-	return lista("entrega").all(func(id: String) -> bool: return vezes(id) > 0)
+	return lista("entrega").all(func(id: String) -> bool: return exige(id) != "" or vezes(id) > 0)
 
 
 func frete(id: String) -> int:
 	var cheio := float(entrega(id, "frete"))
+	if exige(id) == "" and cabe(id):
+		var carga: String = entrega(id, "carga")
+		cheio *= float(Carroceria.lugares(carga, veiculo).size()) / Carroceria.lugares(carga, Config.PADRAO).size()
 	return roundi(cheio if vezes(id) == 0 else cheio * numero("economia", "frete_repetido"))
 
 
@@ -166,8 +195,22 @@ func pagar_resgate(preco: int) -> void:
 	pagar(preco)
 
 
-func preco_diesel(litros: float) -> int:
-	return ceili(litros * numero("economia", "preco_diesel"))
+## Preço de uma quantidade de diesel na bomba dada ("" = galão do resgate).
+func preco_diesel(litros: float, bomba := "") -> int:
+	return ceili(litros * preco_litro(bomba))
+
+
+func preco_litro(bomba := "") -> float:
+	return numero("economia", "preco_diesel") if bomba == "" else numero("bomba_" + bomba, "preco")
+
+
+## A bomba mais próxima de um lugar do mapa.
+func bomba_perto(onde: Vector2) -> String:
+	var ids := lista("bomba")
+	ids.sort_custom(func(a: String, b: String) -> bool:
+		return onde.distance_squared_to(Vector2(numero("bomba_" + a, "x"), numero("bomba_" + a, "z"))) \
+			< onde.distance_squared_to(Vector2(numero("bomba_" + b, "x"), numero("bomba_" + b, "z"))))
+	return ids[0]
 
 
 ## O jogo inteiro escreve dinheiro assim: R$ 1.250.
@@ -187,25 +230,63 @@ func tem(id: String) -> bool:
 
 
 func comprar(id: String) -> bool:
-	var preco := int(melhoria(id, "preco"))
+	var preco := preco_melhoria(id)
 	if tem(id) or dinheiro < preco:
 		return false
-	melhorias.append(id)
+	(frota[veiculo]["melhorias"] as Array).append(id)
 	dinheiro -= preco
-	_aplicar_melhorias()
+	_vestir()
 	mudou.emit()
 	return true
 
 
-func _aplicar_melhorias() -> void:
+## Peça de caminhão grande custa mais: a ficha diz quanto.
+func preco_melhoria(id: String) -> int:
+	return snappedi(roundi(float(melhoria(id, "preco")) * float(Config.ficha("preco_melhoria", veiculo))), 10)
+
+
+func _vestir() -> void:
 	var fatores := {}
 	for id in melhorias:
 		var efeitos: Dictionary = melhoria(id, "efeitos")
 		for chave: String in efeitos:
 			fatores[chave] = float(fatores.get(chave, 1.0)) * float(efeitos[chave])
-	Config.multiplicar(fatores)
+	Config.vestir(veiculo, fatores)
 	for id in lista("melhoria"):
 		melhorou.emit(id)
+
+
+# ------------------------------------------------------------------ frota
+
+func _novo_em_folha(litros: float) -> Dictionary:
+	return {"melhorias": [], "diesel": litros, "sujeira": 0.0}
+
+
+func possui(id: String) -> bool:
+	return frota.has(id)
+
+
+func preco_veiculo(id: String) -> int:
+	return int(Config.ficha("preco", id))
+
+
+## Com carga a bordo ninguém troca de caminhão. Compra à vista, como as melhorias.
+func comprar_veiculo(id: String) -> bool:
+	if possui(id) or atual != "" or dinheiro < preco_veiculo(id):
+		return false
+	dinheiro -= preco_veiculo(id)
+	frota[id] = _novo_em_folha(Config.de_outro(id, "combustivel", "tanque_litros") * numero("economia", "diesel_novo"))
+	return trocar(id)
+
+
+func trocar(id: String) -> bool:
+	if not possui(id) or atual != "" or id == veiculo:
+		return false
+	veiculo = id
+	_vestir()
+	frota_mudou.emit()
+	mudou.emit()
+	return true
 
 
 # ------------------------------------------------------------------ salvamento
@@ -218,7 +299,7 @@ func existe() -> bool:
 func salvar() -> bool:
 	if not ativa:
 		return false
-	var dados := {"versao": VERSAO, "dinheiro": dinheiro, "melhorias": melhorias, "feitas": feitas, "atual": atual,
+	var dados := {"versao": VERSAO, "dinheiro": dinheiro, "veiculo": veiculo, "frota": frota, "feitas": feitas, "atual": atual,
 		"rota": rota, "dano": dano, "diesel_no_inicio": diesel_no_inicio, "diesel_posto": diesel_posto, "resgates": resgates,
 		"mundo": mundo}
 	var novo := FileAccess.open(arquivo + ".novo", FileAccess.WRITE)
@@ -252,13 +333,14 @@ func carregar() -> bool:
 
 
 func _ler(d: Dictionary) -> bool:
-	if int(d.get("versao", 0)) != VERSAO or not d.has("dinheiro"):
+	var versao := int(d.get("versao", 0))
+	if versao < 1 or versao > VERSAO or not d.has("dinheiro"):
+		return false
+	if versao == 1:
+		_para_frota(d)
+	if not _ler_frota(d.get("frota", {}), d.get("veiculo", "")):
 		return false
 	dinheiro = int(d["dinheiro"])
-	melhorias.clear()
-	for id: String in d.get("melhorias", []):
-		if lista("melhoria").has(id):
-			melhorias.append(id)
 	feitas = d.get("feitas", {})
 	atual = d.get("atual", "")
 	if not lista("entrega").has(atual):
@@ -269,6 +351,29 @@ func _ler(d: Dictionary) -> bool:
 	diesel_posto = float(d.get("diesel_posto", 0.0))
 	resgates = int(d.get("resgates", 0))
 	mundo = d.get("mundo", {})
+	return true
+
+
+## Carreira da versão 1: o caminhão dela vira o primeiro da frota.
+static func _para_frota(d: Dictionary) -> void:
+	var antes: Dictionary = d.get("mundo", {})
+	d["veiculo"] = Config.PADRAO
+	d["frota"] = {Config.PADRAO: {"melhorias": d.get("melhorias", []), "diesel": antes.get("diesel", 0.0), "sujeira": antes.get("sujeira", 0.0)}}
+
+
+func _ler_frota(lida: Dictionary, em_uso: String) -> bool:
+	var conhecidos := Config.veiculos()
+	var nova_frota := {}
+	for id: String in lida:
+		if not conhecidos.has(id):
+			continue
+		var v: Dictionary = lida[id]
+		nova_frota[id] = {"melhorias": Array(v.get("melhorias", [])).filter(func(m: String) -> bool: return lista("melhoria").has(m)),
+			"diesel": float(v.get("diesel", 0.0)), "sujeira": float(v.get("sujeira", 0.0))}
+	if not nova_frota.has(em_uso):
+		return false
+	frota = nova_frota
+	veiculo = em_uso
 	return true
 
 

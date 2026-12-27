@@ -15,6 +15,9 @@ func _rodar() -> void:
 	Engine.max_physics_steps_per_frame = 60
 	var args := OS.get_cmdline_user_args()
 	var pasta := args[0]
+	# ATOLEIRO_VEICULO=mutuca|boiadeiro troca de caminhão.
+	if OS.get_environment("ATOLEIRO_VEICULO") != "":
+		Config.vestir(OS.get_environment("ATOLEIRO_VEICULO"))
 	var pista: Node3D = null
 	for i in range(1, args.size()):
 		var c := args[i].split(":")
@@ -160,14 +163,14 @@ func _abrir_pista() -> Node3D:
 	# Reflexo do céu em baixa: calcular em alta sem GPU leva minutos.
 	amb.sky.radiance_size = Sky.RADIANCE_SIZE_32
 	(pista.get_node("Caminhao") as Caminhao).jogador = false
-	# Para achar o que pesa: ATOLEIRO_SEM="Capim,Arvores,sombra,nevoa,ssr,ssao"
+	# Para achar o que pesa: ATOLEIRO_SEM="Capim,Arvores,Hud,sombra,nevoa,ssr,ssao"
 	for nome in OS.get_environment("ATOLEIRO_SEM").split(",", false):
 		match nome:
 			"sombra": (pista.get_node("Sol") as DirectionalLight3D).shadow_enabled = false
 			"nevoa": amb.volumetric_fog_enabled = false
 			"ssr": amb.ssr_enabled = false
 			"ssao": amb.ssao_enabled = false
-			_: (pista.get_node(nome) as Node3D).hide()
+			_: pista.get_node(nome).set("visible", false)
 	return pista
 
 

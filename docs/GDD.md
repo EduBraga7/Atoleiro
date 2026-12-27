@@ -15,7 +15,7 @@ cronômetro nem outro piloto: é o **peso do caminhão contra o barro**.
 4. **Brasil do interior** — serra, mata atlântica, terra vermelha, carroceria de madeira pintada.
 
 ## 2. Loop
-Pegar a entrega → escolher a rota → vencer a lama → entregar → receber → melhorar o caminhão →
+Pegar a entrega → escolher a rota → vencer a lama → entregar → receber → melhorar o caminhão ou comprar outro →
 encarar entregas piores.
 
 | Decisão | Curta e arriscada | Longa e segura |
@@ -24,8 +24,17 @@ encarar entregas piores.
 | Tração | 4x4 + bloqueio: tração, mas curva mal | 4x2: econômico, patina fácil |
 | Marcha | Reduzida: força, lenta | Normal: embalo, risco de cavar |
 
-## 3. Caminhão: Tropeiro 1400
-Bicudo 4x4 fictício, dois eixos, rodado duplo atrás, carroceria de madeira com filetes pintados
+## 3. Veículos
+| Veículo | Tração | Vazio | Leva | Tanque | Preço | Para quê |
+|---|---|---|---|---|---|---|
+| **Mutuca 300**, picape cabine simples | 4x4 | 1,8 t | 2 sacas, 1 pilha de telha ou 10 caixas | 60 L | R$ 2.600 | passa leve onde caminhão atola, bebe menos da metade |
+| **Tropeiro 1400**, o primeiro | 4x4 | 6,2 t | até 5 t | 120 L | — | faz de tudo |
+| **Boiadeiro 2600**, cara-chata | 6x6 | 11,2 t | até 7,3 t | 260 L | R$ 7.800 | carga grande; bebe quase o dobro e é largo para a ponte |
+
+Cada um tem a própria ficha em `config/veiculos/`: eixos, peso, motor, marchas, tanque, guincho e onde vai
+cada carga. O que a ficha não diz vale o de `config/fisica.cfg`. Melhorias, diesel e barro são de cada um.
+
+**Tropeiro 1400:** bicudo 4x4 fictício, dois eixos, rodado duplo atrás, carroceria de madeira com filetes pintados
 à mão. ~6,2 t vazio, até 5 t de carga.
 
 - **Suspensão** independente por roda (RigidBody3D + shapecast), mola progressiva, amortecedor,
@@ -88,6 +97,9 @@ calçado, capela no alto do morro e posto de saúde no fundo da mata. Placas ind
 **Clima:** firme, garoa e temporal. O chão encharca em cerca de um minuto: a terra fica lisa, os
 atoleiros mais fundos, e a chuva lava o caminhão. Valores em `[chuva]` de `config/fisica.cfg`.
 
+**Serviços à beira do asfalto:** o Posto Vereda (diesel a R$ 6,20) e a Oficina do Nivaldo, com os outros
+veículos parados no pátio. No vilarejo há uma bomba só, mais cara (R$ 7,10): é o preço de não ter enchido antes.
+
 ## 7. Entregas e economia
 | # | Entrega | Peso | Frete | Rotas (diesel da ida) | Lição |
 |---|---|---|---|---|---|
@@ -95,22 +107,28 @@ atoleiros mais fundos, e a chuva lava o caminhão. Valores em `[chuva]` de `conf
 | 2 | Telhas para a capela do morro | 3 t | R$ 1.500 | subida 19 L | reduzida e carga frágil, com garoa |
 | 3 | Gerador para o posto de saúde | 4,5 t | R$ 3.200 | ponte 28 L · vau 23 L · atalho 18 L | tudo junto, à noite, no temporal |
 
-Uma entrega abre a próxima; repetir paga 70%. Volume perdido desconta o valor dele. O consumo soma o
+| extra | Feira na praça | 0,4 t | R$ 1.100 | ponte 7 L · vau 5 L | só a Mutuca: leve e frágil |
+| extra | Toras para a serraria | 7,3 t | R$ 3.900 | ponte 22 L · por cima 32 L | só o Boiadeiro: peso e freio |
+
+Uma entrega abre a próxima; os extras abrem com o veículo e não travam a carreira. O frete é por volume: quem
+leva mais recebe mais. Repetir paga 70%. Volume perdido desconta o valor dele. O consumo soma o
 esforço do motor e a distância: a volta longa bebe mais, e patinar também custa.
 
 | Melhoria | Preço | Efeito |
 |---|---|---|
 | Pneu lameiro | R$ 1.200 | +25% de tração na lama, cava menos, segura menos no asfalto; o desenho do pneu muda |
 | Motor com turbina | R$ 1.700 | +30% de torque, com assobio próprio |
-| Guincho pesado | R$ 1.500 | 16,5 t e cabo de 60 m |
+| Guincho pesado | R$ 1.500 | +50% de força e +33% de cabo |
 
-As três entregas pagam quase tudo: quem erra pouco compra as três melhorias. Diesel e resgate valem
+Preços do Tropeiro; na Mutuca as peças custam 60%, no Boiadeiro 160%. As três entregas pagam as três
+melhorias dele, ou um Boiadeiro mais adiante com repetições e extras: a escolha é do jogador. Diesel e resgate valem
 fiado; oficina, não. Valores em `config/entregas.cfg`.
 
-**Onde:** buzinar parado na cooperativa abre o balcão (fretes e rotas no mapa, oficina, bomba). Quatro
+**Onde:** buzinar parado na cooperativa abre o quadro de fretes e rotas; na oficina, melhorias e
+veículos; na bomba, o diesel. Só se troca de veículo sem carga. Quatro
 balizas com lanterna marcam a descarga. Depois da nota, dá para voltar dirigindo ou dormir na boleia.
 
-**Salvamento:** um arquivo por jogador, com caminhão, carga, clima e sulcos do chão. Grava a cada 20 s, em
+**Salvamento:** um arquivo por jogador, com frota, carga, clima e sulcos do chão. Grava a cada 20 s, em
 cada evento e ao sair, sempre por arquivo temporário: queda de luz não estraga a carreira.
 
 ## 8. Câmera, som e interface
@@ -127,3 +145,4 @@ alta, média e baixa, que mexem em resolução 3D, reflexos, oclusão, neblina, 
 2. Guincho, sulcos e carga ✔
 3. Mapa e visual final ✔
 4. Entregas, dinheiro, upgrades, salvamento ✔ ← *primeira versão completa*
+5. Três veículos, oficina e bombas no mapa, serviços extras ✔
