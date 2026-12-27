@@ -78,7 +78,8 @@ func _rodar() -> void:
 		camera.set("_inclina", deg_to_rad(float(c[4])))
 		camera.set("_parado", -100.0)
 		await _foto("%s/%s.png" % [pasta, c[0]], 5 if c[1] != "=" else 3)
-	get_tree().quit()
+	# Desmonta o mapa antes: fechar com ele montado às vezes trava o motor na saída.
+	Controles.sair()
 
 
 func _levar(pista: Node3D, caminhao: Caminhao, c: PackedStringArray) -> void:

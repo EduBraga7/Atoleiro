@@ -1,7 +1,7 @@
 extends Node
 ## Fotografa as telas da carreira. Com "3d" desenha o mundo atrás (lento sem GPU).
 ##   godot --path . --fixed-fps 10 res://testes/telas.tscn -- pasta [3d] tela ...
-## telas: fretes, fretes_mutuca, oficina, veiculos, bomba, andamento, mapa, resgate, quadro_cheio, noite, recibo, recibo_ruim, estrada, convite, tombado, ajuda, pausa, menu, menu_novo
+## telas: fretes, fretes_mutuca, oficina, veiculos, patio, bomba, andamento, mapa, resgate, quadro_cheio, noite, recibo, recibo_ruim, estrada, convite, tombado, ajuda, pausa, menu, menu_novo
 
 var _mundo: Node3D
 var _j: Jornada
@@ -88,6 +88,11 @@ func _preparar(tela: String) -> void:
 			if tela == "veiculos":
 				await _passar(2)
 				t.ir_para(1)
+		"patio":
+			var cam := _mundo.get_node("Camera") as CameraJogo
+			cam.set_process(false)
+			cam.global_position = Vector3(-157.5, c.global_position.y + 1.7, 179.5)
+			cam.look_at(Vector3(-155.1, c.global_position.y + 1.3, 187.8))
 		"bomba":
 			_j._abrir(TelaBomba.new(_j, "vereda"))
 		"andamento":
