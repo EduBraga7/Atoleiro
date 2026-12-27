@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Peças de síntese usadas por gerar_sons.py e gerar_prologo.py."""
+"""Peças de síntese usadas por gerar_sons.py, gerar_prologo.py e montar_trailer.py."""
 import json
 import wave
 from pathlib import Path
 
 import numpy as np
-from scipy.signal import butter, lfilter, sosfilt
+from scipy.signal import butter, lfilter, resample_poly, sosfilt
 
 FS = 32000
 SAIDA = Path(__file__).resolve().parent.parent / "assets/sons"
+VOZ = Path(__file__).resolve().parent / "voz"
 SAIDA.mkdir(parents=True, exist_ok=True)
 rng = np.random.default_rng(3)
 
@@ -106,3 +107,54 @@ def roteiro():
             nome, valor = linha.split("=", 1)
             d[secao][nome] = json.loads(valor)
     return d
+
+
+# ---------------------------------------------------------------- instrumentos das trilhas (prólogo e trailer)
+
+NOTAS = {n: i for i, n in enumerate(("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "Bb", "B"))}
+
+
+def hz(nome):
+    return 440.0 * 2 ** ((NOTAS[nome[:-1]] - 9) / 12 + int(nome[-1]) - 4)
+
+
+def somar(pista, x, ini, vol=1.0, lado=0.5):
+    """Soma um som mono na pista estéreo, a `ini` segundos; lado 0 = esquerda, 1 = direita."""
+    j = int(ini * FS)
+    x = x[:max(0, len(pista) - j)] * vol
+    pista[j:j + len(x)] += np.outer(x, (np.cos(lado * np.pi / 2), np.sin(lado * np.pi / 2))) * 1.4142
+
+
+def pancada(pista, ini, vol, f=44.0):
+    """Baque grave de corte."""
+    tt = np.arange(int(3.2 * FS)) / FS
+    x = np.sin(2 * np.pi * (f * tt + 1.8 * (1 - np.exp(-tt * 15)))) * np.exp(-tt * 1.9) * np.minimum(1, tt / 0.004)
+    x += banda(ruido(3.2), 60, 700)[:len(tt)] * np.exp(-tt * 7) * 0.9
+    somar(pista, x, ini, vol)
+
+
+def fole(pista, notas, ini, dur, vol, sobe=0.4, brilho=1.0):
+    """Palheta de sanfona: harmônicos ímpares fortes e duas afinações que batem."""
+    tt = np.arange(int((dur + 0.5) * FS)) / FS
+    env = np.minimum(1, tt / sobe) * np.clip((dur + 0.5 - tt) / 0.5, 0, 1)
+    for i, n in enumerate(notas):
+        for d, lado in ((0.9985, 0.25), (1.0022, 0.75)):
+            w = 2 * np.pi * hz(n) * d * tt + rng.uniform(0, 6)
+            x = sum(np.sin(h * w) * a for h, a in ((1, 1), (2, 0.45 * brilho), (3, 0.4 * brilho), (4, 0.14 * brilho), (5, 0.16 * brilho), (7, 0.06 * brilho)))
+            somar(pista, x * env * (1 + 0.05 * np.sin(2 * np.pi * 5.2 * tt)), ini, vol / len(notas), lado)
+
+
+def dedilha(pista, nome, ini, vol, dur=2.6):
+    """Par de cordas da viola caipira: uníssono nas agudas, oitava nas graves."""
+    f = hz(nome)
+    somar(pista, corda(f, dur), ini, vol, 0.40)
+    dobra = 2.004 if f < 200 else 1.0025
+    somar(pista, corda(f * dobra, dur), ini + 0.011, vol * (0.55 if f < 200 else 0.8), 0.62)
+
+
+def ler_voz(nome):
+    """Fala gravada por gerar_voz.py, na taxa do projeto."""
+    with wave.open(str(VOZ / f"{nome}.wav")) as w:
+        fs = w.getframerate()
+        x = np.frombuffer(w.readframes(w.getnframes()), "<i2").reshape(-1, w.getnchannels()).mean(1) / 32768.0
+    return resample_poly(x, FS, fs)

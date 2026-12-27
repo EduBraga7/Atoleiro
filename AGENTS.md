@@ -74,6 +74,8 @@ Os mesmos testes de física valem para cada veículo: `... -- --veiculo=mutuca`
 Dá para rodar só alguns casos: `... -- lama_funda_4x4 paredao_4x4`. Mexeu em carga, colisão ou `[mecanica]`: `avaria_cintas
 avaria_irregular avaria_batida`.
 Para fotos: `testes/captura.tscn` (mundo; `ATOLEIRO_AVARIA=0.6` mostra o vapor do capô; `abertura:3.6:6` fotografa a abertura nesses segundos, `prologo:12:45` o prólogo) e `testes/telas.tscn` (telas da carreira); uso no topo do script.
+O trailer (`docs/trailer.mp4`) sai do jogo: `testes/trailer.gd` filma os planos em quadros soltos (`TRAILER_PROVA=1` faz só um
+de cada, para conferir) e `ferramentas/montar_trailer.py` junta com trilha, locutor e letreiros. Uso no topo de cada um.
 Sem erro nem aviso no console, **também com janela**: shader e som não rodam em modo headless. Mudou visual: tire screenshot e olhe.
 
 ## Commits

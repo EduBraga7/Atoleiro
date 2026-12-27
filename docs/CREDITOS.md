@@ -19,6 +19,7 @@ Tudo que está no jogo é próprio (gerado pelos scripts de `ferramentas/`) ou t
 | `assets/texturas/intro/godot.png` | logo da Godot Engine, (c) 2017 Andrea Calabró, tirado da tela de abertura do [repositório oficial](https://github.com/godotengine/godot) e só recortado | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `assets/sons/*.wav` | próprio, sintetizado por `ferramentas/gerar_sons.py` (sem gravação) | do projeto |
 | `assets/sons/prologo.ogg` | música e efeitos próprios, `ferramentas/gerar_prologo.py`; a fala é a de baixo | do projeto |
+| `docs/trailer.mp4` | quadros do jogo (`testes/trailer.gd`), música, letreiros e montagem próprios (`ferramentas/montar_trailer.py`); a fala é a de baixo | do projeto |
 | `ferramentas/voz/*.wav` (locutor do prólogo) | voz sintética **cadu** em português do Brasil, do [Piper](https://github.com/OHF-Voice/piper1-gpl), modelo distribuído em [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models), gerada por `ferramentas/gerar_voz.py`. Conjunto de vozes [OHF-Voice/voice-datasets](https://github.com/OHF-Voice/voice-datasets) | CC0 |
 | `assets/terreno/pista/*` | próprio, `ferramentas/gerar_pista.py` | do projeto |
 | `assets/terreno/serra/*` | próprio, `ferramentas/gerar_serra.py` e `gerar_serra_objetos.py`, com o Vale no meio | do projeto |
