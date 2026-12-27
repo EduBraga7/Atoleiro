@@ -181,6 +181,7 @@ func _foto(arquivo: String, quadros: int) -> void:
 	for k in quadros:
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(arquivo)
+	print("DESENHO chamadas %d, triangulos %.2f M, memoria de video %.0f MB" % [Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1.0e6, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 	print("foto %s (%d s)" % [arquivo, Time.get_ticks_msec() / 1000])
 
 
