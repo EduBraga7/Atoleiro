@@ -24,6 +24,9 @@ func _rodar() -> void:
 		if c[0] == "abertura":
 			await _abertura(pasta, c.slice(1))
 			continue
+		if c[0] == "prologo":
+			await _prologo(pasta, c.slice(1))
+			continue
 		if c[0] == "medir":
 			await _medir()
 			continue
@@ -192,6 +195,36 @@ func _abertura(pasta: String, instantes: PackedStringArray) -> void:
 			await RenderingServer.frame_post_draw
 		await _foto("%s/abertura_%s.png" % [pasta, t], 1)
 	cena.queue_free()
+
+
+## Fotografa o prólogo nos segundos pedidos, em ordem crescente: prologo:4:12:45
+func _prologo(pasta: String, instantes: PackedStringArray) -> void:
+	var pista := _abrir_pista()
+	(pista.get_node("Hud") as CanvasLayer).hide()
+	pista.call("_vigiar", false)
+	var cena := Prologo.new()
+	cena.parado = true
+	pista.add_child(cena)
+	cena.ligar(pista.get_node("Terreno"), pista.get_node("Caminhao"), pista.get_node("Clima"), pista.get_node("Camera"),
+		Callable(pista, "mudar_hora"), Callable(pista, "_focar"))
+	# A cena é da carreira nova: nenhuma obra pronta.
+	(pista.get_node("Construcoes") as Construcoes).mostrar_obras([])
+	for texto in instantes:
+		var t := float(texto)
+		# Só o que muda a foto: um embalo antes do plano do caminhão, nada antes de um plano parado.
+		var antes := cena.corte(cena.plano_em(t)) - 4.0
+		cena.instante = maxf(cena.instante, maxf(antes, Prologo.PARTIDA) if t > Prologo.PARTIDA + 4.0 else t - 0.5)
+		get_viewport().disable_3d = true
+		while cena.instante < t - 0.15:
+			cena.avancar(0.1)
+			await get_tree().process_frame
+		get_viewport().disable_3d = false
+		while cena.instante < t - 0.01:
+			cena.avancar(0.1)
+			await RenderingServer.frame_post_draw
+		await _foto("%s/prologo_%s.png" % [pasta, texto], 1)
+	pista.queue_free()
+	await get_tree().process_frame
 
 
 func _foto(arquivo: String, quadros: int) -> void:

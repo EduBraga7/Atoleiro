@@ -10,7 +10,7 @@ Leia antes de mexer. Design em `docs/GDD.md`; origem de assets em `docs/CREDITOS
 ## Pastas
 | Pasta | Conteúdo |
 |---|---|
-| `config/` | valores ajustáveis (`fisica.cfg`, `cargas.cfg`, `entregas.cfg`) e a ficha de cada veículo (`veiculos/`) |
+| `config/` | valores ajustáveis (`fisica.cfg`, `cargas.cfg`, `entregas.cfg`, `prologo.cfg`) e a ficha de cada veículo (`veiculos/`) |
 | `scripts/` | código por área: `nucleo`, `caminhao`, `mundo`, `interface`, `audio` |
 | `cenas/` | cenas `.tscn` |
 | `shaders/` | `.gdshader` e `.gdshaderinc` |
@@ -56,6 +56,8 @@ godot --headless --path . --import
 godot --headless --fixed-fps 120 --path . res://testes/teste_fisica.tscn
 ```
 O jogo começa em `cenas/abertura.tscn`; mudou os tempos dela, mude também em `gerar_sons.py`.
+O prólogo (`scripts/mundo/prologo.gd`) roda no mapa de verdade, com tempos e falas em `config/prologo.cfg`: mudou, rode
+`gerar_prologo.py` (e `gerar_voz.py` se mudou fala). Os cortes caem no compasso da música.
 O mapa do jogo é `cenas/serra.tscn`, feito por `gerar_serra.py` (que põe o Vale de `gerar_vale.py` no meio); depois
 dele rode `gerar_mapa.py` (mapa de papel) e importe. As estradas têm teste próprio, que dirige sozinho:
 `res://testes/teste_rotas.tscn` (`... -- via:norte brejo:brejao`). Mexeu no mapa, na lama, chuva ou piso: rode.
@@ -64,7 +66,7 @@ melhorias, resgate, salvamento). Mexeu em `entregas.cfg`, consumo ou `carreira.g
 Os mesmos testes de física valem para cada veículo: `... -- --veiculo=mutuca`
 (`boiadeiro`, `carrapato`, `jatoba`, `cascudo`, `carcara`). Mexeu em `config/veiculos/` ou na física: rode os sete.
 Dá para rodar só alguns casos: `... -- lama_funda_4x4 paredao_4x4`.
-Para fotos: `testes/captura.tscn` (mundo; `abertura:3.6:6` fotografa a abertura nesses segundos) e `testes/telas.tscn` (telas da carreira); uso no topo do script.
+Para fotos: `testes/captura.tscn` (mundo; `abertura:3.6:6` fotografa a abertura nesses segundos, `prologo:12:45` o prólogo) e `testes/telas.tscn` (telas da carreira); uso no topo do script.
 Sem erro nem aviso no console, **também com janela**: shader e som não rodam em modo headless. Mudou visual: tire screenshot e olhe.
 
 ## Commits

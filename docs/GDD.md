@@ -99,6 +99,14 @@ Dez segundos antes do menu, que carrega por trás: o Tropeiro cruza o barro de m
 "Eduardo Braga" e a água enche as letras; depois a Godot e o menu. Qualquer tecla pula. O roteiro (tempos e câmera)
 está em `scripts/interface/abertura.gd`; o som foi composto em cima dele.
 
+### Prólogo
+Pouco mais de um minuto, no mapa de verdade, quando se começa uma carreira. O locutor da **Rádio Serra** conta como a
+semana de chuva fechou tudo: a torre na tempestade, a Ponte Alta caída, a barreira na volta do lago, o Carcará no
+Brejão, São Bento sem remédio. O Tropeiro ouve isso no rádio da cabine, passa o vau, quase fica no atoleiro e chega à
+cooperativa com o céu abrindo. O nome do jogo cobre a troca e a tela abre já no volante. Tudo o que aparece é lugar ou
+problema que o jogador vai encontrar. O caminhão anda pela física do jogo. Espaço pula; o menu tem **Rever o prólogo**.
+Tempos e falas: `config/prologo.cfg`.
+
 ## 6. Mundo
 Um mapa de **2 × 2 km**, a **Serra do Jacu**, com mais de 15 km de estrada em volta do Vale do Barreiro.
 

@@ -14,6 +14,7 @@ esconderijos e veículos abandonados para recuperar.
 1. Baixe o **Godot 4.8 (estável, versão padrão, sem .NET)** em godotengine.org.
 2. No gerenciador de projetos: *Importar* → escolha `project.godot` desta pasta.
 3. Espere a primeira importação e aperte **F5** no editor. Qualquer tecla pula a abertura.
+   **Nova carreira** começa pelo prólogo (Espaço pula); para ver de novo, **Rever o prólogo** no menu.
 
 ## Controles principais
 F1 no jogo mostra todos.

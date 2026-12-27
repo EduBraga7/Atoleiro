@@ -65,6 +65,14 @@ func _ready() -> void:
 		camera.set_process_unhandled_input(false)
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if Prologo.pedido != Prologo.NAO:
+		_contar_prologo()
+	else:
+		_comecar()
+
+
+## Entrega o mapa ao jogador.
+func _comecar() -> void:
 	if Carreira.ativa:
 		_jornada = Jornada.new()
 		add_child(_jornada)
@@ -72,8 +80,52 @@ func _ready() -> void:
 		pausa.ligar(_jornada)
 	else:
 		# No passeio livre as obras já estão prontas: o mapa todo aberto.
-		var obras: Dictionary = dados.get("obras", {})
+		var obras: Dictionary = terreno.dados.get("obras", {})
 		($Construcoes as Construcoes).mostrar_obras(obras.values())
+
+
+## A história antes da carreira. O chão marcado, o barro e o farol são da cena: o jogo começa limpo.
+func _contar_prologo() -> void:
+	var rever := Prologo.pedido == Prologo.REVER
+	Prologo.pedido = Prologo.NAO
+	hud.hide()
+	_vigiar(false)
+	var prologo := Prologo.new()
+	add_child(prologo)
+	prologo.ligar(terreno, caminhao, clima, camera, mudar_hora, _focar)
+	prologo.rodar()
+	await prologo.acabou
+	if rever:
+		await prologo.encerrar()
+		Config.vestir(Prologo.veiculo_antes)
+		get_tree().change_scene_to_file("res://cenas/menu.tscn")
+		return
+	terreno.sulcos.alisar()
+	var tr := caminhao.transmissao
+	tr.quatro_por_quatro = false
+	tr.bloqueio = false
+	tr.reduzida = false
+	tr.encher_tanque()
+	caminhao.molhado = 0.0
+	clima.fixar(0)
+	mudar_hora(0)
+	camera.cabine = false
+	caminhao.assumir()
+	_vigiar(true)
+	_focar(caminhao)
+	_comecar()
+	camera.make_current()
+	camera.encaixar()
+	hud.show()
+	prologo.descobrir()
+
+
+## Teclas, nome dos lugares e câmera do jogo: param enquanto a cena manda.
+func _vigiar(sim: bool) -> void:
+	set_process_unhandled_input(sim)
+	camera.set_process_unhandled_input(sim)
+	camera.set_process(sim)
+	hud.set_process(sim)
 
 
 ## Câmera, HUD, clima e detalhe do chão passam a seguir este veículo.
@@ -84,10 +136,15 @@ func assumir(c: Caminhao) -> void:
 	camera.alvo = c
 	camera.encaixar()
 	clima.seguir(c)
+	_focar(c)
+
+
+## Nó em volta do qual o chão e as plantas ganham detalhe.
+func _focar(no: Node3D) -> void:
 	if DisplayServer.get_name() != "headless":
-		($Capim as Capim).foco = c
-		(terreno.get_node("Malha") as MalhaTerreno).foco = c
-		($Rasteiras as Rasteiras).foco = c
+		($Capim as Capim).foco = no
+		(terreno.get_node("Malha") as MalhaTerreno).foco = no
+		($Rasteiras as Rasteiras).foco = no
 
 
 ## Represa: outra altura de água, parada e mais limpa que a do rio.

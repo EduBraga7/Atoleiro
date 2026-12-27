@@ -9,6 +9,7 @@ uniform float lado_amostras = 2048.0;
 uniform float janela = 18.0;
 
 varying float idade;
+varying float some;
 
 float s1(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -29,6 +30,8 @@ void vertex() {
 	float tam = mix(0.014, 0.046, idade) * mix(0.6, 1.3, s1(semente + 3.0));
 	vec3 cima = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	VERTEX = c + vec3(1.0, 0.0, 0.0) * VERTEX.x * tam * 2.0 + cima * (VERTEX.y + 0.5) * tam * 1.3;
+	// De muito perto (ou com a lente fechada) a coroa vira desenho: some antes.
+	some = mix(0.25, 1.0, smoothstep(0.8, 3.2, -c.z * 1.43 / abs(PROJECTION_MATRIX[1][1])));
 	NORMAL = normalize(-c + cima * 0.5);
 }
 
@@ -39,5 +42,5 @@ void fragment() {
 	float ponta = smoothstep(0.15, 0.0, abs(fract(UV.x * 3.0) - 0.5) - 0.12) * step(q.y, q.x * 0.9 + 0.25);
 	ALBEDO = vec3(0.80, 0.80, 0.78);
 	BACKLIGHT = vec3(0.6);
-	ALPHA = max(arco, ponta * 0.5) * (1.0 - idade) * 0.38;
+	ALPHA = max(arco, ponta * 0.5) * (1.0 - idade) * 0.38 * some;
 }

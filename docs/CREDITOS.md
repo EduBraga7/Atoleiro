@@ -16,7 +16,9 @@ Tudo que está no jogo é próprio (gerado pelos scripts de `ferramentas/`) ou t
 | `assets/texturas/pisos/*` | [Poly Haven](https://polyhaven.com), cor ajustada por `ferramentas/baixar_texturas.py`: Red Dirt Mud 01 (terra), Brown Mud 03 (lama), Rock Face 03 (pedra), Asphalt Pit Lane (asfalto), Forrest Ground 01 (grama), Japanese Camphor Bark (casca), Hessian 230 (juta), Clay Plaster (telha), Forest Leaves 03 (folhiço), Mossy Cobblestone (calçamento), Worn Corrugated Iron (zinco), Weathered Planks (tábua), Large Red Bricks (tijolo), Painted Plaster Wall (reboco), Palm Tree Bark (palmeira) e os troncos das árvores acima | CC0 |
 | `assets/texturas/intro/nome.png` | próprio, `ferramentas/gerar_intro.py` | do projeto |
 | `assets/texturas/intro/godot.png` | logo da Godot Engine, (c) 2017 Andrea Calabró, tirado da tela de abertura do [repositório oficial](https://github.com/godotengine/godot) e só recortado | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| `assets/sons/*` | próprio, sintetizado por `ferramentas/gerar_sons.py` (sem gravação) | do projeto |
+| `assets/sons/*.wav` | próprio, sintetizado por `ferramentas/gerar_sons.py` (sem gravação) | do projeto |
+| `assets/sons/prologo.ogg` | música e efeitos próprios, `ferramentas/gerar_prologo.py`; a fala é a de baixo | do projeto |
+| `ferramentas/voz/*.wav` (locutor do prólogo) | voz sintética **cadu** em português do Brasil, do [Piper](https://github.com/OHF-Voice/piper1-gpl), modelo distribuído em [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models), gerada por `ferramentas/gerar_voz.py`. Conjunto de vozes [OHF-Voice/voice-datasets](https://github.com/OHF-Voice/voice-datasets) | CC0 |
 | `assets/terreno/pista/*` | próprio, `ferramentas/gerar_pista.py` | do projeto |
 | `assets/terreno/serra/*` | próprio, `ferramentas/gerar_serra.py` e `gerar_serra_objetos.py`, com o Vale no meio | do projeto |
 | `assets/terreno/vale/*` | próprio, `ferramentas/gerar_vale.py` | do projeto |

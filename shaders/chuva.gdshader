@@ -29,9 +29,13 @@ void vertex() {
 	vec3 c = (VIEW_MATRIX * vec4(p, 1.0)).xyz;
 	vec3 d = normalize((VIEW_MATRIX * vec4(v, 0.0)).xyz);
 	vec3 lado = normalize(cross(d, normalize(c)) + 1e-5);
-	float pixel = 2.0 * -c.z / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	// O Vulkan vira o eixo Y: o sinal da projeção não interessa, só o tamanho.
+	float lente = abs(PROJECTION_MATRIX[1][1]);
+	float pixel = 2.0 * -c.z / (lente * VIEWPORT_SIZE.y);
 	float larg = max(0.0032, pixel * 0.7);
-	some = 0.0032 / larg * fora * smoothstep(0.35, 1.4, -c.z) * smoothstep(caixa.x * 0.5, caixa.x * 0.3, length(p.xz - olho.xz));
+	// Lente fechada aproxima a gota: o que some perto do olho some mais longe também.
+	float perto = -c.z * 1.43 / lente;
+	some = 0.0032 / larg * fora * smoothstep(0.4, 1.5, perto) * smoothstep(caixa.x * 0.5, caixa.x * 0.3, length(p.xz - olho.xz));
 	VERTEX = c + (lado * VERTEX.x * larg * 2.0 - d * VERTEX.y * 0.42) * fora;
 	NORMAL = normalize(-c);
 	lugar = UV;

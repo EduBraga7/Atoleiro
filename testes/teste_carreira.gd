@@ -700,9 +700,11 @@ func _t_resgate() -> void:
 	_conferir(_c.global_position.distance_to(atolado) > 15.0 and piso < 0.25 and _c.global_basis.y.y > 0.9,
 		"reboque põe em chão firme, a %.0f m (lama %.2f)" % [_c.global_position.distance_to(atolado), piso])
 	_conferir(Carreira.dinheiro == antes - 260 and Carreira.resgates == 260 and _c.carroceria.presos() == 6, "cobra e traz a carga")
-	_c.global_rotation.z = 1.7
+	# De rodas para cima e um pouco no alto: deitado de lado, conforme o lugar, ele rolava de volta sozinho.
+	_c.global_rotation.z = PI
+	_c.global_position.y += 3.2
 	_c.reposicionar(_c.global_transform)
-	await _esperar(1.0)
+	await _esperar(2.0)
 	_conferir(_c.global_basis.y.y < 0.5, "tombado")
 	_j.resgatar("desvirar")
 	await _esperar(1.5)

@@ -29,15 +29,7 @@ func _criar_todas() -> void:
 	_barro.clear()
 	_poeira.clear()
 	_agua.clear()
-	var gota := SphereMesh.new()
-	gota.radius = 0.5
-	gota.height = 1.0
-	gota.radial_segments = 6
-	gota.rings = 3
-	var barro := StandardMaterial3D.new()
-	barro.albedo_color = Color("3a1a0e")
-	barro.roughness = 0.35
-	gota.material = barro
+	var torrao := _malha_torrao()
 	var nuvem := QuadMesh.new()
 	nuvem.size = Vector2.ONE
 	nuvem.material = _material_nuvem(Color(0.62, 0.36, 0.23), 0.5)
@@ -45,9 +37,36 @@ func _criar_todas() -> void:
 	nevoa.size = Vector2.ONE
 	nevoa.material = _material_nuvem(Color(0.80, 0.78, 0.72), 0.6)
 	for i in _caminhao.rodas.size():
-		_barro.append(_criar(gota, 90, 1.1, Vector2(0.018, 0.075), 9.0, 0.0))
+		_barro.append(_criar(torrao, 150, 1.1, Vector2(0.010, 0.066), 9.0, 0.0))
+		(_barro[i].process_material as ParticleProcessMaterial).particle_flag_align_y = true
 		_poeira.append(_criar(nuvem, 26, 2.2, Vector2(0.7, 1.5), 0.25, 1.4))
 		_agua.append(_criar(nevoa, 48, 0.8, Vector2(0.16, 0.5), 7.0, 1.2))
+
+
+## Pelota de barro molhado: esticada no rumo do voo e toda irregular, para não parecer bolinha de perto.
+func _malha_torrao() -> ArrayMesh:
+	var bola := SphereMesh.new()
+	bola.radius = 0.5
+	bola.height = 1.0
+	bola.radial_segments = 8
+	bola.rings = 5
+	var dados := bola.get_mesh_arrays()
+	var pontos: PackedVector3Array = dados[Mesh.ARRAY_VERTEX]
+	for i in pontos.size():
+		var p := pontos[i]
+		var calombo := 1.0 + 0.26 * sin(p.x * 9.0 + p.y * 5.0) + 0.22 * sin(p.z * 11.0 - p.y * 7.0 + 1.3)
+		pontos[i] = Vector3(p.x * 0.72 * calombo, p.y * 1.5 + 0.12 * sin(p.x * 8.0), p.z * 0.55 * calombo)
+	dados[Mesh.ARRAY_VERTEX] = pontos
+	var solta := ArrayMesh.new()
+	solta.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dados)
+	var costura := SurfaceTool.new()
+	costura.create_from(solta, 0)
+	costura.generate_normals()
+	var barro := StandardMaterial3D.new()
+	barro.albedo_color = Color("3a1a0e")
+	barro.roughness = 0.45
+	costura.set_material(barro)
+	return costura.commit()
 
 
 func _material_nuvem(cor: Color, macio: float) -> StandardMaterial3D:

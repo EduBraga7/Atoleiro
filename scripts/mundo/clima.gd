@@ -181,8 +181,15 @@ func _trovejar(dt: float) -> void:
 	_relampago -= dt
 	if _relampago > 0.0:
 		return
+	relampejar(randf_range(0.5, 1.0))
+
+
+## Raio na hora marcada: `forca` de 0 (longe) a 1 (em cima).
+func relampejar(forca: float) -> void:
 	_relampago = randf_range(9.0, 26.0)
-	_clarao = randf_range(0.5, 1.0)
+	if not _com_visual:
+		return
+	_clarao = forca
 	# Quanto mais fraco o clarão, mais longe caiu e mais o trovão demora.
 	var som: AudioStreamPlayer = _sons["trovao_%d" % (0 if _clarao > 0.85 else randi_range(1, 2))]
 	som.volume_db = lerpf(-14.0, -3.0, _clarao) - (6.0 if _camera.cabine else 0.0)

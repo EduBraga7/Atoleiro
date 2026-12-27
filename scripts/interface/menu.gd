@@ -23,7 +23,7 @@ func _montar() -> void:
 	if Carreira.existe():
 		itens.append(["Continuar", _continuar])
 	itens += [["Nova carreira", _nova], [MenuPausa.texto_veiculo(), _veiculo], ["Passeio livre", _livre.bind("res://cenas/serra.tscn")],
-		["Pista de teste", _livre.bind("res://cenas/pista.tscn")], [Qualidade.texto(), _qualidade], ["Tela cheia", _tela],
+		["Pista de teste", _livre.bind("res://cenas/pista.tscn")], ["Rever o prólogo", _rever], [Qualidade.texto(), _qualidade], ["Tela cheia", _tela],
 		["Sair", Controles.sair]]
 	_listar(itens)
 
@@ -61,7 +61,15 @@ func _desistir_nova() -> void:
 func _comecar() -> void:
 	Carreira.apagar()
 	Carreira.nova()
+	Prologo.pedido = Prologo.NOVA_CARREIRA
 	_abrir("res://cenas/serra.tscn")
+
+
+func _rever() -> void:
+	Prologo.pedido = Prologo.REVER
+	Prologo.veiculo_antes = Config.veiculo
+	Config.vestir(Config.PADRAO)
+	_livre("res://cenas/serra.tscn")
 
 
 func _livre(cena: String) -> void:

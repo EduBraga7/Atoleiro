@@ -15,8 +15,8 @@ void vertex() {
 	vec3 p = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 d = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 lado = normalize(cross(d, normalize(p)) + 1e-5);
-	float pixel = 2.0 * -p.z / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
-	float r = max(UV.y, pixel * 1.4);
+	float pixel = 2.0 * -p.z / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+	float r = max(UV.y, pixel * 0.8);
 	fino = smoothstep(1.0, 3.0, r / UV.y);
 	cobre = clamp(UV.y / r * 2.2, 0.0, 1.0) * smoothstep(170.0, 90.0, -p.z);
 	VERTEX = p + lado * UV.x * r;
