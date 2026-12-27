@@ -250,6 +250,8 @@ func _criar_luzes() -> void:
 	_luz_painel.light_color = Color(1.0, 0.7, 0.4)
 	_luz_painel.light_energy = 0.12
 	_luz_painel.omni_range = 0.9
+	# Sem brilho: ela aparecia espelhada no para-brisa, como uma bolinha acesa na estrada.
+	_luz_painel.light_specular = 0.0
 	_luz_painel.visible = false
 	_raiz.add_child(_luz_painel)
 	_luz_atras = OmniLight3D.new()

@@ -81,6 +81,8 @@ var _kmh := 0.0
 var _rodando := false
 var _fechou := false
 var _raio := 0
+## Quadros até o céu voltar a repartir a conta.
+var _virada := 0
 var _farolete := OmniLight3D.new()
 var _brilho := StandardMaterial3D.new()
 var _camera := Camera3D.new()
@@ -253,6 +255,9 @@ func avancar(dt: float) -> void:
 	instante += dt
 	var t := instante
 	var nome := plano_em(t)
+	_virada -= 1
+	if _virada == 0:
+		_clima.ambiente.environment.sky.process_mode = Sky.PROCESS_MODE_AUTOMATIC
 	if nome != _plano:
 		_abrir_plano(nome)
 	_enquadrar(clampf(inverse_lerp(_comeco, _termina, t), 0.0, 1.0))
@@ -296,8 +301,10 @@ func _abrir_plano(nome: String) -> void:
 	_camera_jogo.set_process(p[0] == CABINE)
 	(_camera_jogo if p[0] == CABINE else _camera).make_current()
 	_focar.call(_camera if p[0] == MUNDO else _caminhao)
-	# O corte troca a hora: a luz do céu tem de virar no mesmo quadro. Onde o tempo abre aos poucos, reparte de novo.
-	_clima.ambiente.environment.sky.process_mode = Sky.PROCESS_MODE_AUTOMATIC if nome == "chegada" else Sky.PROCESS_MODE_QUALITY
+	# O corte troca a hora: a luz do céu tem de virar no mesmo quadro. Só nele: as nuvens andam, e o céu
+	# inteiro recalculado a cada quadro custaria caro.
+	_clima.ambiente.environment.sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	_virada = 2
 	_mudar_hora.call(p[7])
 	_caminhao.farol = true
 	# No plano da roda ela tem de patinar: só a tração traseira empurra.
