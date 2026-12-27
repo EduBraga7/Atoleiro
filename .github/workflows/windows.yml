@@ -60,4 +60,8 @@ jobs:
         # Nome sem versão: o botão do site aponta para releases/latest/download/ATOLEIRO-Windows.zip.
         run: |
           mv export/ATOLEIRO-*-Windows.zip export/ATOLEIRO-Windows.zip
-          gh release create "$GITHUB_REF_NAME" export/ATOLEIRO-Windows.zip --title "ATOLEIRO $GITHUB_REF_NAME" --notes-file ferramentas/pacote/notas.md
+          # A versão pode já existir, vazia: criá-la pela página do GitHub é um jeito de criar a etiqueta.
+          titulo="ATOLEIRO ${GITHUB_REF_NAME#v}"
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$titulo" --notes ""
+          gh release upload "$GITHUB_REF_NAME" export/ATOLEIRO-Windows.zip --clobber
+          gh release edit "$GITHUB_REF_NAME" --title "$titulo" --notes-file ferramentas/pacote/notas.md
