@@ -91,6 +91,11 @@ se cedem, cada volume vira corpo solto, bate nas tábuas e cai. Parado, dá para
 **Avaria:** tranco forte acima do limite estraga a carga aos poucos, conforme a fragilidade. Telha
 quebra fácil; tora não quebra. O desconto sai no recibo.
 
+**Batida:** a mecânica só sofre com contato de verdade da lataria ou do chassi (muro, pedra, árvore, outro veículo, chão ao
+tombar), nunca com buraco, sulco, guincho ou carga reapertada. O dano segue a força do choque e o lugar: frente e perto do
+motor doem mais, traseira e lado menos. Mais de 35% de avaria e o capô solta vapor; perto do fim, fumaça escura. Valores em
+`[mecanica]` de `config/fisica.cfg`.
+
 **Resgate:** o Tião do reboque desvira, puxa até o último trecho firme, leva à cooperativa ou traz
 diesel. Vale fiado: sempre existe saída, só custa.
 

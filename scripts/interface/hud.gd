@@ -171,7 +171,7 @@ func _desenhar_avaria(tela: Vector2) -> void:
 	if caminhao.avaria < 0.01:
 		return
 	var cor := AMBAR if caminhao.avaria < 0.5 else VERMELHO
-	_escrever("MECÂNICA  −%d%%" % roundi(caminhao.avaria * 100.0), Vector2(tela.x - 344.0, tela.y - 364.0 if caminhao.carroceria.tipo != "" else tela.y - 262.0), 21, cor, F_FORTE, HORIZONTAL_ALIGNMENT_RIGHT, 250)
+	_escrever("MECÂNICA  −%d%%" % roundi(caminhao.avaria * 100.0), Vector2(tela.x - 344.0, tela.y - 364.0 if caminhao.carroceria.tipo != "" else tela.y - 292.0), 21, cor, F_FORTE, HORIZONTAL_ALIGNMENT_RIGHT, 250)
 
 
 ## Carga: quantos volumes a bordo e o aperto das cintas.

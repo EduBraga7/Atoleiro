@@ -62,6 +62,8 @@ var _p := {}
 var _vel_antes := Vector3.ZERO
 var _aparente := Vector3(0.0, G, 0.0)
 var _tem_antes := false
+## Segundos em que o balanço ainda é do peso novo assentando nas molas, não da estrada.
+var _acomoda := 0.0
 ## Brita solta na caçamba: não tem cinta para apertar nem para ceder, só derrama se tombar.
 var _granel := false
 var _cintas: MeshInstance3D
@@ -385,6 +387,7 @@ func soltar_cintas() -> void:
 func _soltar(v: Volume, onde: Transform3D) -> void:
 	_desfazer(v)
 	v.corpo = VolumeCarga.new()
+	v.corpo.dono = _caminhao
 	var malha: Mesh = Objetos.malha(_catalogo.get_value(tipo, "modelo")) if DisplayServer.get_name() != "headless" else null
 	v.corpo.preparar(_massa, _forma, _giro_forma, _atrito, malha)
 	_caminhao.get_parent().add_child(v.corpo)
@@ -398,12 +401,16 @@ func zerar_tranco() -> void:
 	_tem_antes = false
 	_aparente = Vector3(0.0, G, 0.0)
 	trepidacao = 0.0
+	exigencia = 0.0
 
 
 ## Mede o que a carga "sente" e desgasta a cinta. Chamado pelo caminhão a cada passo.
 func acompanhar(estado: PhysicsDirectBodyState3D, dt: float) -> void:
 	if tipo == "" or presos() == 0:
 		trepidacao = 0.0
+		return
+	if _acomoda > 0.0:
+		_acomoda -= dt
 		return
 	var t := estado.transform
 	var meio := t * Vector3(0.0, _assoalho + 0.57, _meio_z)
@@ -461,6 +468,10 @@ func _afastar(m: float, d: Vector3) -> Vector3:
 
 func _ao_mudar() -> void:
 	_desenhar_cintas()
+	# Massa, centro e inércia mudaram de um passo para o outro: comparar a velocidade de antes com a de
+	# depois acusaria um tranco que a carga não levou.
+	zerar_tranco()
+	_acomoda = _p["acomoda_s"]
 	mudou.emit()
 
 

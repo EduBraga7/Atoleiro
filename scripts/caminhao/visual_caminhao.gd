@@ -38,6 +38,9 @@ const MATERIAIS := {
 	"Mostrador": [Color("e6dcc0"), 0.5, 0.0, 0.6, 0.0, 0.1],
 }
 
+const VAPOR := Color(0.86, 0.86, 0.84)
+const FUMACA := Color(0.10, 0.09, 0.085)
+
 var _caminhao: Caminhao
 ## Tudo que muda com o veículo mora aqui dentro.
 var _raiz: Node3D
@@ -53,6 +56,10 @@ var _volante_base := Basis.IDENTITY
 var _farois: Array[SpotLight3D] = []
 var _luz_painel: OmniLight3D
 var _luz_atras: OmniLight3D
+## Vapor do capô com a mecânica avariada, e em que avaria ele começa e escurece.
+var _vapor: GPUParticles3D
+var _vapor_de := 1.0
+var _fumaca_de := 1.0
 
 
 func _ready() -> void:
@@ -97,6 +104,7 @@ func _montar() -> void:
 		_eixos.append(_eixo_do(modelo, _caminhao.rodas[i * 2].dianteira, i == 0 or _caminhao.rodas[i * 2 - 1].dianteira != _caminhao.rodas[i * 2].dianteira))
 	_calcar()
 	_criar_luzes()
+	_criar_vapor()
 	var relogios := Mostradores.new()
 	relogios.caminhao = _caminhao
 	_raiz.add_child(relogios)
@@ -262,6 +270,71 @@ func _criar_luzes() -> void:
 	_raiz.add_child(_luz_atras)
 
 
+## Sai das frestas do capô (ponto `capo` da ficha). Fica solto no mundo: andando, vira rastro.
+func _criar_vapor() -> void:
+	_vapor_de = _caminhao.ficha.numero("mecanica", "vapor_de")
+	_fumaca_de = _caminhao.ficha.numero("mecanica", "fumaca_de")
+	var vao: Array = _caminhao.ficha.medida("capo_vao")
+	var m := ParticleProcessMaterial.new()
+	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	m.emission_box_extents = Vector3(float(vao[0]) * 0.5, 0.03, float(vao[1]) * 0.5)
+	m.direction = Vector3.UP
+	m.spread = 18.0
+	m.initial_velocity_min = 0.5
+	m.initial_velocity_max = 1.3
+	m.gravity = Vector3(0.25, 0.55, 0.1)
+	m.damping_min = 0.2
+	m.damping_max = 0.5
+	m.angle_min = -180.0
+	m.angle_max = 180.0
+	m.angular_velocity_min = -14.0
+	m.angular_velocity_max = 14.0
+	m.scale_min = 0.45
+	m.scale_max = 0.9
+	var cresce := Curve.new()
+	cresce.max_value = 3.4
+	cresce.add_point(Vector2(0.0, 0.5))
+	cresce.add_point(Vector2(1.0, 3.4))
+	var curva := CurveTexture.new()
+	curva.curve = cresce
+	m.scale_curve = curva
+	var some := Gradient.new()
+	some.set_color(0, Color(1, 1, 1, 0.0))
+	some.set_color(1, Color(1, 1, 1, 0.0))
+	some.add_point(0.08, Color(1, 1, 1, 0.95))
+	some.add_point(0.45, Color(1, 1, 1, 0.55))
+	var cor := GradientTexture1D.new()
+	cor.gradient = some
+	m.color_ramp = cor
+	var nuvem := QuadMesh.new()
+	nuvem.size = Vector2.ONE
+	nuvem.material = EfeitosRodas.material_nuvem(VAPOR, 0.35)
+	_vapor = GPUParticles3D.new()
+	_vapor.process_material = m
+	_vapor.draw_pass_1 = nuvem
+	_vapor.amount = 110
+	_vapor.lifetime = 2.8
+	_vapor.local_coords = false
+	_vapor.emitting = false
+	_vapor.visibility_aabb = AABB(Vector3(-10, -3, -10), Vector3(20, 14, 20))
+	_vapor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_vapor.position = _caminhao.ficha.ponto("capo")
+	_raiz.add_child(_vapor)
+
+
+## Quanto pior a mecânica e mais fundo o pé, mais sai; perto do fim escurece de óleo queimado.
+func _vaporizar() -> void:
+	var a := _caminhao.avaria
+	var tr := _caminhao.transmissao
+	var quente := a >= _vapor_de and tr.vivo()
+	_vapor.emitting = quente
+	if not quente:
+		return
+	_vapor.amount_ratio = clampf(0.25 + 0.5 * inverse_lerp(_vapor_de, 1.0, a) + 0.35 * tr.acelerador, 0.0, 1.0)
+	var m := (_vapor.draw_pass_1 as QuadMesh).material as StandardMaterial3D
+	m.albedo_color = VAPOR.lerp(FUMACA, smoothstep(_fumaca_de - 0.12, 0.95, a))
+
+
 func _physics_process(_dt: float) -> void:
 	for i in _cubos.size():
 		var r := _caminhao.rodas[i]
@@ -283,6 +356,7 @@ func _por_eixo(eixo: Node3D, e: Vector3, d: Vector3) -> void:
 
 func _process(_dt: float) -> void:
 	_barrear()
+	_vaporizar()
 	var ligado := _caminhao.farol
 	for f in _farois:
 		f.visible = ligado
@@ -316,6 +390,7 @@ func _descansar(sim: bool) -> void:
 	if sim:
 		_physics_process(0.0)
 		_process(0.0)
+		_vapor.emitting = false
 	set_physics_process(not sim)
 	set_process(not sim)
 

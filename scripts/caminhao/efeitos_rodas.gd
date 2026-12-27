@@ -32,10 +32,10 @@ func _criar_todas() -> void:
 	var torrao := _malha_torrao()
 	var nuvem := QuadMesh.new()
 	nuvem.size = Vector2.ONE
-	nuvem.material = _material_nuvem(Color(0.62, 0.36, 0.23), 0.5)
+	nuvem.material = material_nuvem(Color(0.62, 0.36, 0.23), 0.5)
 	var nevoa := QuadMesh.new()
 	nevoa.size = Vector2.ONE
-	nevoa.material = _material_nuvem(Color(0.80, 0.78, 0.72), 0.6)
+	nevoa.material = material_nuvem(Color(0.80, 0.78, 0.72), 0.6)
 	for i in _caminhao.rodas.size():
 		_barro.append(_criar(torrao, 150, 1.1, Vector2(0.010, 0.066), 9.0, 0.0))
 		(_barro[i].process_material as ParticleProcessMaterial).particle_flag_align_y = true
@@ -69,7 +69,8 @@ func _malha_torrao() -> ArrayMesh:
 	return costura.commit()
 
 
-func _material_nuvem(cor: Color, macio: float) -> StandardMaterial3D:
+## Nuvem macia que olha para a câmera: poeira, respingo e o vapor do capô.
+static func material_nuvem(cor: Color, macio: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES

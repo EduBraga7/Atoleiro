@@ -6,6 +6,8 @@ signal bateu(forca: float, onde: Vector3)
 
 const CAMADA := 8
 
+## Caminhão de onde saiu: bater nele não conta como batida.
+var dono: Node3D
 var _antes := Vector3.ZERO
 var _espera := 0.4
 

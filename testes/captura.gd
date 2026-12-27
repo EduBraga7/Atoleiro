@@ -109,6 +109,10 @@ func _levar(pista: Node3D, caminhao: Caminhao, c: PackedStringArray) -> void:
 		await _dirigir(caminhao, float(c[7]))
 	caminhao.sujeira = float(c[6]) if c.size() > 6 else 0.0
 	caminhao.molhado = caminhao.sujeira
+	# ATOLEIRO_AVARIA=0.6 mostra o vapor do capô.
+	caminhao.avaria = float(OS.get_environment("ATOLEIRO_AVARIA")) if OS.has_environment("ATOLEIRO_AVARIA") else 0.0
+	# Poucos quadros por foto: o vapor já nasce com dois segundos de subida.
+	(caminhao.get_node("Visual").get("_vapor") as GPUParticles3D).preprocess = 2.0
 	if OS.get_environment("ATOLEIRO_GUINCHO") != "":
 		var g := caminhao.guincho
 		if OS.get_environment("ATOLEIRO_GUINCHO") == "mira":

@@ -13,12 +13,16 @@ signal montou
 signal calcou
 ## Parou de simular (true) ou voltou.
 signal dormiu(sim: bool)
+## Bateu de verdade em alguma coisa. forca: 0 (encostão) a 1 (o mais forte que se ouve); onde: lugar no mundo.
+signal bateu(forca: float, onde: Vector3)
 
 const GRUPO := &"caminhao"
 const CAMADA := 4
 const DENSIDADE_AGUA := 1000.0
 ## Largado e parado por este tempo (s), sai da conta da física.
 const SONO := 2.5
+## Pontos de contato lidos por passo: dá para o chassi inteiro deitado no chão.
+const CONTATOS := 24
 
 ## Falso nos testes e na câmera do menu: os comandos vêm de fora.
 @export var jogador := true
@@ -77,10 +81,14 @@ var avaria := 0.0:
 ## A mecânica quebra com pancada (só na carreira).
 var desgasta := false
 var _perda := 0.0
-var _aguenta := INF
-var _quebra := 0.0
-var _vel_antes := Vector3.ZERO
-var _tem_antes := false
+## [mecanica] já com as melhorias deste veículo.
+var _m := {}
+var _motor := Vector3.ZERO
+## A pancada em curso: o pico já contado e quanto falta para a próxima ser outra.
+var _pico := 0.0
+var _mesma_batida := 0.0
+## Recém-colocado no lugar ou com a carga recém-amarrada: contato de encaixe não é batida.
+var _imune := 0.0
 
 ## Guincho de outro veículo preso neste. O motorista de cá ajuda a sair.
 var rebocador: Guincho
@@ -116,6 +124,8 @@ func _ready() -> void:
 	collision_layer = CAMADA
 	collision_mask = Terreno.CAMADA_CHAO | Terreno.CAMADA_OBSTACULO | VolumeCarga.CAMADA | CAMADA
 	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+	contact_monitor = true
+	max_contacts_reported = CONTATOS
 	# O mais recente do grupo: numa troca de cena o antigo ainda pode estar na árvore.
 	for no in get_tree().get_nodes_in_group(Terreno.GRUPO):
 		if not no.is_queued_for_deletion():
@@ -124,6 +134,7 @@ func _ready() -> void:
 	guincho.avisou.connect(func(t: String) -> void: avisou.emit(t))
 	carroceria.avisou.connect(func(t: String) -> void: avisou.emit(t))
 	carroceria.mudou.connect(_pesar)
+	carroceria.amarrou.connect(relevar)
 	transmissao.avisou.connect(func(t: String) -> void: avisou.emit(t))
 	_montar()
 	ficha.vestiu.connect(_montar)
@@ -189,9 +200,10 @@ func _configurar() -> void:
 	for r in rodas:
 		r.configurar(get_rid(), ficha)
 	transmissao.configurar(ficha)
-	_perda = ficha.numero("mecanica", "perda")
-	_aguenta = ficha.numero("mecanica", "tranco_min")
-	_quebra = ficha.numero("mecanica", "por_tranco")
+	for chave in Config.chaves("mecanica"):
+		_m[chave] = ficha.numero("mecanica", chave)
+	_perda = _m["perda"]
+	_motor = ficha.ponto("motor")
 	for chave in Config.chaves("sapata"):
 		_sapata[chave] = ficha.numero("sapata", chave)
 
@@ -289,22 +301,104 @@ func _physics_process(dt: float) -> void:
 	_forcas_da_agua(estado)
 	var v := estado.linear_velocity
 	estado.apply_central_force(-v * v.length() * _arrasto_ar)
-	_sentir_tranco(v)
 	_sujar(dt)
 	_salvar_do_chao(dt)
 	_cochilar(dt)
 
 
-## Pancada seca estraga a mecânica: compara a velocidade de um passo para o outro.
-func _sentir_tranco(v: Vector3) -> void:
-	var tranco := (v - _vel_antes).length()
-	_vel_antes = v
-	if desgasta and _tem_antes and tranco > _aguenta:
-		var antes := avaria
-		avaria = minf(0.95, avaria + (tranco - _aguenta) * _quebra)
-		if int(avaria * 4.0) > int(antes * 4.0):
-			avisou.emit("Mecânica avariada: %d%%" % roundi(avaria * 100.0))
-	_tem_antes = true
+## Contatos do último passo. A mecânica só sofre com o que encostou de verdade na lataria ou no chassi:
+## roda é raio, não corpo, então buraco, sulco e fim de curso da mola nunca chegam aqui.
+func _integrate_forces(estado: PhysicsDirectBodyState3D) -> void:
+	_imune = maxf(0.0, _imune - estado.step)
+	_mesma_batida = maxf(0.0, _mesma_batida - estado.step)
+	if _mesma_batida <= 0.0:
+		_pico = 0.0
+	# Em impulso por quilo, que é quanto a pancada mudou a velocidade (m/s): vale igual para jipe e para 8x8.
+	var pior := 0.0
+	var onde := Vector3.ZERO
+	var normal := Vector3.ZERO
+	# Os pontos de um mesmo par de peças vêm seguidos e dividem o choque: somam. Pares diferentes
+	# contam cada um a pancada inteira: vale o maior.
+	var soma := 0.0
+	var peca := -1
+	var outro := 0
+	for i in estado.get_contact_count():
+		if estado.get_contact_local_shape(i) != peca or estado.get_contact_collider_id(i) != outro:
+			peca = estado.get_contact_local_shape(i)
+			outro = estado.get_contact_collider_id(i)
+			soma = 0.0
+		var n := estado.get_contact_local_normal(i)
+		# Só a parte de frente do choque: raspar de lado numa parede é atrito, não pancada.
+		var impulso := absf(estado.get_contact_impulse(i).dot(n))
+		if impulso <= 0.0 or _da_carga(estado.get_contact_collider_object(i)):
+			continue
+		soma += impulso
+		# No relevo cada triângulo devolve o choque inteiro e a soma passaria da conta: ninguém perde mais
+		# velocidade do que a com que chegou.
+		var chegada := absf((estado.get_contact_local_velocity_at_position(i) - estado.get_contact_collider_velocity_at_position(i)).dot(n))
+		var golpe := minf(soma / mass, chegada)
+		if golpe > pior:
+			pior = golpe
+			onde = estado.get_contact_local_position(i)
+			normal = n
+	if pior > (_m["toque_min"] as float) and pior > _pico and _imune <= 0.0:
+		_bater(estado, pior, onde, normal)
+
+
+## A carga deste caminhão, solta na carroceria ou caída do lado, não conta como obstáculo.
+func _da_carga(quem: Object) -> bool:
+	return quem is VolumeCarga and (quem as VolumeCarga).dono == self
+
+
+## `golpe` em m/s. Dentro da mesma batida só soma o que passou do pico já contado.
+func _bater(estado: PhysicsDirectBodyState3D, golpe: float, onde: Vector3, normal: Vector3) -> void:
+	var minimo: float = _m["impacto_min"]
+	var dano := maxf(0.0, golpe - minimo) - maxf(0.0, _pico - minimo)
+	var nova := _pico == 0.0
+	_pico = golpe
+	if nova:
+		_mesma_batida = _m["espera_s"]
+	var volta := estado.transform.affine_inverse()
+	var aqui := volta * onde
+	if nova:
+		bateu.emit(clampf(golpe / (_m["impacto_forte"] as float), 0.0, 1.0), onde)
+	if not desgasta or dano <= 0.0:
+		return
+	var antes := avaria
+	avaria = minf(maxf(antes, _m["avaria_teto"]), antes + dano * (_m["por_impacto"] as float) * peso_do_lugar(aqui, volta.basis * normal))
+	if avaria - antes >= (_m["avisa_acima"] as float):
+		avisou.emit("Batida %s: mecânica −%d%%" % [_lado_da_batida(aqui, volta.basis * normal), roundi(avaria * 100.0)])
+
+
+## Quanto uma pancada dói conforme onde pega (coordenadas do veículo): cada direção tem o seu peso, misturados
+## pelo rumo do choque, e quanto mais perto do motor, pior.
+func peso_do_lugar(aqui: Vector3, normal: Vector3) -> float:
+	var d := _rumo_da_batida(aqui, normal)
+	var peso := d.x * d.x * (_m["zona_lado"] as float)
+	peso += d.y * d.y * (_m["zona_teto" if d.y > 0.0 else "zona_fundo"] as float)
+	peso += d.z * d.z * (_m["zona_frente" if d.z < 0.0 else "zona_traseira"] as float)
+	var longe := aqui.distance_to(_motor) / (_m["motor_raio"] as float)
+	return peso * (1.0 + (_m["motor_extra"] as float) * exp(-longe * longe))
+
+
+## Do veículo para o obstáculo, seja qual for o lado da normal que a física devolveu.
+func _rumo_da_batida(aqui: Vector3, normal: Vector3) -> Vector3:
+	return normal if normal.dot(aqui - center_of_mass) > 0.0 else -normal
+
+
+func _lado_da_batida(aqui: Vector3, normal: Vector3) -> String:
+	var d := _rumo_da_batida(aqui, normal)
+	var a := d.abs()
+	if a.y > a.x and a.y > a.z:
+		return "no teto" if d.y > 0.0 else "por baixo"
+	if a.z > a.x:
+		return "de frente" if d.z < 0.0 else "na traseira"
+	return "de lado"
+
+
+## Acabou de ser posto num lugar ou de amarrar a carga: deixa passar os contatos de encaixe por um instante.
+func relevar() -> void:
+	_imune = _m["carencia_s"]
 
 
 ## Veículo que ninguém dirige dorme quando para. Quem mexer nele chama acordar().
@@ -353,7 +447,6 @@ func dormir() -> void:
 
 func acordar() -> void:
 	_parado_ha = 0.0
-	_tem_antes = false
 	if not dormindo:
 		return
 	dormindo = false
@@ -550,7 +643,7 @@ func reposicionar(destino: Transform3D) -> void:
 	if rebocador != null:
 		rebocador.soltar()
 	ancorado = false
-	_tem_antes = false
+	relevar()
 	carroceria.zerar_tranco()
 	angulo_volante = 0.0
 	_sentido = 1

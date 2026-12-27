@@ -15,6 +15,8 @@ var _rangidos: Array[AudioStreamPlayer3D] = []
 var _engate: AudioStreamPlayer3D
 var _freio_ar: AudioStreamPlayer3D
 var _impacto: AudioStreamPlayer3D
+## Lataria amassando: mais de uma gravação para duas batidas seguidas não soarem iguais.
+var _amassos: Array[AudioStreamPlayer3D] = []
 var _buzina: AudioStreamPlayer3D
 ## Assobio da turbina: só toca com o motor melhorado na oficina.
 var _turbina: AudioStreamPlayer3D
@@ -33,7 +35,6 @@ var _batidas: Array[AudioStreamPlayer3D] = []
 var _volume_guincho := 0.0
 var _espera_cabo := 0.0
 var _tensao_antes := 0.0
-var _vel_antes := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -53,6 +54,8 @@ func _ready() -> void:
 	_engate = _criar("engate", false, Vector3(0, 0.9, -0.8))
 	_freio_ar = _criar("freio_ar", false, Vector3(0, 0.8, 0.5))
 	_impacto = _criar("impacto", false, Vector3(0, 1, 0))
+	for i in 3:
+		_amassos.append(_criar("batida_%d" % i, false, Vector3(0, 1, 0)))
 	_buzina = _criar("buzina", true, Vector3(0, 2.8, -0.6))
 	_buzina.stop()
 	_turbina = _criar("turbina", true, Vector3(0, 1.3, -1.8))
@@ -66,6 +69,7 @@ func _ready() -> void:
 	_na_frente.append(gancho)
 	_caminhao.montou.connect(_afinar)
 	_caminhao.dormiu.connect(_descansar)
+	_caminhao.bateu.connect(_bater)
 	var catraca := _criar("catraca", false, Vector3(0, 1.6, 2))
 	var rompe := _criar("cinta_rompe", false, Vector3(0, 1.8, 2))
 	# Este nó fica pronto antes do caminhão: as variáveis @onready dele ainda estão vazias.
@@ -158,6 +162,18 @@ func _tocar_motor(dt: float) -> void:
 		_ajustar(_motor_forca[i], peso * sqrt(_esforco) * 0.85, rpm / base * _tom * (1.0 - 0.02 * _esforco))
 
 
+## Batida do veículo: o baque surdo sempre, e o metal amassando por cima conforme a força. Forte soa mais grave.
+func _bater(forca: float, onde: Vector3) -> void:
+	_impacto.global_position = onde
+	_tocar(_impacto, 0.2 + 0.7 * forca, 1.1 - 0.25 * forca)
+	var metal := smoothstep(0.1, 0.8, forca)
+	if metal <= 0.0:
+		return
+	var t: AudioStreamPlayer3D = _amassos.pick_random()
+	t.global_position = onde
+	_tocar(t, 0.15 + 1.1 * metal, 1.15 - 0.3 * forca)
+
+
 func _bater_carga(forca: float, onde: Vector3) -> void:
 	var t: AudioStreamPlayer3D = _batidas.pick_random()
 	t.global_position = onde
@@ -233,10 +249,6 @@ func _tocar_eventos(dt: float) -> void:
 	if _freava and not _caminhao.freando:
 		_tocar(_freio_ar, 0.3)
 	_freava = _caminhao.freando
-	var v := _caminhao.linear_velocity
-	if (v - _vel_antes).length() > 1.8 and _vel_antes.length() > 1.0:
-		_tocar(_impacto, clampf((v - _vel_antes).length() / 6.0, 0.2, 1.0))
-	_vel_antes = v
 	if Input.is_action_pressed("buzina") and _caminhao.jogador:
 		if not _buzina.playing:
 			_buzina.volume_db = -4.0

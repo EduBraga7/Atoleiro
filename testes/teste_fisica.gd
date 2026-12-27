@@ -5,7 +5,8 @@ extends Node
 var _casos := ["parado", "arrancada", "frenagem", "curva", "ladeira", "lama_rasa_4x2", "lama_funda_4x2",
 	"lama_funda_4x4", "lama_funda_afobado", "pedras", "subida", "paredao_4x2", "paredao_4x4", "vau_fundo",
 	"tombar", "volta", "sulco",
-	"guincho_atolado", "guincho_paredao", "guincho_limites", "reboque", "sapata", "carga_peso", "carga_toras", "carga_gerador", "carga_estrada", "carga_lama"]
+	"guincho_atolado", "guincho_paredao", "guincho_limites", "reboque", "sapata", "carga_peso", "carga_toras", "carga_gerador", "carga_estrada", "carga_lama",
+	"avaria_cintas", "avaria_irregular", "avaria_batida"]
 var _falhas := 0
 var _mapa := "res://assets/terreno/pista"
 var _mundo: Node3D
@@ -662,3 +663,152 @@ func _t_matriz_lama() -> void:
 				pior = maxf(pior, _fundo())
 			print("       %-13s pé %.2f: anda %5.1f m em 10 s, afunda até %.0f cm" % [caso[0], pe, p.distance_to(_c.global_position), pior * 100])
 			_c.cmd_acelerar = 0.0
+
+
+## Solta, reaperta (L) e recolhe (K) várias vezes, até com o caminhão ainda balançando: mexer no peso não é bater.
+func _t_avaria_cintas() -> void:
+	var b := _c.carroceria
+	_c.desgasta = true
+	if _sem_carroceria():
+		# Sem carga para amarrar, sobra trocar o peso na mão.
+		_ir(0)
+		await _esperar(1.0)
+		for i in 6:
+			_c.call("_pesar")
+			await _esperar(0.1)
+		_conferir(_c.avaria == 0.0, "refazer o peso não estraga nada")
+		return
+	for tipo: String in ["sacas", "caixas", "toras", "gerador"]:
+		if Carroceria.lugares(tipo).is_empty():
+			continue
+		_ir(0)
+		b.carregar(tipo)
+		await _esperar(2.0)
+		var sacode := 0.0
+		for vez in 6:
+			b.soltar_cintas()
+			# Empurrão de lado e para cima: a carga sai do lugar e o caminhão balança quando a cinta fecha.
+			for v: Carroceria.Volume in b.get("_volumes"):
+				v.corpo.linear_velocity += _c.global_basis * Vector3(0.7, 1.0, 0.4 if vez % 2 == 0 else -0.4)
+			await _esperar(0.12 * vez)
+			b.apertar()
+			for i in 90:
+				await get_tree().physics_frame
+				sacode = maxf(sacode, b.trepidacao)
+		_conferir(_c.avaria == 0.0 and b.presos() > 0, "%s: 6 reapertos com a carga solta, avaria %.1f%%" % [b.nome, _c.avaria * 100.0])
+		_conferir(sacode < 0.3, "%s: reapertar não sacode a carga (%.2f g)" % [b.nome, sacode])
+		b.soltar_cintas()
+		for v: Carroceria.Volume in b.get("_volumes"):
+			v.corpo.global_position += _c.global_basis.x * 4.0
+		await _esperar(1.5)
+		sacode = 0.0
+		b.acionar()
+		for i in 240:
+			await get_tree().physics_frame
+			sacode = maxf(sacode, b.trepidacao)
+		_conferir(_c.avaria == 0.0 and sacode < 0.3 and b.presos() == b.total(), "%s: recolher do chão, avaria %.1f%%, sacode %.2f g" % [b.nome, _c.avaria * 100.0, sacode])
+	b.carregar("")
+
+
+## Lama, sulco, pedra, ladeira, queda nas quatro rodas, sapata e guincho: suspensão trabalha, mecânica não sofre.
+func _t_avaria_irregular() -> void:
+	_c.desgasta = true
+	_ir(1)
+	_config(true, true, false)
+	await _esperar(1.0)
+	await _seguir([Vector2(103, 32), Vector2(102, 18), Vector2(100.5, 3), Vector2(97, -10)], 40, 20)
+	_conferir(_c.avaria == 0.0, "lama e sulco a 20 km/h: avaria %.1f%%" % (_c.avaria * 100.0))
+	_c.avaria = 0.0
+	_ir(4)
+	await _esperar(1.0)
+	await _seguir([Vector2(-28, -90), Vector2(-46, -80), Vector2(-54, -62), Vector2(-54, -48)], 60, 25)
+	_conferir(_c.avaria == 0.0, "subida de terra a 25 km/h: avaria %.1f%%" % (_c.avaria * 100.0))
+	_c.avaria = 0.0
+	_ir(3)
+	_config(true, true, true)
+	await _esperar(1.0)
+	await _seguir([Vector2(12, -81), Vector2(0, -85), Vector2(-14, -89.5)], 90, 6, 0.7)
+	_conferir(_c.avaria == 0.0, "pedras em reduzida: avaria %.1f%%" % (_c.avaria * 100.0))
+	_c.avaria = 0.0
+	# Uma cabeçada de ponte: cai de meio metro nas quatro rodas.
+	_ir(0)
+	await _esperar(0.5)
+	var t := _c.global_transform
+	t.origin.y += 0.5
+	_c.reposicionar(t)
+	await _esperar(2.0)
+	_conferir(_c.avaria == 0.0, "cair de meio metro nas rodas: avaria %.1f%%" % (_c.avaria * 100.0))
+	_c.avaria = 0.0
+	if _c.forca_sapata() > 0.0:
+		_c.alternar_sapata()
+	_c.cmd_freio_mao = true
+	for i in 6:
+		_c.apply_central_impulse(_c.global_basis.z * _c.mass * (1.3 if i % 2 == 0 else -1.3))
+		await _esperar(0.4)
+	_conferir(_c.avaria == 0.0, "tranco de sapata e guincho: avaria %.1f%%" % (_c.avaria * 100.0))
+
+
+## Muro de concreto parado; o veículo chega embalado, de frente ou de ré. Devolve a avaria.
+func _bater(kmh: float, de_re := false) -> float:
+	_por(-20, 95.3, -90)
+	await _esperar(1.0)
+	_c.avaria = 0.0
+	var sentido := 1.0 if de_re else -1.0
+	var ponta := 0.0
+	for c: Array in _c.ficha.medida("colisoes"):
+		ponta = maxf(ponta, float(c[2]) * sentido + float(c[5]) * 0.5)
+	var muro := StaticBody3D.new()
+	muro.collision_layer = Terreno.CAMADA_OBSTACULO
+	var forma := CollisionShape3D.new()
+	forma.shape = BoxShape3D.new()
+	(forma.shape as BoxShape3D).size = Vector3(8.0, 6.0, 1.0)
+	muro.add_child(forma)
+	_mundo.add_child(muro)
+	muro.global_transform = Transform3D(_c.global_basis, _c.global_position + _c.global_basis.z * sentido * (ponta + 1.3))
+	# Um fio de pé: sem comando nenhum ele freia sozinho antes de chegar.
+	_c.cmd_acelerar = 0.0 if de_re else 0.05
+	_c.cmd_frear = 0.06 if de_re else 0.0
+	_c.linear_velocity = _c.global_basis.z * sentido * kmh / 3.6
+	for r in _c.rodas:
+		r.giro = -sentido * kmh / 3.6 / r.raio
+	await _esperar(1.0)
+	_c.cmd_acelerar = 0.0
+	_c.cmd_frear = 0.0
+	await _esperar(1.5)
+	muro.queue_free()
+	await get_tree().physics_frame
+	return _c.avaria
+
+
+func _t_avaria_batida() -> void:
+	_c.desgasta = true
+	var batidas: Array[float] = []
+	_c.bateu.connect(func(forca: float, _onde: Vector3) -> void: batidas.append(forca))
+	var danos: Array[float] = []
+	for kmh: float in [3.0, 10.0, 20.0, 40.0]:
+		danos.append(await _bater(kmh))
+	print("       de frente a 3, 10, 20 e 40 km/h: %s, %d sons" % [danos.map(func(d: float) -> String: return "%.1f%%" % (d * 100.0)), batidas.size()])
+	_conferir(danos[0] == 0.0, "encostar devagar não estraga")
+	_conferir(danos[1] > 0.02 and danos[1] < 0.15, "a 10 km/h estraga pouco (%.1f%%)" % (danos[1] * 100.0))
+	# Acima do limiar o dano cresce em linha reta com a força: 40 km/h dói pouco mais que o dobro de 20.
+	var razao := danos[3] / maxf(danos[2], 0.001)
+	_conferir(danos[2] > danos[1] * 1.7 and razao > 1.7 and razao < 3.2, "proporcional à pancada (40 km/h = %.1f x 20 km/h)" % razao)
+	var re := await _bater(20.0, true)
+	_conferir(re > 0.0 and re < danos[2] * 0.6, "de ré castiga menos a mecânica (%.1f%%)" % (re * 100.0))
+	_c.ficha.vestir(_c.ficha.id, Carreira.melhoria("protetor", "efeitos"))
+	var com := await _bater(20.0)
+	_conferir(com > 0.0 and com < danos[2] * 0.4, "com peito de aço sobra um terço (%.1f%%)" % (com * 100.0))
+	_c.ficha.vestir(_c.ficha.id)
+	# Capotar: cai de teto no chão.
+	_ir(0)
+	await _esperar(1.0)
+	_c.avaria = 0.0
+	batidas.clear()
+	var t := _c.global_transform
+	_c.reposicionar(Transform3D(t.basis * Basis(Vector3.BACK, PI), t.origin + Vector3.UP * 4.2))
+	await _esperar(3.0)
+	_conferir(_c.avaria > 0.02 and _c.avaria < 0.6 and not batidas.is_empty(), "cair de teto conta (%.1f%%, %d pancadas)" % [_c.avaria * 100.0, batidas.size()])
+	# Deitado e parado, o peso no chão não é batida.
+	var antes := _c.avaria
+	await _esperar(4.0)
+	_conferir(_c.avaria == antes, "tombado e parado não piora")

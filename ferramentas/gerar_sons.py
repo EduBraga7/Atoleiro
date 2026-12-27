@@ -280,4 +280,33 @@ mix = mix / np.abs(mix).max() * 0.82
 with wave.open(str(SAIDA / "abertura.wav"), "wb") as w:
     w.setnchannels(2), w.setsampwidth(2), w.setframerate(FS)
     w.writeframes((mix * 32767).astype("<i2").tobytes())
+# ---------------------------------------------------------------- batida: lataria amassando
+# Fica no fim de tudo: o sorteio é um só e bloco novo no meio mudaria todos os sons seguintes.
+for i in range(3):
+    d = 1.5
+    n = int(d * FS)
+    tt = np.arange(n) / FS
+    # A chapa não amassa de uma vez: dobra em solavancos curtos, cada um mais fraco.
+    dobras = np.zeros(n)
+    dobras[0] = 1.0
+    for _ in range(16 + 5 * i):
+        q = rng.exponential(0.055)
+        if q < 0.32:
+            dobras[int(q * FS)] += rng.uniform(0.25, 0.9) * np.exp(-q / 0.12)
+    chapa = np.zeros(int(0.7 * FS))
+    for _ in range(26):  # modos desafinados: é o que separa chapa de sino
+        f = np.exp(rng.uniform(np.log(170), np.log(3400)))
+        chapa += rng.uniform(0.3, 1.0) * (400 / f) ** 0.35 * ressoa(f, rng.uniform(7, 24), 0.7) * rng.choice([-1, 1])
+    metal = fftconvolve(dobras, chapa)[:n]
+    amassa = banda(ruido(d), 350, 5200) * np.interp(tt, [0, 0.004, 0.09, 0.30, d], [0, 1, 0.45, 0.05, 0])
+    amassa *= 0.5 + np.abs(banda(ruido(d), 0, 45)) * 9
+    baque = np.sin(2 * np.pi * (44 * tt + 1.5 * (1 - np.exp(-tt * 26)))) * np.exp(-tt * 7.5)
+    # Farol, retrovisor e parafuso caindo depois.
+    cacos = np.zeros(n)
+    for _ in range(12):
+        j = int(rng.uniform(0.10, 0.95) * FS)
+        r = ressoa(rng.uniform(2300, 6200), rng.uniform(25, 60), 0.12) * rng.uniform(0.1, 1.0) * np.exp(-j / FS * 1.8)
+        cacos[j:j + len(r)] += r[:n - j]
+    y = baque * 0.42 + metal / np.abs(metal).max() * 1.5 + amassa / np.abs(amassa).max() * 1.4 + cacos * 0.4
+    gravar(f"batida_{i}", np.tanh(y * 1.5) * np.interp(tt, [0, d - 0.2, d], [1, 1, 0]), 0.92)
 print("ok", sum(f.stat().st_size for f in SAIDA.glob("*.wav")) // 1024, "KB em", len(list(SAIDA.glob("*.wav"))), "arquivos")

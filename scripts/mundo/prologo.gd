@@ -218,6 +218,7 @@ func _transportar() -> void:
 		roda.giro = embalo / roda.raio
 	estado.angular_velocity = Vector3.ZERO
 	_caminhao.global_transform = destino
+	_caminhao.relevar()
 	_caminhao.carroceria.zerar_tranco()
 	_caminhao.reset_physics_interpolation()
 

@@ -35,6 +35,8 @@ Leia antes de mexer. Design em `docs/GDD.md`; origem de assets em `docs/CREDITOS
 - Regra de dinheiro mora em `Carreira`; o que acontece no mapa, em `Jornada`; os veículos no mundo, em `Comboio`;
   névoa, mirantes, esconderijos e carcaças, em `Exploracao`; tela só mostra e chama.
 - Veículo parado sem motorista dorme (`Caminhao.dormir`): quem mexer nele chama `acordar()`.
+- Avaria só vem de contato (`Caminhao._integrate_forces`), nunca de diferença de velocidade. Quem põe o veículo num lugar
+  ou mexe no peso dele chama `relevar()`; quem compara velocidade entre passos zera a memória junto (`zerar_tranco()`).
 - Lugar da carga na carroceria é calculado (`Carroceria.lugares`), não escrito: carga nova só pede peso e tamanho.
 
 ## Visual
@@ -65,8 +67,9 @@ A carreira também se joga sozinha: `res://testes/teste_carreira.tscn` (entregas
 melhorias, resgate, salvamento). Mexeu em `entregas.cfg`, consumo ou `carreira.gd`: rode.
 Os mesmos testes de física valem para cada veículo: `... -- --veiculo=mutuca`
 (`boiadeiro`, `carrapato`, `jatoba`, `cascudo`, `carcara`). Mexeu em `config/veiculos/` ou na física: rode os sete.
-Dá para rodar só alguns casos: `... -- lama_funda_4x4 paredao_4x4`.
-Para fotos: `testes/captura.tscn` (mundo; `abertura:3.6:6` fotografa a abertura nesses segundos, `prologo:12:45` o prólogo) e `testes/telas.tscn` (telas da carreira); uso no topo do script.
+Dá para rodar só alguns casos: `... -- lama_funda_4x4 paredao_4x4`. Mexeu em carga, colisão ou `[mecanica]`: `avaria_cintas
+avaria_irregular avaria_batida`.
+Para fotos: `testes/captura.tscn` (mundo; `ATOLEIRO_AVARIA=0.6` mostra o vapor do capô; `abertura:3.6:6` fotografa a abertura nesses segundos, `prologo:12:45` o prólogo) e `testes/telas.tscn` (telas da carreira); uso no topo do script.
 Sem erro nem aviso no console, **também com janela**: shader e som não rodam em modo headless. Mudou visual: tire screenshot e olhe.
 
 ## Commits

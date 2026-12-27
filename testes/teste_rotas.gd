@@ -19,15 +19,20 @@ func _levar(nome: String, kmh: float, limite: float, volta := false, carga := "s
 	if volta:
 		rota.reverse()
 	var d: Vector2 = rota[1] - rota[0]
-	_por(rota[0].x, rota[0].y, rad_to_deg(atan2(-d.x, -d.y)))
+	# Assentado na encosta, como o jogo faz: a prumo numa ladeira ele nasceria com a traseira enterrada.
+	_c.reposicionar(Transform3D(Basis.looking_at(Vector3(d.x, 0.0, d.y), _terreno.normal(rota[0].x, rota[0].y)),
+		Vector3(rota[0].x, _terreno.altura(rota[0].x, rota[0].y) + 0.15, rota[0].y)))
 	await _esperar(1.0)
 	if carga != "":
 		_c.carroceria.carregar(carga)
 	await _esperar(1.0)
+	# Avaria de carreira ligada: estrada ruim não pode cobrar conserto de quem não bateu.
+	_c.desgasta = true
+	_c.avaria = 0.0
 	var antes := _c.transmissao.combustivel
 	var t := await _seguir(rota.slice(1), limite, kmh)
 	var litros := antes - _c.transmissao.combustivel
-	print("       %s: %.0f s, %.2f L, em %s" % [nome, t, litros, _c.global_position.round()])
+	print("       %s: %.0f s, %.2f L, avaria %.1f%%, em %s" % [nome, t, litros, _c.avaria * 100.0, _c.global_position.round()])
 	return [t, litros]
 
 
@@ -168,6 +173,7 @@ func _t_via(nome: String) -> void:
 	var kmh: float = {"rua": 30.0, "terra": 26.0, "ruim": 16.0, "trilha": 14.0}[tipo]
 	var r := await _levar(nome, kmh, 420.0)
 	_conferir(r[0] > 0.0, "%s (%s): %.0f s, %.2f L" % [nome, tipo, r[0], r[1]])
+	_conferir(_c.avaria == 0.0, "%s sem bater em nada: avaria %.1f%%" % [nome, _c.avaria * 100.0])
 
 
 func _obras(prontas: Array) -> void:
