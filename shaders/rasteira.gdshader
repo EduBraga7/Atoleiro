@@ -50,8 +50,8 @@ void fragment() {
 	vec3 nv = FRONT_FACING ? NORMAL : -NORMAL;
 	NORMAL = normalize(nv + (TANGENT * nm.x + BINORMAL * nm.y) * 0.7);
 	ALBEDO = cor;
-	ROUGHNESS = mix(0.55, 0.25, molhado);
-	SPECULAR = mix(0.3, 0.5, molhado);
+	ROUGHNESS = mix(0.66, 0.28, molhado);
+	SPECULAR = mix(0.18, 0.5, molhado);
 	BACKLIGHT = cor * vec3(0.8, 0.9, 0.3) * COLOR.r;
 	AO = COLOR.r;
 	AO_LIGHT_AFFECT = 0.3;

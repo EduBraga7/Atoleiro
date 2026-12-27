@@ -43,6 +43,9 @@ func _ready() -> void:
 	camera.alvo = caminhao
 	_ir_para(0)
 	_aplicar_hora()
+	caminhao.farol = hora == Clima.NOITE
+	add_to_group(Qualidade.GRUPO)
+	ajustar_qualidade()
 	if modo_menu:
 		caminhao.jogador = false
 		hud.hide()
@@ -52,6 +55,20 @@ func _ready() -> void:
 		camera.set_process_unhandled_input(false)
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func ajustar_qualidade() -> void:
+	var q := Qualidade.atual()
+	var tela := get_viewport()
+	tela.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q["escala"] < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+	tela.scaling_3d_scale = q["escala"]
+	RenderingServer.directional_shadow_atlas_set_size(q["sombra"], false)
+	($Sol as DirectionalLight3D).directional_shadow_max_distance = q["sombra_ate"]
+	var amb := ($Ambiente as WorldEnvironment).environment
+	amb.ssr_enabled = q["ssr"]
+	amb.ssao_enabled = q["ssao"]
+	($Capim as Capim).densidade(q["capim"])
+	_aplicar_hora()
 
 
 func _exit_tree() -> void:
@@ -73,6 +90,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 	elif evento.is_action_pressed("hora"):
 		hora = (hora + 1) % Clima.HORAS.size()
 		_aplicar_hora()
+		caminhao.farol = hora == Clima.NOITE
 		hud.avisar(Clima.HORAS[hora]["nome"])
 	elif evento.is_action_pressed("tempo"):
 		hud.avisar(clima.proximo_tempo())
@@ -114,4 +132,3 @@ func _process(_dt: float) -> void:
 
 func _aplicar_hora() -> void:
 	clima.hora = hora
-	caminhao.farol = hora == Clima.NOITE

@@ -70,8 +70,19 @@ se cedem, cada volume vira corpo solto, bate nas tábuas e cai. Parado, dá para
 Resgate pago leva à última estrada firme (etapa 4).
 
 ## 6. Mundo da primeira versão (etapa 3)
-Um mapa pequeno e caprichado: **Vale do Barreiro**. Vilarejo, serra, mata atlântica, rio raso.
-Três rotas entre a cooperativa e os destinos.
+Um mapa pequeno e caprichado, de 512 × 512 m: **Vale do Barreiro**. Cooperativa, rio raso, vilarejo
+calçado, capela no alto do morro e posto de saúde no fundo da mata. Placas indicam cada saída.
+
+| Estrada | Tamanho | O que pede (caminhão com 1,5 t) |
+|---|---|---|
+| Longa, pela ponte de madeira | 690 m | 4x2 no seco, 4x4 na chuva; gasta cerca de 25% mais diesel |
+| Curta, pelo vau e pelo brejo | 310 m | 4x4, bloqueio e reduzida; no temporal, guincho |
+| Subida da Capela | 320 m | rampa de até 19% com valetas de enxurrada |
+| Estrada do posto | 220 m | pedra solta e curvas fechadas |
+| Atalho do brejo | 210 m | o pior trecho: guincho quase certo |
+
+**Clima:** firme, garoa e temporal. O chão encharca em cerca de um minuto: a terra fica lisa, os
+atoleiros mais fundos, e a chuva lava o caminhão. Valores em `[chuva]` de `config/fisica.cfg`.
 
 ## 7. Entregas e economia (etapa 4)
 | # | Entrega | Peso | Lição |
@@ -87,10 +98,11 @@ Externa livre e cabine. HUD mínimo: velocidade, marcha, rotação, tração, co
 com o esforço; pneu, lama, suspensão, guincho e chuva têm som próprio.
 
 ## 9. Meta técnica
-60 FPS em 1080p em RX 7600 + Ryzen 7 5700X.
+60 FPS em 1080p em RX 7600 + Ryzen 7 5700X. Três níveis de imagem (`scripts/nucleo/qualidade.gd`):
+alta, média e baixa, que mexem em resolução 3D, reflexos, oclusão, neblina, capim e sombra.
 
 ## 10. Etapas
 1. Pista de teste e caminhão dirigível ✔
-2. **Guincho, sulcos e carga** ← *etapa atual*
-3. Mapa e visual final
+2. Guincho, sulcos e carga ✔
+3. **Mapa e visual final** ← *etapa atual*
 4. Entregas, dinheiro, upgrades, salvamento

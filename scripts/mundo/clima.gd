@@ -5,10 +5,10 @@ extends Node3D
 
 const NOITE := 3
 const HORAS := [
-	{"nome": "Manhã com neblina", "sol": Vector3(-24, 62, 0), "cor": Color(1.0, 0.89, 0.75), "luz": 2.3, "ceu": 1.15, "nevoa": 0.0036, "volume": 0.0075, "noite": 0.0},
+	{"nome": "Manhã com neblina", "sol": Vector3(-24, 62, 0), "cor": Color(1.0, 0.89, 0.75), "luz": 2.3, "ceu": 1.15, "nevoa": 0.0028, "volume": 0.0042, "noite": 0.0},
 	{"nome": "Meio-dia", "sol": Vector3(-58, 30, 0), "cor": Color(1.0, 0.96, 0.90), "luz": 2.3, "ceu": 1.05, "nevoa": 0.0014, "volume": 0.0, "noite": 0.0},
-	{"nome": "Fim de tarde", "sol": Vector3(-9, -118, 0), "cor": Color(1.0, 0.64, 0.36), "luz": 2.4, "ceu": 1.05, "nevoa": 0.0030, "volume": 0.006, "noite": 0.5},
-	{"nome": "Noite", "sol": Vector3(-38, 140, 0), "cor": Color(0.55, 0.68, 1.0), "luz": 0.42, "ceu": 0.10, "nevoa": 0.0030, "volume": 0.006, "noite": 1.0},
+	{"nome": "Fim de tarde", "sol": Vector3(-9, -118, 0), "cor": Color(1.0, 0.64, 0.36), "luz": 2.4, "ceu": 1.35, "nevoa": 0.0030, "volume": 0.006, "noite": 0.5},
+	{"nome": "Noite", "sol": Vector3(-38, 140, 0), "cor": Color(0.55, 0.68, 1.0), "luz": 0.55, "ceu": 0.19, "nevoa": 0.0030, "volume": 0.006, "noite": 1.0},
 ]
 const TEMPOS := [["Tempo firme", 0.0], ["Garoa", 0.4], ["Temporal", 1.0]]
 const SEGUNDOS_VIRAR := 9.0
@@ -141,15 +141,19 @@ func _pintar() -> void:
 	var i := intensidade
 	sol.rotation_degrees = h["sol"]
 	sol.light_color = (h["cor"] as Color).lerp(Color(0.80, 0.87, 0.95), i * 0.7)
-	sol.light_energy = (h["luz"] as float) * (1.0 - i * 0.86) + _clarao * 1.6
+	# À noite a nuvem tapa menos: escuro total não deixa dirigir.
+	sol.light_energy = (h["luz"] as float) * (1.0 - i * (0.5 if hora == NOITE else 0.8)) + _clarao * 1.6
+	# Céu fechado não tem disco de sol para espelhar na poça.
+	sol.light_specular = 1.0 - i * 0.9
 	var amb := ambiente.environment
-	var ceu: float = h["ceu"] * lerpf(1.0, 0.72, i)
+	var ceu: float = h["ceu"] * lerpf(1.0, 0.9 if hora == NOITE else 0.95, i)
 	amb.background_energy_multiplier = ceu
+	_camera.claridade = ceu * 0.34
 	amb.fog_light_energy = ceu
 	amb.fog_light_color = NEVOA_SECA.lerp(NEVOA_CHUVA, i)
 	amb.fog_density = (h["nevoa"] as float) + i * 0.0052
 	var volume: float = h["volume"] + i * 0.004
-	amb.volumetric_fog_enabled = volume > 0.0
+	amb.volumetric_fog_enabled = volume > 0.0 and Qualidade.atual()["nevoa"]
 	amb.volumetric_fog_density = volume
 	_ceu.set_shader_parameter("carregado", smoothstep(0.0, 0.7, i) * 0.96)
 	_ceu.set_shader_parameter("clarao", _clarao * (0.5 if hora != NOITE else 4.0))

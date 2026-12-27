@@ -23,7 +23,7 @@ func _ready() -> void:
 	titulo.add_theme_font_size_override("font_size", 76)
 	titulo.add_theme_color_override("font_color", Color("eadfc2"))
 	caixa.add_child(titulo)
-	for item: Array in [["Continuar", fechar], ["Voltar ao último ponto", _voltar], ["Menu inicial", _menu],
+	for item: Array in [["Continuar", fechar], ["Voltar ao último ponto", _voltar], [Qualidade.texto(), _qualidade], ["Menu inicial", _menu],
 			["Sair do jogo", Controles.sair]]:
 		caixa.add_child(BotaoMenu.criar(item[0], item[1]))
 
@@ -50,6 +50,11 @@ func _unhandled_input(evento: InputEvent) -> void:
 func _voltar() -> void:
 	fechar()
 	voltar_ponto.emit()
+
+
+func _qualidade() -> void:
+	Qualidade.proxima(get_tree())
+	(get_viewport().gui_get_focus_owner() as Button).text = Qualidade.texto()
 
 
 func _menu() -> void:

@@ -13,6 +13,7 @@ const QUANTAS_PERTO := 13500
 
 var foco: Node3D
 
+var _perto: MultiMeshInstance3D
 var _material: ShaderMaterial
 var _material_perto: ShaderMaterial
 
@@ -20,10 +21,17 @@ var _material_perto: ShaderMaterial
 func criar(terreno: Terreno, material: ShaderMaterial) -> void:
 	_material = material
 	_material_perto = material.duplicate() as ShaderMaterial
-	var perto := MultiMeshInstance3D.new()
-	add_child(perto)
-	_semear(perto, terreno, _material_perto, PERTO, QUANTAS_PERTO, LAMINAS_PERTO, 5, Vector2(0.0035, 0.0075))
+	_perto = MultiMeshInstance3D.new()
+	add_child(_perto)
+	_semear(_perto, terreno, _material_perto, PERTO, QUANTAS_PERTO, LAMINAS_PERTO, 5, Vector2(0.0035, 0.0075))
 	_semear(self, terreno, material, janela, quantidade, LAMINAS_LONGE, 3, Vector2(0.008, 0.013))
+
+
+## Fração das touceiras que é desenhada.
+func densidade(fracao: float) -> void:
+	for no: MultiMeshInstance3D in [self, _perto]:
+		if no != null and no.multimesh != null:
+			no.multimesh.visible_instance_count = int(no.multimesh.instance_count * fracao)
 
 
 func _semear(no: MultiMeshInstance3D, terreno: Terreno, material: ShaderMaterial, lado: float, quantas: int, laminas: int, cortes: int, larguras: Vector2) -> void:

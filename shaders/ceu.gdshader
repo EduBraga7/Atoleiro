@@ -31,7 +31,7 @@ void sky() {
 	}
 	// Tempo fechado: tudo vira nuvem de chuva, mais clara no horizonte.
 	float manto = nuvem(EYEDIR.xz / (h + 0.25) * 0.6 + TIME * 0.004);
-	vec3 cinza = mix(vec3(0.34, 0.37, 0.40), vec3(0.17, 0.19, 0.22), pow(h, 0.5)) * mix(0.75, 1.25, manto);
+	vec3 cinza = mix(vec3(0.56, 0.60, 0.64), vec3(0.34, 0.37, 0.41), pow(h, 0.5)) * mix(0.75, 1.25, manto);
 	cor = mix(cor, cinza * mix(vec3(1.0), sol, 0.35), carregado);
 	cor += vec3(0.75, 0.82, 1.0) * clarao * (0.3 + manto);
 	if (!AT_CUBEMAP_PASS && LIGHT0_ENABLED) {

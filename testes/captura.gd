@@ -37,6 +37,7 @@ func _rodar() -> void:
 		# "3c" = noite com temporal, "0g" = manhã com garoa.
 		pista.set("hora", int(c[2].left(1)))
 		pista.call("_aplicar_hora")
+		(pista.get_node("Caminhao") as Caminhao).farol = c[2].begins_with("3")
 		(pista.get_node("Clima") as Clima).fixar(2 if c[2].ends_with("c") else (1 if c[2].ends_with("g") else 0))
 		var caminhao := pista.get_node("Caminhao") as Caminhao
 		var camera := pista.get_node("Camera") as CameraJogo

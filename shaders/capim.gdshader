@@ -69,7 +69,7 @@ void fragment() {
 	cor *= mix(1.0, 0.80, molhado);
 	ALBEDO = cor;
 	ROUGHNESS = mix(0.75, 0.42, molhado);
-	SPECULAR = 0.25;
+	SPECULAR = mix(0.12, 0.3, molhado);
 	BACKLIGHT = cor * 0.22;
 	AO = mix(0.6, 1.0, subida);
 	AO_LIGHT_AFFECT = 0.5;

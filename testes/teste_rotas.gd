@@ -27,6 +27,46 @@ func _levar(nome: String, kmh: float, limite: float, volta := false, carga := "s
 	return [t, litros]
 
 
+## Atolou: prende no ponto mais longe à frente, puxa e continua. Devolve quantas puxadas, ou -1 se não saiu.
+func _com_guincho(nome: String) -> int:
+	var rota: Array = (_dados["rotas"][nome] as Array).map(func(p: Array) -> Vector2: return Vector2(p[0], p[1]))
+	var r := await _levar(nome, 16, 200)
+	var vezes := 0
+	while r[0] < 0.0:
+		vezes += 1
+		if vezes > 8 or _c.global_basis.y.y < 0.5:
+			return -1
+		var g := _c.guincho
+		var melhor := -1
+		var longe := 7.0
+		for i in g.total_pontos():
+			var local := _c.global_transform.affine_inverse() * (g.get("_pontos") as PackedVector3Array)[i]
+			var d := Vector2(local.x, local.z).length()
+			if d > longe and d < 40.0 and local.z < 0.0 and absf(local.x) < -local.z * 0.55 and g.prender(i):
+				melhor = i
+				longe = d
+				g.soltar()
+		if melhor < 0:
+			print("       sem ponto de guincho à frente em %s" % _c.global_position)
+			return -1
+		g.prender(melhor)
+		var de := _c.global_position
+		_c.cmd_volante = 0.0
+		_c.cmd_acelerar = 0.35
+		# Só o bastante para sair do buraco: puxar até o fim leva para dentro do mato.
+		await _puxar(70.0, maxf(4.0, longe - 12.0))
+		g.soltar()
+		print("       puxada %d: cabo de %.0f m, andou %.0f m" % [vezes, longe, de.distance_to(_c.global_position)])
+		# Retoma no primeiro ponto da estrada que ficou à frente.
+		var aqui := Vector2(_c.global_position.x, _c.global_position.z)
+		var k := 0
+		for i in rota.size():
+			if (rota[i] as Vector2).distance_to(aqui) < (rota[k] as Vector2).distance_to(aqui):
+				k = i
+		r[0] = await _seguir(rota.slice(mini(k + 1, rota.size() - 1)), 200, 16)
+	return vezes
+
+
 func _t_longa() -> void:
 	_config(false, false, false)
 	var r := await _levar("longa", 30, 240)
@@ -61,8 +101,8 @@ func _t_curta_4x4() -> void:
 func _t_curta_temporal() -> void:
 	_terreno.molhado = 1.0
 	_config(true, true, true)
-	var r := await _levar("curta", 16, 240)
-	print("       curta no temporal: %s" % ["passou" if r[0] > 0.0 else "pede guincho"])
+	var vezes := await _com_guincho("curta")
+	_conferir(vezes > 0, "curta no temporal só com guincho (%d puxadas)" % vezes)
 
 
 func _t_subida_4x2() -> void:
@@ -85,8 +125,8 @@ func _t_posto() -> void:
 
 func _t_atalho() -> void:
 	_config(true, true, true)
-	var r := await _levar("atalho", 16, 200)
-	print("       atalho do brejo: %s" % ["passou" if r[0] > 0.0 else "pede guincho"])
+	var vezes := await _com_guincho("atalho")
+	_conferir(vezes > 0, "atalho do brejo só com guincho (%d puxadas)" % vezes)
 
 
 ## Nenhum ponto de partida pode nascer dentro de árvore, cerca ou parede.

@@ -47,6 +47,8 @@ Quadro ≤ 16 ms, física ≤ 2 ms por passo, vegetação só em MultiMesh com d
 godot --headless --path . --import
 godot --headless --fixed-fps 120 --path . res://testes/teste_fisica.tscn
 ```
+As estradas do Vale têm teste próprio, que dirige sozinho: `res://testes/teste_rotas.tscn`. Mexeu em
+`gerar_vale.py` ou nos valores de lama, chuva ou piso: rode.
 Dá para rodar só alguns casos: `... -- lama_funda_4x4 paredao_4x4`.
 Para fotos: `testes/captura.tscn` (uso no topo do script).
 Sem erro nem aviso no console, **também com janela**: shader e som não rodam em modo headless. Mudou visual: tire screenshot e olhe.

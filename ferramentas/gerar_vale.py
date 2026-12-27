@@ -307,7 +307,9 @@ ESPACO = (5.4, 6.4, 8.5, 5.8, 4.0, 3.6, 3.0)
 
 def por_arvore(x, z, tipo, esc):
     if livre(x, z, ESPACO[tipo] * esc):
-        arvores.append([round(float(v), 3) for v in (x, na(alt, x, z) - 0.12, z, esc, rng.uniform(0, 360))] + [int(tipo)])
+        # Em barranco, a base desce até o lado mais baixo: tronco não fica pendurado.
+        volta = min(na(alt, x + a * 0.4 * esc, z + b * 0.4 * esc) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        arvores.append([round(float(v), 3) for v in (x, min(na(alt, x, z) - 0.12, volta), z, esc, rng.uniform(0, 360))] + [int(tipo)])
 
 
 # Escolhidas a dedo: a figueira da praça, bananal atrás das casas, palmeiras da capela.

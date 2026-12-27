@@ -8,6 +8,8 @@ const OLHO := Vector3(-0.42, 2.14, -0.30)
 @export var sensibilidade := 0.0026
 
 var cabine := false
+## Luz do céu que entra pelos vidros e rebate dentro da cabine (o clima ajusta).
+var claridade := 0.3
 
 var _giro := 0.0
 var _inclina := -0.22
@@ -20,6 +22,7 @@ var _cab_inclina := -0.06
 var _balanco := Vector3.ZERO
 var _vel_antes := Vector3.ZERO
 var _forma := SphereShape3D.new()
+var _rebatida := OmniLight3D.new()
 
 
 func _ready() -> void:
@@ -28,6 +31,13 @@ func _ready() -> void:
 	near = 0.06
 	far = 3000.0
 	fov = 58.0
+	_rebatida.position = Vector3(0.35, 0.0, 0.1)
+	_rebatida.omni_range = 1.9
+	_rebatida.omni_attenuation = 0.6
+	_rebatida.light_specular = 0.0
+	_rebatida.light_color = Color(0.86, 0.92, 1.0)
+	_rebatida.hide()
+	add_child(_rebatida)
 	encaixar()
 
 
@@ -71,6 +81,8 @@ func _olhar(x: float, y: float) -> void:
 func _process(dt: float) -> void:
 	if alvo == null:
 		return
+	_rebatida.visible = cabine
+	_rebatida.light_energy = claridade
 	var olhar := Input.get_vector("olhar_esquerda", "olhar_direita", "olhar_cima", "olhar_baixo")
 	_olhar(-olhar.x * 2.4 * dt, -olhar.y * 1.7 * dt)
 	var t := alvo.get_global_transform_interpolated()

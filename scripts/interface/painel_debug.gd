@@ -81,6 +81,7 @@ func _ready() -> void:
 func mostrar(sim: bool) -> void:
 	visible = sim
 	_linhas.visible = sim
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), sim)
 	set_process(sim)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if sim else Input.MOUSE_MODE_CAPTURED
 
@@ -129,9 +130,11 @@ func _process(_dt: float) -> void:
 	if caminhao == null:
 		return
 	var tr := caminhao.transmissao
-	var t := "%d FPS   física %.2f ms   desenho %d chamadas\n" % [Engine.get_frames_per_second(),
+	var t := "%d FPS   GPU %.1f ms   física %.2f ms   %d chamadas   %.1f mi triângulos\n" % [Engine.get_frames_per_second(),
+		RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()),
 		Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
-		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))]
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6]
 	t += "vel %5.1f km/h   rpm %4d   torque %4d Nm   marcha %s%s\n" % [caminhao.velocidade_kmh(), int(tr.rpm),
 		int(tr.torque_embreagem), tr.texto_marcha(), " red" if tr.reduzida else ""]
 	var e := caminhao.global_basis.get_euler()
