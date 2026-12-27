@@ -33,10 +33,11 @@ jobs:
           cd "$RUNNER_TEMP"
           curl -fsSL --retry 3 -o godot.zip "${base}_win64.exe.zip"
           curl -fsSL --retry 3 -o modelos.zip "${base}_export_templates.tpz"
-          unzip -q godot.zip -d godot
+          7z x -y -ogodot godot.zip > /dev/null
           destino="$APPDATA/Godot/export_templates/${GODOT_VERSAO/-/.}"
           mkdir -p "$destino"
-          unzip -q -j modelos.zip "templates/windows_release_x86_64*" templates/version.txt -d "$destino"
+          7z e -y -tzip -o"$(cygpath -w "$destino")" modelos.zip "templates/windows_release_x86_64*" templates/version.txt > /dev/null
+          ls "$destino"
           rm modelos.zip
           echo "GODOT=$(cygpath -m "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSAO}_win64_console.exe")" >> "$GITHUB_ENV"
       - name: Importar assets
