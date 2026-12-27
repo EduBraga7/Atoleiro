@@ -1,7 +1,7 @@
 extends Node
 ## Fotografa as telas da carreira. Com "3d" desenha o mundo atrás (lento sem GPU).
 ##   godot --path . --fixed-fps 10 res://testes/telas.tscn -- pasta [3d] tela ...
-## telas: fretes, oficina, bomba, andamento, mapa, resgate, recibo, recibo_ruim, estrada, convite, tombado, ajuda, pausa, menu, menu_novo
+## telas: fretes, oficina, bomba, andamento, mapa, resgate, quadro_cheio, noite, recibo, recibo_ruim, estrada, convite, tombado, ajuda, pausa, menu, menu_novo
 
 var _mundo: Node3D
 var _j: Jornada
@@ -19,20 +19,24 @@ func _rodar() -> void:
 	args.erase("3d")
 	Carreira.arquivo = "user://telas_%d.json" % OS.get_process_id()
 	for tela: String in args:
-		get_viewport().disable_3d = not mundo_3d
+		# O preparo corre sem desenhar o mundo: sem GPU cada quadro custa segundos.
+		get_viewport().disable_3d = true
 		Carreira.apagar()
 		Carreira.nova()
 		if tela.begins_with("menu"):
 			if tela == "menu_novo":
 				Carreira.salvar()
 			_mundo = (load("res://cenas/menu.tscn") as PackedScene).instantiate()
+			(_mundo.get_node("Pista/Ambiente") as WorldEnvironment).environment.sky.radiance_size = Sky.RADIANCE_SIZE_32
 			add_child(_mundo)
 			await _passar(3)
 			if tela == "menu_novo":
 				_mundo.call("_nova")
 		else:
 			await _preparar(tela)
-		await _passar(12 if mundo_3d else 8)
+		await _passar(4)
+		get_viewport().disable_3d = not mundo_3d
+		await _passar(4)
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [pasta, tela])
 		print("foto %s (%d s)" % [tela, Time.get_ticks_msec() / 1000])
 		get_tree().paused = false
@@ -57,16 +61,25 @@ func _preparar(tela: String) -> void:
 		Carreira.melhorias = ["pneu"]
 	if tela in ["andamento", "recibo", "recibo_ruim", "estrada", "convite", "mapa"]:
 		Carreira.feitas = {"cafe": 1}
+	if tela in ["quadro_cheio", "noite"]:
+		Carreira.feitas = {"cafe": 1, "telhas": 1}
+		Carreira.melhorias = ["pneu", "motor", "guincho"]
 	_mundo = (load("res://cenas/vale.tscn") as PackedScene).instantiate() as Node3D
+	(_mundo.get_node("Ambiente") as WorldEnvironment).environment.sky.radiance_size = Sky.RADIANCE_SIZE_32
 	add_child(_mundo)
 	_j = _mundo.get("_jornada")
 	var c := _j.caminhao()
 	c.jogador = false
 	await _passar(3)
 	match tela:
-		"fretes", "oficina", "bomba":
+		"noite":
+			_j.aceitar("gerador", 0)
+			_por(c, _j.destino() + Vector2(-9, -9))
+			c.sujeira = 0.6
+			await _passar(20)
+		"fretes", "quadro_cheio", "oficina", "bomba":
 			_j._abrir(TelaCooperativa.new(_j))
-			if tela != "fretes":
+			if tela in ["oficina", "bomba"]:
 				await _passar(2)
 				(_j.get_child(-1) as TelaCooperativa)._ir_para(1 if tela == "oficina" else 2)
 		"andamento":

@@ -20,6 +20,12 @@ func _init() -> void:
 	_fundo.add_child(_texto)
 
 
+## Tecla apertada no escuro não pode abrir a pausa por baixo.
+func _input(evento: InputEvent) -> void:
+	if visible and get_tree().paused and not evento is InputEventMouseMotion:
+		get_viewport().set_input_as_handled()
+
+
 ## Com a cortina fechada o jogo fica parado.
 func cobrir(texto: String) -> void:
 	_texto.text = texto

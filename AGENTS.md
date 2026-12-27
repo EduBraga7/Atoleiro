@@ -10,7 +10,7 @@ Leia antes de mexer. Design em `docs/GDD.md`; origem de assets em `docs/CREDITOS
 ## Pastas
 | Pasta | Conteúdo |
 |---|---|
-| `config/` | valores ajustáveis (`fisica.cfg`, `cargas.cfg`) |
+| `config/` | valores ajustáveis (`fisica.cfg`, `cargas.cfg`, `entregas.cfg`) |
 | `scripts/` | código por área: `nucleo`, `caminhao`, `mundo`, `interface`, `audio` |
 | `cenas/` | cenas `.tscn` |
 | `shaders/` | `.gdshader` e `.gdshaderinc` |
@@ -28,6 +28,9 @@ Leia antes de mexer. Design em `docs/GDD.md`; origem de assets em `docs/CREDITOS
 - Nada de alocar em laço de física quando der para reutilizar.
 - Eixos: frente do caminhão é **-Z**, direita **+X**, cima **+Y**.
 - Não use `VehicleBody3D`.
+
+- Física lê sempre `Config.numero` (já com as melhorias); `Config.base` é o valor do arquivo.
+- Regra de dinheiro mora em `Carreira`; o que acontece no mapa, em `Jornada`; tela só mostra e chama.
 
 ## Visual
 - Realista estilizado: proporção e material reais, cor levemente mais rica. Nada de low poly
@@ -49,8 +52,10 @@ godot --headless --fixed-fps 120 --path . res://testes/teste_fisica.tscn
 ```
 As estradas do Vale têm teste próprio, que dirige sozinho: `res://testes/teste_rotas.tscn`. Mexeu em
 `gerar_vale.py` ou nos valores de lama, chuva ou piso: rode.
+A carreira também se joga sozinha: `res://testes/teste_carreira.tscn` (entregas, dinheiro, melhorias,
+resgate, salvamento). Mexeu em `entregas.cfg`, consumo ou `carreira.gd`: rode.
 Dá para rodar só alguns casos: `... -- lama_funda_4x4 paredao_4x4`.
-Para fotos: `testes/captura.tscn` (uso no topo do script).
+Para fotos: `testes/captura.tscn` (mundo) e `testes/telas.tscn` (telas da carreira); uso no topo do script.
 Sem erro nem aviso no console, **também com janela**: shader e som não rodam em modo headless. Mudou visual: tire screenshot e olhe.
 
 ## Commits

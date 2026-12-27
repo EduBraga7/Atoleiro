@@ -5,12 +5,13 @@ Tudo que está no jogo é próprio (gerado pelos scripts de `ferramentas/`) ou t
 | Asset | Origem | Licença |
 |---|---|---|
 | `assets/modelos/caminhao.glb` | próprio, `ferramentas/gerar_caminhao.py` | do projeto |
-| `assets/modelos/objetos.glb` (cargas, ancoragem, gancho) | próprio, `ferramentas/gerar_objetos.py` | do projeto |
+| `assets/modelos/objetos.glb` (cargas, ancoragem, gancho, baliza) | próprio, `ferramentas/gerar_objetos.py` | do projeto |
 | `assets/modelos/pedras.glb` | próprio, `ferramentas/gerar_pedras.py` | do projeto |
 | `assets/modelos/mata.glb`, `assets/texturas/mata_*` | árvores escaneadas do [Poly Haven](https://polyhaven.com) remontadas para o jogo por `ferramentas/assar_arvore.py` e `gerar_mata.py`: Tree Small 02 (canela e angico), Jacaranda Tree, Island Tree 02 (figueira), Shrub 02. Palmeira, embaúba e bananeira são próprias | CC0 / do projeto |
 | `assets/modelos/rasteiras.glb`, `assets/texturas/rasteiras_*` | plantas do [Poly Haven](https://polyhaven.com), `ferramentas/gerar_rasteiras.py`: Fern 02, Calathea Orbifolia 01, Anthurium Botany 01, Pachira Aquatica 01 | CC0 |
 | `assets/modelos/construcoes.glb` e `.json` (casas, capela, ponte, postes, placas) | próprio, `ferramentas/gerar_construcoes.py` | do projeto |
 | `assets/texturas/filete.png`, `nuvem.png`, `ruido.png`, `assets/icone.png` | próprio, `ferramentas/gerar_pinturas.py` | do projeto |
+| `assets/texturas/mapa_vale.png`, `papel.png` | próprio, `ferramentas/gerar_mapa.py`, a partir do terreno do jogo | do projeto |
 | `assets/texturas/pisos/*` | [Poly Haven](https://polyhaven.com), cor ajustada por `ferramentas/baixar_texturas.py`: Red Dirt Mud 01 (terra), Brown Mud 03 (lama), Rock Face 03 (pedra), Asphalt Pit Lane (asfalto), Forrest Ground 01 (grama), Japanese Camphor Bark (casca), Hessian 230 (juta), Clay Plaster (telha), Forest Leaves 03 (folhiço), Mossy Cobblestone (calçamento), Worn Corrugated Iron (zinco), Weathered Planks (tábua), Large Red Bricks (tijolo), Painted Plaster Wall (reboco), Palm Tree Bark (palmeira) e os troncos das árvores acima | CC0 |
 | `assets/sons/*` | próprio, sintetizado por `ferramentas/gerar_sons.py` (sem gravação) | do projeto |
 | `assets/terreno/pista/*` | próprio, `ferramentas/gerar_pista.py` | do projeto |

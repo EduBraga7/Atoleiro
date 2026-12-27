@@ -113,7 +113,7 @@ func pode_interagir() -> bool:
 
 ## Texto do convite no HUD ("" = nada a fazer aqui).
 func convite() -> String:
-	if zona == Zona.NENHUMA:
+	if zona == Zona.NENHUMA or _caminhao.global_basis.y.y < 0.6:
 		return ""
 	if not _estava_parado:
 		return "Pare o caminhão para %s" % ["ser atendido" if zona == Zona.COOPERATIVA else "descarregar"]

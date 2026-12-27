@@ -67,7 +67,11 @@ se cedem, cada volume vira corpo solto, bate nas tábuas e cai. Parado, dá para
 | Telhas de barro | 3 t | — | pesa atrás, afunda na lama |
 | Gerador | 4,5 t | 38° | alto: inclinação lateral é perigo |
 
-Resgate pago leva à última estrada firme (etapa 4).
+**Avaria:** tranco forte acima do limite estraga a carga aos poucos, conforme a fragilidade. Telha
+quebra fácil; tora não quebra. O desconto sai no recibo.
+
+**Resgate:** o Tião do reboque desvira, puxa até o último trecho firme, leva à cooperativa ou traz
+diesel. Vale fiado: sempre existe saída, só custa.
 
 ## 6. Mundo da primeira versão (etapa 3)
 Um mapa pequeno e caprichado, de 512 × 512 m: **Vale do Barreiro**. Cooperativa, rio raso, vilarejo
@@ -84,17 +88,34 @@ calçado, capela no alto do morro e posto de saúde no fundo da mata. Placas ind
 **Clima:** firme, garoa e temporal. O chão encharca em cerca de um minuto: a terra fica lisa, os
 atoleiros mais fundos, e a chuva lava o caminhão. Valores em `[chuva]` de `config/fisica.cfg`.
 
-## 7. Entregas e economia (etapa 4)
-| # | Entrega | Peso | Lição |
-|---|---|---|---|
-| 1 | Sacas de café até o vilarejo | 1,5 t | direção e lama rasa |
-| 2 | Telhas para a capela da serra | 3 t | subida, reduzida, carga frágil |
-| 3 | Gerador para o posto isolado | 4,5 t | tudo junto, à noite e com chuva |
+## 7. Entregas e economia
+| # | Entrega | Peso | Frete | Rotas (diesel da ida) | Lição |
+|---|---|---|---|---|---|
+| 1 | Café até a venda do vilarejo | 1,4 t | R$ 900 | ponte 16 L · vau 13 L | direção e lama rasa |
+| 2 | Telhas para a capela do morro | 3 t | R$ 1.500 | subida 19 L | reduzida e carga frágil, com garoa |
+| 3 | Gerador para o posto de saúde | 4,5 t | R$ 3.200 | ponte 28 L · vau 23 L · atalho 18 L | tudo junto, à noite, no temporal |
 
-Combustível custa dinheiro; resgate também. **Upgrades:** pneu lameiro, motor, guincho.
+Uma entrega abre a próxima; repetir paga 70%. Volume perdido desconta o valor dele. O consumo soma o
+esforço do motor e a distância: a volta longa bebe mais, e patinar também custa.
+
+| Melhoria | Preço | Efeito |
+|---|---|---|
+| Pneu lameiro | R$ 1.200 | +25% de tração na lama, cava menos, segura menos no asfalto; o desenho do pneu muda |
+| Motor com turbina | R$ 1.700 | +30% de torque, com assobio próprio |
+| Guincho pesado | R$ 1.500 | 16,5 t e cabo de 60 m |
+
+As três entregas pagam quase tudo: quem erra pouco compra as três melhorias. Diesel e resgate valem
+fiado; oficina, não. Valores em `config/entregas.cfg`.
+
+**Onde:** buzinar parado na cooperativa abre o balcão (fretes e rotas no mapa, oficina, bomba). Quatro
+balizas com lanterna marcam a descarga. Depois da nota, dá para voltar dirigindo ou dormir na boleia.
+
+**Salvamento:** um arquivo por jogador, com caminhão, carga, clima e sulcos do chão. Grava a cada 20 s, em
+cada evento e ao sair, sempre por arquivo temporário: queda de luz não estraga a carreira.
 
 ## 8. Câmera, som e interface
-Externa livre e cabine. HUD mínimo: velocidade, marcha, rotação, tração, combustível. Motor muda
+Externa livre e cabine. HUD mínimo: velocidade, marcha, rotação, tração, combustível, rumo e distância
+da rota. As telas são papel de cooperativa: nota, carimbo e mapa desenhado. Motor muda
 com o esforço; pneu, lama, suspensão, guincho e chuva têm som próprio.
 
 ## 9. Meta técnica
@@ -104,5 +125,5 @@ alta, média e baixa, que mexem em resolução 3D, reflexos, oclusão, neblina, 
 ## 10. Etapas
 1. Pista de teste e caminhão dirigível ✔
 2. Guincho, sulcos e carga ✔
-3. **Mapa e visual final** ← *etapa atual*
-4. Entregas, dinheiro, upgrades, salvamento
+3. Mapa e visual final ✔
+4. Entregas, dinheiro, upgrades, salvamento ✔ ← *primeira versão completa*
